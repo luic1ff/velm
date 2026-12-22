@@ -975,7 +975,7 @@ Object.assign(velm, (() => {
     const width = window.innerWidth, none = get("layout") == "none", { el } = parts.island;
     const shown = (islandWanted() || Date.now() < liveUntil) && !(none && popup?.kind == "palette");
     // Until the page tells its new size, the view does not get smaller: what is still moving there would be cut.
-    const guess = { width: (finding ? 460 : none ? 420 : 60) + live.length * 330, height: 46 };
+    const guess = { width: (finding ? 460 : none ? 420 + quick().length * 36 : 60) + live.length * 330, height: 46 };
     const box = islandBox || { width: Math.max(guess.width, lastBox?.width || 0), height: Math.max(guess.height, lastBox?.height || 0) };
     lastBox = shown ? box : null;
     let w = Math.min(box.width + 32, width - 16);
@@ -1070,8 +1070,9 @@ Object.assign(velm, (() => {
     const wanted = islandWanted();
     if (islandWas && !wanted) { liveUntil = Date.now() + 1500; setTimeout(placeIsland, 1520); } // it says itself when it is down ("sunk"), this is for the case it cannot
     islandWas = wanted;
-    const cramped = window.innerWidth < (layout == "none" ? 400 : 40) + live.length * 250;
-    const key = [idOf(tab), hostOf(urlOf(tab)), isCompact(), cramped, finding?.n, layout, ...live.map((i) => [i.kind, i.id, i.title, i.state, i.paused, i.ringing])].join();
+    const cramped = window.innerWidth < (layout == "none" ? 400 + quick().length * 36 : 40) + live.length * 250;
+    const tight = window.innerWidth < 360 + quick().length * 36 + live.length * 60; // no room for the quick buttons
+    const key = [idOf(tab), hostOf(urlOf(tab)), isCompact(), cramped, tight, quick().join("+"), finding?.n, layout, ...live.map((i) => [i.kind, i.id, i.title, i.state, i.paused, i.ringing])].join();
     if (key != islandKey) { islandKey = key; islandBox = null; }
     placeIsland();
     const root = document.documentElement;
@@ -1080,7 +1081,7 @@ Object.assign(velm, (() => {
     markStart();
     const url = urlOf(tab);
     const state = {
-      private: secret, single: velm.single, video: !!more(tab).video, live, cramped, finding: finding && { text: finding.text, at: finding.at, total: finding.total, n: finding.n }, liveOn: get("live"), voice: voice.able || VelmVoice.own, ownVoice: VelmVoice.own, model: VelmVoice.state,
+      private: secret, single: velm.single, video: !!more(tab).video, live, cramped, tight, finding: finding && { text: finding.text, at: finding.at, total: finding.total, n: finding.n }, liveOn: get("live"), voice: voice.able || VelmVoice.own, ownVoice: VelmVoice.own, model: VelmVoice.state,
       language: get("language"), lang: VelmLang.current, version: Services.appinfo.version, update: VelmUpdate.state, renew: get("renew"), layout, maximized: window.windowState == window.STATE_MAXIMIZED,
       translate: translation(tab), phrase: phrase && { from: phrase.from, to: phrase.to, state: phrase.state, result: phrase.result },
       shield: get("shield"), spared: spared(), shieldReady: true, feedback: fixedPref("url") ? aboutHere() : "", shieldFailed: false, stopped, site: popup?.kind == "guard" ? siteNow() : null, extensions: !!window.gUnifiedExtensions?.getActivePolicies?.().length,

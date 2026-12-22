@@ -92,6 +92,7 @@ function drawQuick() {
   const key = state.quick.join() + state.lang;
   for (const box of document.querySelectorAll('.quick')) {
     if (box.key === key) continue;
+    const was = box.key && box.classList.contains('quick-isle') ? box.offsetWidth : null;
     box.key = key;
     box.replaceChildren(...state.quick.map((name) => {
       const el = quickButton(name), [, , cmd, value] = QUICK[name];
@@ -99,6 +100,8 @@ function drawQuick() {
       if (value) el.dataset.value = value;
       return el;
     }));
+    // In the island a button makes room for itself: the drop grows or shrinks around it.
+    if (was !== null && was !== box.offsetWidth) move(box, [{ width: was + 'px' }, { width: box.offsetWidth + 'px' }], { duration: 420, easing: spring() });
   }
 }
 function drawPicks() {
@@ -141,6 +144,8 @@ function drawIsland(current) {
   $('.dot').hidden = !current?.url;
   $('[data-cmd=back]').disabled = !state.canBack;
   drawReload(current);
+  $('.quick-isle').hidden = state.tight;
+  drawQuick();
   $('#count').textContent = state.tabs.length > 99 ? '99' : state.tabs.length;
   if (island.classList.contains('compact') !== state.compact) {
     island.classList.toggle('compact', state.compact);

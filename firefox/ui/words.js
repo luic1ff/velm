@@ -101,7 +101,7 @@ Velm скопирует выбранное к себе. В другом брау
 Обновить страницу (Ctrl + R)|Оновити сторінку (Ctrl + R)|Reload page (Ctrl + R)|Seite neu laden (Strg + R)|Recargar la página (Ctrl + R)|Actualiser la page (Ctrl + R)|Odśwież stronę (Ctrl + R)
 Остановить загрузку|Зупинити завантаження|Stop loading|Laden abbrechen|Detener la carga|Arrêter le chargement|Zatrzymaj wczytywanie
 Быстрые кнопки|Швидкі кнопки|Quick buttons|Schnelltasten|Botones rápidos|Boutons rapides|Szybkie przyciski
-Внизу под вкладками, а если вкладки сверху — рядом с ними|Унизу під вкладками, а якщо вкладки зверху — поруч із ними|Below the tabs, or beside them when the tabs are on top|Unter den Tabs, oder daneben, wenn die Tabs oben sind|Debajo de las pestañas, o al lado si están arriba|Sous les onglets, ou à côté s’ils sont en haut|Pod kartami, a gdy karty są u góry — obok nich
+В островке. Если вкладки сбоку или сверху — рядом с ними|В острівці. Якщо вкладки збоку чи зверху — поруч із ними|In the island. With tabs at the side or on top, next to them|In der Insel. Bei Tabs an der Seite oder oben neben ihnen|En la isla. Con pestañas al lado o arriba, junto a ellas|Dans l’îlot. Avec les onglets sur le côté ou en haut, à côté d’eux|Na wysepce. Gdy karty są z boku lub u góry — obok nich
 Фон|Фон|Background|Hintergrund|Fondo|Arrière-plan|Tło
 Свой фон|Власний фон|Your background|Eigener Hintergrund|Tu fondo|Votre arrière-plan|Własne tło
 Сменить фон|Змінити фон|Change background|Hintergrund ändern|Cambiar el fondo|Changer l’arrière-plan|Zmień tło

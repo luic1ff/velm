@@ -296,6 +296,9 @@ const site = http.createServer((ask, reply) => {
     await step('без панелей: островок сжимается при прокрутке', async () => {
       await open(home + '/long');
       await run(`cmd('layout', 'none'); await wait(1100);`); shot('shell-island-light');
+      const quick = await run(`const see = () => { const i = $('island', '.isle').getBoundingClientRect(), f = velm.parts.island.el.getBoundingClientRect(); return [$$('island', '.quick-isle .ic').filter((b) => b.offsetWidth === 34).length, i.x >= 8 && i.right <= f.width - 8, i.width]; }; const was = see(); cmd('quick', 'private'); cmd('quick', 'reopen'); await wait(1200); const more = see(); Services.prefs.clearUserPref('velm.quick'); await wait(1200); const back = see();
+        $('island', '.quick-isle [data-quick=history]').click(); await until(() => velm.popup?.kind === 'library:history' || velm.popup?.kind === 'library'); await wait(500); cmd('closePopup'); await wait(500); return { was, more, back }`);
+      assert.deepEqual([quick.was.slice(0, 2), quick.more.slice(0, 2), quick.back.slice(0, 2)], [[4, true], [6, true], [4, true]]); assert.ok(quick.more[2] > quick.was[2] + 60, JSON.stringify(quick)); assert.ok(Math.abs(quick.back[2] - quick.was[2]) < 2, JSON.stringify(quick));
       const wide = await run(`return $('island', '.island').offsetWidth`);
       await page('window.scrollTo(0, 300); setTimeout(() => window.scrollTo(0, 900), 200)'); await sleep(1300);
       const r = await run(`return [$('island', '.island').classList.contains('compact'), $('island', '.island').offsetWidth, $('island', '#address span').textContent, document.getElementById('browser').getBoundingClientRect().y]`);

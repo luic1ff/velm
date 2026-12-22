@@ -121,6 +121,7 @@ file, You can obtain one at http://mozilla.org/MPL/2.0/. -->
     <button class="ic" data-cmd="back" aria-label="Назад" title="Назад"><svg><use href="#back"/></svg></button>
     <button class="ic" id="reload" data-cmd="reload" aria-label="Обновить страницу" title="Обновить страницу (Ctrl + R)"><svg><use href="#reload-sign"/></svg></button>
     <button class="address" id="address" title="Адрес, поиск и команды (Ctrl + K). Колёсико листает вкладки."><i class="dot"></i><span></span></button>
+    <nav class="quick quick-isle" aria-label="Быстрые кнопки"></nav>
     <button class="ic" data-cmd="popup" data-value="tabs" aria-label="Вкладки" title="Вкладки"><b id="count"></b></button>
     <button class="ic" data-cmd="popup" data-value="menu" aria-label="Меню" title="Меню"><svg><use href="#more"/></svg></button>
   </div>
@@ -185,7 +186,7 @@ file, You can obtain one at http://mozilla.org/MPL/2.0/. -->
       <div class="line"><span>Поисковик</span><div class="seg" role="radiogroup" aria-label="Поисковик"><button role="radio" data-set="engine" data-value="duckduckgo">DuckDuckGo</button><button role="radio" data-set="engine" data-value="google">Google</button></div></div>
       <div class="line"><span>Вкладки</span><div class="seg" role="radiogroup" aria-label="Вкладки"><button role="radio" data-set="layout" data-value="side">Сбоку</button><button role="radio" data-set="layout" data-value="top">Сверху</button><button role="radio" data-set="layout" data-value="none">Без панелей</button></div></div>
       <div class="line"><span>Фон<small>Картинка остаётся на этом компьютере</small></span><span class="links"><button class="plain" id="wall-off" data-cmd="wallpaperOff">Убрать фон</button><button class="plain" data-cmd="wallpaper">Выбрать картинку</button></span></div>
-      <div class="line"><span>Быстрые кнопки<small>Внизу под вкладками, а если вкладки сверху — рядом с ними</small></span><div class="picks" role="group" aria-label="Быстрые кнопки"></div></div>
+      <div class="line"><span>Быстрые кнопки<small>В островке. Если вкладки сбоку или сверху — рядом с ними</small></span><div class="picks" role="group" aria-label="Быстрые кнопки"></div></div>
       <button class="line" role="switch" data-set="motion"><span>Анимации<small>Без них всё открывается мгновенно</small></span><span class="switch"><i></i></span></button>
       <button class="line" role="switch" data-set="pass"><span>Плавный переход между страницами<small>Пока медленная страница загружается, старая мягко размывается</small></span><span class="switch"><i></i></span></button>
       <button class="line" role="switch" data-set="live"><span>Живой островок<small>Музыка из других вкладок и загрузки внизу окна</small></span><span class="switch"><i></i></span></button>
