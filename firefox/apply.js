@@ -62,6 +62,8 @@ const PREFS = {
   // The page is translated by the engine, the card for it is Velm's own.
   'browser.translations.automaticallyPopup': false, 'velm.translate.always': '',
   'velm.favourites': 'account,search,maps,youtube,play,mail,meet,contacts,drive', 'widget.windows.mica': true, 'widget.windows.mica.toplevel-backdrop': 2,
+  // Microsoft's library for the system window buttons. Velm draws its own, and with it every step of a moved window took 3 ms instead of 0.4: on a slower computer the window lagged behind the mouse.
+  'widget.windows.windowsappsdk.enabled': false,
   'velm.accent.light': 'auto', 'velm.accent.dark': 'auto', 'browser.startup.page': 3, 'browser.startup.homepage': 'chrome://browser/content/velm/start.html', 'browser.tabs.unloadOnLowMemory': true,
   // Nothing of Firefox before the window of Velm: neither the drawn placeholder nor an empty window.
   'browser.startup.preXulSkeletonUI': false, 'browser.startup.blankWindow': false, 'widget.windows.mica.popups': 0,

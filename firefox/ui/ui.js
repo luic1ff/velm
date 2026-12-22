@@ -306,7 +306,9 @@ const DRIPS = {
     el.classList.toggle('ready', done);
     el.classList.toggle('quiet', item.paused || !going);
     el.draggable = done;
-    el.style.setProperty('--p', item.progress || 0);
+    // The water rises by a whole pixel or not at all: otherwise it is on its way all the time.
+    const level = item.progress || 0;
+    if (el.level === undefined || !going || Math.abs(el.level - level) > 0.024) { el.level = level; el.style.setProperty('--p', level); }
     $('.sign use', el).setAttribute('href', done ? '#done' : going ? '#down' : '#x');
     $('.text span', el).textContent = item.title;
     $('small', el).textContent = item.state === 'failed' ? say('Не скачалось') : going ? Math.round(item.progress * 100) + '%' + (item.more ? '  +' + item.more : '') : '';
@@ -329,7 +331,9 @@ function tick(el, item) {
   const left = item.ringing ? 0 : item.paused ? item.left : Math.max(0, item.ends - Date.now()), s = Math.ceil(left / 1000);
   const text = item.ringing ? say('Время вышло') : (s >= 3600 ? Math.floor(s / 3600) + ':' : '') + String(Math.floor(s / 60) % 60).padStart(s >= 3600 ? 2 : 1, '0') + ':' + String(s % 60).padStart(2, '0');
   if ($('.text', el).textContent !== text) $('.text', el).textContent = text;
-  $('.ring', el).style.setProperty('--p', left / item.total);
+  // A step too small to be seen is not drawn.
+  const p = left / item.total, ring = $('.ring', el);
+  if (ring.p === undefined || Math.abs(ring.p - p) > 0.002 || !p) { ring.p = p; ring.style.setProperty('--p', p); }
 }
 
 // Three soft notes, a few times over.
@@ -405,7 +409,9 @@ if (part === 'island') {
     follow(900);
     if (state?.layout === 'none') rise();
   });
-  for (const name of ['transitionrun', 'pointerdown', 'pointerup']) document.addEventListener(name, () => follow());
+  // Only what changes the shape of a drop: the water rising in it or a button changing its colour does not, and there is no need to measure everything for each of them.
+  document.addEventListener('transitionrun', (event) => { if (!/color|opacity|background|stroke/.test(event.propertyName) && !event.target.closest('.water,.eq')) follow(); });
+  for (const name of ['pointerdown', 'pointerup']) document.addEventListener(name, () => follow());
   addEventListener('resize', () => follow());
   document.fonts.addEventListener('loadingdone', () => follow());
   const field = $('#seek');

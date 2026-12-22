@@ -1101,6 +1101,26 @@ Object.assign(velm, (() => {
     }
   }
 
+  // Windows draws its own three buttons under the glass, and they show through beside ours. Without a system menu a window has none of them.
+  let user32 = null;
+  function ownButtons() {
+    if (Services.appinfo.OS != "WINNT") return;
+    try {
+      if (!user32) {
+        const { ctypes: c } = ChromeUtils.importESModule("resource://gre/modules/ctypes.sys.mjs"), lib = c.open("user32.dll"), W = c.winapi_abi;
+        user32 = {
+          get: lib.declare("GetWindowLongPtrW", W, c.intptr_t, c.uintptr_t, c.int), set: lib.declare("SetWindowLongPtrW", W, c.intptr_t, c.uintptr_t, c.int, c.intptr_t),
+          place: lib.declare("SetWindowPos", W, c.bool, c.uintptr_t, c.uintptr_t, c.int, c.int, c.int, c.int, c.uint32_t), handle: (text) => c.uintptr_t(text),
+        };
+        window.addEventListener("unload", () => { lib.close(); user32 = null; }, { once: true });
+      }
+      const STYLE = -16, SYSTEM_MENU = 0x80000, hwnd = user32.handle(window.docShell.treeOwner.QueryInterface(Ci.nsIInterfaceRequestor).getInterface(Ci.nsIBaseWindow).nativeHandle), style = Number(user32.get(hwnd, STYLE));
+      if (!(style & SYSTEM_MENU)) return;
+      user32.set(hwnd, STYLE, style & ~SYSTEM_MENU);
+      user32.place(hwnd, 0, 0, 0, 0, 0, 0x37); // the frame is made anew: same place, same size, same order, not activated
+    } catch (e) { console.error("velm: buttons", e); }
+  }
+
   // ---- a small sign with words under the cursor
   let tip, tipTimer = 0;
   function sign(event) {
@@ -1155,7 +1175,10 @@ Object.assign(velm, (() => {
     window.addEventListener("keydown", onKey, true);
     window.addEventListener("mousemove", (event) => onMove(event.clientX, event.clientY), { capture: true, passive: true });
     window.addEventListener("resize", () => { placed = ""; push(); });
-    window.addEventListener("sizemodechange", push);
+    window.addEventListener("sizemodechange", () => { ownButtons(); push(); });
+    ownButtons();
+    window.addEventListener("load", ownButtons, { once: true });
+    delayedStartupPromise.then(ownButtons);
     window.addEventListener("mousedown", (event) => { if (popup && event.target.ownerDocument == document) closePopup(); }, true);
     const { tabContainer } = gBrowser;
     for (const name of ["TabOpen", "TabClose", "TabMove", "TabShow", "TabHide", "TabPinned", "TabUnpinned", "TabBrowserDiscarded", "TabSplitViewActivate", "TabSplitViewDeactivate", "SplitViewRemoved"]) tabContainer.addEventListener(name, push);

@@ -1,6 +1,6 @@
 // Makes the program for people out of a build: thousands of loose files go into two archives, as in a released browser, and what is only for tests stays behind.
 //   node firefox/pack.js C:\mozilla-source\velm\obj-velm\dist\bin C:\somewhere\program
-const fs = require('node:fs'), path = require('node:path'), zlib = require('node:zlib');
+const fs = require('node:fs'), path = require('node:path'), zlib = require('node:zlib'), lean = require('./lean.js');
 const [from, to] = process.argv.slice(2).map((p) => path.resolve(p));
 if (!to || !fs.existsSync(path.join(from, 'firefox.exe'))) throw new Error('node firefox/pack.js <folder with firefox.exe> <new folder>');
 if (fs.existsSync(to) && fs.readdirSync(to).length) throw new Error('Not empty: ' + to);
@@ -20,7 +20,9 @@ function archive(root, names, file) {
   const add = (name) => {
     const full = path.join(root, name);
     if (fs.statSync(full).isDirectory()) { for (const n of fs.readdirSync(full).sort()) add(name + '/' + n); return; }
-    const data = fs.readFileSync(full), small = zlib.deflateRawSync(data, { level: 9 }), packed = small.length < data.length * 0.9, body = packed ? small : data, title = Buffer.from(name);
+    let data = fs.readFileSync(full);
+    if (name.endsWith('/built_in_addons.json')) data = Buffer.from(lean.builtIn(data.toString())); // the build makes this list by itself, so it is made shorter here
+    const small = zlib.deflateRawSync(data, { level: 9 }), packed = small.length < data.length * 0.9, body = packed ? small : data, title = Buffer.from(name);
     const head = Buffer.alloc(26);
     head.writeUInt16LE(20, 0); head.writeUInt16LE(0, 2); head.writeUInt16LE(packed ? 8 : 0, 4); head.writeUInt16LE(0, 6); head.writeUInt16LE(0x5a21, 8); // one date for all: the same files give the same archive
     head.writeUInt32LE(crc(data), 10); head.writeUInt32LE(body.length, 14); head.writeUInt32LE(data.length, 18); head.writeUInt16LE(title.length, 22);

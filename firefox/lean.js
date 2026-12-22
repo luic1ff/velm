@@ -18,6 +18,10 @@ exports.manifest = (text) => {
   return { text: next, gone: [...seen] };
 };
 
+// Extensions built into Firefox which only work for Mozilla: its paid VPN and the count of where people search. Each keeps a page open in the background.
+const NOT_BUILT_IN = ['ipp-activator@mozilla.com', 'addons-search-detection@mozilla.com'];
+exports.builtIn = (text) => { const all = JSON.parse(text); all.builtins = all.builtins.filter((b) => !NOT_BUILT_IN.includes(b.addon_id)); return JSON.stringify(all); };
+
 // CustomElementsListener.sys.mjs: every inner page gets all the parts of which the windows of Firefox are made. The pages of Velm have none of them.
 const URLS = 'doc.URL != "about:blank"';
 exports.listener = (text) => {

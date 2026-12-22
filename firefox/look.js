@@ -69,6 +69,9 @@ const site = http.createServer((ask, reply) => {
       const [x, y, bx] = await run(`const r = $('main', '.middle').getBoundingClientRect(), b = $('main', '[data-value=menu]').getBoundingClientRect(), s = devicePixelRatio; return [(r.right - 12) * s, 20 * s, (b.x + b.width / 2) * s].map(Math.round)`);
       const out = execFileSync('powershell', ['-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', path.join(__dirname, 'hit.ps1'), '-Id', pid, '-Points', `${x},${y};${bx},${y}`]).toString().trim();
       assert.equal(out, '2 1', 'ответ окна: ' + out); // 2: caption, 1: ordinary place
+      assert.deepEqual(await run(`return Services.profiler.sharedLibraries.map((l) => l.name).filter((n) => /^Microsoft\\.UI\\.Windowing/i.test(n))`), [], 'библиотека Microsoft тормозит сдвиг окна');
+      const style = await run(`const { ctypes: c } = ChromeUtils.importESModule('resource://gre/modules/ctypes.sys.mjs'), lib = c.open('user32.dll'), get = lib.declare('GetWindowLongPtrW', c.winapi_abi, c.intptr_t, c.uintptr_t, c.int); const h = c.uintptr_t(window.docShell.treeOwner.QueryInterface(Ci.nsIInterfaceRequestor).getInterface(Ci.nsIBaseWindow).nativeHandle), read = () => (Number(get(h, -16)) & 0x80000) !== 0; const out = [read()]; cmd('maximize'); await wait(700); out.push(read()); cmd('maximize'); await wait(700); out.push(read()); window.fullScreen = true; await wait(900); window.fullScreen = false; await wait(900); out.push(read()); lib.close(); return out`);
+      assert.deepEqual(style, [false, false, false, false], 'под стеклом видны кнопки Windows');
     });
     await step('поиск вырастает на месте поля', async () => {
       const r = await run(`$('main', '.search').click(); await wait(700); const f = $('main', '.search').getBoundingClientRect(), p = $('overlay', '.palette').getBoundingClientRect();
