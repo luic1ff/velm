@@ -24,6 +24,20 @@ static class Launcher
         return line.Append('\\', slashes * 2).Append('"').ToString();
     }
 
+    // The engine keeps a ready copy of the interface in the profile and looks only at its own number, which stays the same from one Velm to the next.
+    // With another build of Velm in the folder the old copy got mixed with the new files: there were no tabs. So the first start of every build throws it away.
+    static bool Changed(string root, string profile)
+    {
+        try
+        {
+            string now = File.ReadAllText(Path.Combine(root, "program", "velm.json")), mark = Path.Combine(profile, "velm-build.json");
+            if (File.Exists(mark) && File.ReadAllText(mark) == now) return false;
+            File.WriteAllText(mark, now);
+        }
+        catch (Exception) { } // then it is thrown away every time: slower, but right
+        return true;
+    }
+
     [STAThread]
     static int Main(string[] args)
     {
@@ -32,6 +46,7 @@ static class Launcher
         {
             Directory.CreateDirectory(profile);
             var line = new StringBuilder("-profile " + Quote(profile));
+            if (Changed(root, profile)) line.Append(" -purgecaches");
             foreach (string arg in args) line.Append(' ').Append(Quote(arg));
             Process.Start(new ProcessStartInfo(Path.Combine(root, "program", "velm.exe"), line.ToString()) { UseShellExecute = false, WorkingDirectory = root });
             return 0;
