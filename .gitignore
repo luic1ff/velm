@@ -1,0 +1,12 @@
+node_modules/
+obj-velm/
+profile*/
+program*/
+VelmSetup.exe
+*.key
+*.pem
+.env
+
+# Pictures made by the checks: they can show what is on this computer
+test/shots/
+firefox/shots/

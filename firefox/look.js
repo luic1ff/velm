@@ -1,0 +1,398 @@
+// Checks the shell of Velm: tabs, search, menu, island, questions of sites, languages. Leaves pictures in firefox/shots.
+//   node firefox/look.js C:\mozilla-source\velm [name ...]   names: only the steps which contain one of them
+const { spawn, execFileSync } = require('node:child_process');
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const http = require('node:http');
+const os = require('node:os');
+const path = require('node:path');
+const { Remote, sleep } = require('./remote.js');
+
+// A small site of our own: a long page, a file, sound.
+function wav() {
+  const n = 8000 * 30, b = Buffer.alloc(44 + n * 2);
+  b.write('RIFF', 0); b.writeUInt32LE(36 + n * 2, 4); b.write('WAVEfmt ', 8); b.writeUInt32LE(16, 16); b.writeUInt16LE(1, 20); b.writeUInt16LE(1, 22); b.writeUInt32LE(8000, 24); b.writeUInt32LE(16000, 28); b.writeUInt16LE(2, 32); b.writeUInt16LE(16, 34); b.write('data', 36); b.writeUInt32LE(n * 2, 40);
+  for (let i = 0; i < n; i++) b.writeInt16LE(Math.round(Math.sin(i / 3) * 300), 44 + i * 2);
+  return b;
+}
+const site = http.createServer((ask, reply) => {
+  const page = (title, body) => { reply.setHeader('content-type', 'text/html; charset=utf-8'); reply.end(`<!doctype html><title>${title}</title><style>body{font:18px sans-serif;margin:40px}</style>${body}`); };
+  if (ask.url === '/file.bin') { reply.setHeader('content-disposition', `attachment; filename*=UTF-8''%D0%BF%D1%80%D0%BE%D0%B1%D0%B0.bin`); reply.setHeader('content-type', 'application/octet-stream'); reply.end(Buffer.alloc(200000)); }
+  else if (ask.url === '/sound.wav') { reply.setHeader('content-type', 'audio/wav'); reply.end(wav()); }
+  else if (ask.url === '/music') page('Песня', '<audio id=a src=/sound.wav loop></audio>');
+  else if (ask.url === '/long') page('Длинная', '<h1>Длинная страница</h1>' + '<p>слово и ещё слово</p>'.repeat(200));
+  else if (ask.url === '/english') page('Bread', '<p>' + 'Bread is a baked food made from water, flour and often yeast. People all over the world have eaten it for thousands of years. '.repeat(6) + '</p>');
+  else if (ask.url.startsWith('/slow')) setTimeout(() => page('Медленная', '<h1>Наконец-то</h1>'), 900);
+  else if (ask.url === '/menu') page('Меню', '<h1>Текст</h1><p><a id=l href=/one>ссылка</a></p>');
+  else page('Страница ' + ask.url.slice(1), '<h1>Привет</h1><script>window.keys=[];addEventListener("keydown",(e)=>keys.push(e.code))</script>');
+});
+
+(async () => {
+  await new Promise((done) => site.listen(0, '127.0.0.1', done));
+  const home = `http://127.0.0.1:${site.address().port}`, only = process.argv.slice(3).flatMap((n) => n.split('|')).filter(Boolean); let ran = 0;
+  const profile = fs.mkdtempSync(path.join(os.tmpdir(), 'velm-look-')), port = 3000 + Math.floor(Math.random() * 90), shots = path.join(__dirname, 'shots'), loads = path.join(profile, 'loads');
+  fs.mkdirSync(shots, { recursive: true });
+  fs.mkdirSync(loads);
+  const prefs = { 'marionette.port': port, 'velm.welcomed': true, 'remote.prefs.recommended': false, 'widget.windows.window_occlusion_tracking.enabled': false, 'browser.download.folderList': 2, 'browser.download.dir': loads, 'velm.language': 'ru', 'media.autoplay.default': 0, 'media.volume_scale': '0.01', 'media.navigator.streams.fake': true, 'media.navigator.permission.fake': true, 'full-screen-api.warning.timeout': 500, 'media.navigator.permission.disabled': false, 'ui.systemUsesDarkTheme': 0 };
+  fs.writeFileSync(path.join(profile, 'user.js'), Object.entries(prefs).map(([k, v]) => `user_pref(${JSON.stringify(k)}, ${JSON.stringify(v)});\n`).join(''));
+  const child = spawn(['velm.exe', 'firefox.exe'].map((n) => path.join(process.argv[2], 'obj-velm/dist/bin', n)).find((f) => fs.existsSync(f)), ['-no-remote', '-profile', profile, '-marionette'], { stdio: 'ignore', env: { ...process.env, MOZ_REMOTE_ALLOW_SYSTEM_ACCESS: '1' } });
+  let failed = 0;
+  const step = async (name, run) => {
+    if (only.length && !only.some((n) => name.includes(n))) return;
+    ran++;
+    try { const note = await run(); console.log('ok  ' + name + (note ? ': ' + note : '')); } catch (error) { failed++; console.log('НЕТ ' + name + ': ' + error.message.split('\n').slice(0, 6).join(' ')); }
+  };
+  try {
+    const velm = await Remote.open(port);
+    await velm.send('WebDriver:NewSession', { capabilities: { alwaysMatch: { pageLoadStrategy: 'eager' } } });
+    await velm.send('WebDriver:SetTimeouts', { pageLoad: 30000, script: 20000 });
+    const pid = await velm.chrome('return Services.appinfo.processID');
+    const shot = (name) => execFileSync('powershell', ['-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', path.join(__dirname, 'shoot.ps1'), '-Id', pid, '-Out', path.join(shots, name + '.png')]);
+    const IN = `const part = (p) => velm.parts[p].win.document, $ = (p, s) => part(p).querySelector(s), $$ = (p, s) => [...part(p).querySelectorAll(s)], wait = (ms) => new Promise((d) => setTimeout(d, ms));
+      const until = async (test, what = String(test)) => { for (let i = 0; i < 80; i++) { try { if (await test()) return true; } catch {} await wait(100); } throw new Error('не дождались: ' + what); };
+      const key = (p, code, mods = {}, k = '') => { const w = p ? velm.parts[p].win : window; w.dispatchEvent(new w.KeyboardEvent('keydown', { code, key: k, bubbles: true, cancelable: true, ...mods })); };
+      const url = () => gBrowser.currentURI.spec, cmd = (n, v) => velm.commands[n](v);`;
+    const run = (code, args) => velm.chrome(`return (async (...args) => { ${IN} ${code} })(...arguments)`, args);
+    const open = (address) => run(`cmd('visit', { url: args[0], fresh: args[1] }); await until(() => url() === args[0] && !gBrowser.selectedTab.hasAttribute('busy'), 'открыть ' + args[0]);`, [address, false]);
+    // Scripts of pages go to the tab in front.
+    const page = async (code) => { for (const handle of await velm.send('WebDriver:GetWindowHandles')) { await velm.send('WebDriver:SwitchToWindow', { handle, focus: false }); if (await velm.run('return document.visibilityState === "visible" && location.protocol.startsWith("http")')) return velm.run(code); } throw new Error('нет страницы'); };
+    await run(`await until(() => ['main', 'overlay', 'island', 'corner'].every((p) => velm.parts[p]?.ready && $(p, 'button')), 'части окна'); await wait(1200);`);
+
+    await step('окно своё, панелей Firefox не видно', async () => {
+      const r = await run(`const seen = ['nav-bar', 'TabsToolbar', 'urlbar', 'sidebar-container', 'PanelUI-menu-button'].filter((id) => document.getElementById(id)?.checkVisibility({ visibilityProperty: true }));
+        return { seen, title: $('main', '.pane h1')?.textContent, field: $('main', '.search')?.textContent, tabs: $$('main', '.tabs-side .tab').length, page: document.getElementById('browser').getBoundingClientRect().toJSON(), pane: $('main', '.pane').getBoundingClientRect().toJSON() }`);
+      shot('shell-start-light');
+      assert.deepEqual(r.seen, []); assert.equal(r.title, 'Velm'); assert.equal(r.field, 'Поиск или адрес'); assert.equal(r.tabs, 1);
+      for (const k of ['x', 'y', 'width', 'height']) assert.ok(Math.abs(r.page[k] - r.pane[k]) < 1, k + ': ' + r.page[k] + ' и ' + r.pane[k]);
+    });
+    await step('окно тянется за шапку', async () => {
+      const [x, y, bx] = await run(`const r = $('main', '.middle').getBoundingClientRect(), b = $('main', '[data-value=menu]').getBoundingClientRect(), s = devicePixelRatio; return [(r.right - 12) * s, 20 * s, (b.x + b.width / 2) * s].map(Math.round)`);
+      const out = execFileSync('powershell', ['-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', path.join(__dirname, 'hit.ps1'), '-Id', pid, '-Points', `${x},${y};${bx},${y}`]).toString().trim();
+      assert.equal(out, '2 1', 'ответ окна: ' + out); // 2: caption, 1: ordinary place
+    });
+    await step('поиск вырастает на месте поля', async () => {
+      const r = await run(`$('main', '.search').click(); await wait(700); const f = $('main', '.search').getBoundingClientRect(), p = $('overlay', '.palette').getBoundingClientRect();
+        const input = $('overlay', '#query'); input.value = 'вики'; input.oninput(); await wait(1500);
+        return { same: Math.abs(f.x - 10 - p.x) + Math.abs(f.y - 3 - p.y) + Math.abs(f.width + 20 - p.width), // open, it is a little bigger on every side
+          focus: part('overlay').activeElement?.id, win: Services.focus.focusedElement?.id, rows: $$('overlay', '#results button').map((b) => b.textContent) }`);
+      shot('shell-search-light');
+      assert.ok(r.same < 2, 'сдвиг ' + r.same); assert.equal(r.focus, 'query'); assert.equal(r.win, 'query'); assert.ok(r.rows.some((t) => t.includes('wikipedia.org')), r.rows.join('; '));
+      await run(`key('overlay', 'Escape'); await until(() => !velm.popup);`);
+      return r.rows.length + ' строк';
+    });
+    await step('печать на новой вкладке сразу открывает поиск', async () => {
+      const v = await run(`key('', 'KeyH', {}, 'р'); await until(() => velm.popup?.kind === 'palette'); await wait(200); return $('overlay', '#query').value`);
+      assert.equal(v, 'р'); await run(`cmd('closePopup'); await wait(300)`);
+    });
+    await step('адрес, Назад, вкладки', async () => {
+      await run(`cmd('go', args[0]); await until(() => url() === 'http://' + args[0], url());`, [home.slice(7) + '/zero']);
+      await open(home + '/one'); await open(home + '/two');
+      const r = await run(`const out = {}; out.back = !$('main', '[data-cmd=back]').disabled; $('main', '[data-cmd=back]').click(); await until(() => url().endsWith('/one')); await until(() => $('main', '.tab.on .name').textContent === 'Страница one');
+        out.head = $('main', '#address').textContent; $('main', '.new-side').click(); await until(() => gBrowser.tabs.length === 2 && $$('main', '.tabs-side .tab').length === 2); await wait(600);
+        out.start = !!$('main', '.pane.start'); $$('main', '.tab .open')[0].click(); await until(() => url().endsWith('/one')); await wait(400); out.pane = !!$('main', '.pane.site');
+        $$('main', '.tab .shut')[0].click(); await until(() => gBrowser.tabs.length === 1 && $$('main', '.tabs-side .tab').length === 1); out.left = url();
+        key('', 'KeyT', { ctrlKey: true, shiftKey: true }); await until(() => url().endsWith('/one'), 'вкладка вернулась'); return out`);
+      assert.equal(r.back, true); assert.match(r.head, /127\.0\.0\.1/); assert.ok(r.start && r.pane); assert.match(r.left, /start\.html$/);
+    });
+    await step('последняя вкладка закрывается, окно остаётся', async () => {
+      await run(`while (gBrowser.tabs.length > 1) gBrowser.removeCurrentTab({ animate: false }); key('', 'KeyW', { ctrlKey: true }); await wait(800); if (gBrowser.visibleTabs.length !== 1) throw new Error('вкладок ' + gBrowser.visibleTabs.length); await until(() => $('main', '.pane.start'));`);
+    });
+    await step('сочетания Velm не доходят до сайта, буквы доходят', async () => {
+      await open(home + '/keys');
+      await run('gBrowser.selectedBrowser.focus(); await wait(300);');
+      const press = async (code, k, mods) => run(`EventUtils = {}; const tip = Cc['@mozilla.org/text-input-processor;1'].createInstance(Ci.nsITextInputProcessor); tip.beginInputTransactionForTests(window);
+        const K = (code, key) => new KeyboardEvent('', { code, key }); for (const m of args[2]) tip.keydown(K(m + 'Left', m)); tip.keydown(K(args[0], args[1])); tip.keyup(K(args[0], args[1])); for (const m of args[2]) tip.keyup(K(m + 'Left', m)); await wait(400);`, [code, k, mods]);
+      await press('KeyA', 'a', []); await press('KeyK', 'k', ['Control']);
+      assert.equal(await run('return velm.popup?.kind'), 'palette');
+      await run(`cmd('closePopup'); await wait(300)`);
+      const seen = await page('return window.wrappedJSObject ? window.wrappedJSObject.keys : window.keys');
+      assert.ok(seen.includes('KeyA'), 'буквы не дошли: ' + seen); assert.ok(!seen.includes('KeyK'), 'сайт увидел Ctrl+K');
+    });
+    await step('медленная страница размывает старую, быстрая нет', async () => {
+      const r = await run(`const seen = async (to, ms) => { let n = 0; const clock = setInterval(() => { if (document.getElementById(gBrowser.selectedTab.linkedPanel).hasAttribute('velm-passing')) n++; }, 10); cmd('visit', { url: '${home}' + to }); await wait(ms); clearInterval(clock); return n; };
+        const left = () => document.querySelectorAll('[velm-passing]').length;
+        await seen('/one', 1500); const fast = await seen('/two', 900), slow = await seen('/slow1', 2200), after = left();
+        Services.prefs.setBoolPref('velm.pass', false); const off = await seen('/slow2', 1800); Services.prefs.clearUserPref('velm.pass');
+        return { fast, slow, after, off }`);
+      assert.ok(!r.fast && r.slow > 5 && !r.after && !r.off, JSON.stringify(r));
+    });
+    await step('в настройках видно выбранное, даже после закладок', async () => {
+      const r = await run(`cmd('popup', 'library:bookmarks'); await wait(900); cmd('closePopup'); await wait(600); cmd('popup', 'library:settings'); await wait(700); const r = $$('overlay', '#settings .seg').map((s) => (s.drop && !s.drop.hidden ? s.drop.offsetWidth : 0)); cmd('closePopup'); await wait(500); return r`);
+      assert.ok(r.length === 3 && r.every((w) => w > 30), 'подсветка: ' + r.join());
+    });
+    await step('меню, настройки, языки', async () => {
+      const r = await run(`$('main', '[data-value=menu]').click(); await until(() => !$('overlay', '.menu').hidden); await wait(600); return $$('overlay', '.menu>button').filter((b) => b.offsetWidth).map((b) => b.innerText.trim())`);
+      shot('shell-menu-light'); assert.ok(r.length > 6, r.join('; '));
+      await run(`cmd('closePopup'); await wait(300); cmd('popup', 'library:settings'); await wait(700);`); shot('shell-settings-light');
+      const words = {};
+      for (const code of ['uk', 'en', 'de', 'es', 'fr', 'pl', 'ru']) words[code] = await run(`$('overlay', '#languages [data-value=' + args[0] + ']').click(); await wait(350); return [$('overlay', '[data-section=history]').textContent, $('overlay', '#settings').innerText]`, [code]);
+      assert.equal(words.en[0], 'History'); assert.equal(words.ru[0], 'История');
+      for (const code of ['en', 'de', 'es', 'fr', 'pl']) assert.ok(!/[а-яё]/i.test(words[code][1].replace(/Русский|Українська/g, '')), code + ': остались русские слова');
+      await run(`cmd('closePopup'); await wait(300)`);
+    });
+    await step('язык выбирается списком', async () => {
+      const r = await run(`cmd('popup', 'library:settings'); await wait(700); const b = $('overlay', '#language'), l = $('overlay', '#languages'), out = [b.textContent.trim()]; b.click(); await wait(600);
+        const a = b.getBoundingClientRect(), c = l.getBoundingClientRect(), w = $('overlay', '.library').getBoundingClientRect(); out.push([...l.children].map((x) => x.textContent), Math.round(c.right - a.right), Math.round(c.top - a.bottom), c.bottom < w.bottom); return out`);
+      shot('shell-languages');
+      assert.equal(r[0], 'Русский'); assert.equal(r[1].length, 8); assert.deepEqual(r.slice(2), [0, 6, true]);
+      const s = await run(`key('overlay', 'Escape'); await wait(400); const out = [$('overlay', '#languages').hidden, velm.popup?.kind]; $('overlay', '#language').click(); await wait(500); $('overlay', '#languages [data-value=de]').click(); await wait(500); out.push($('overlay', '#language').textContent.trim(), $('overlay', '#languages').hidden, Services.locale.appLocaleAsBCP47, document.getElementById('context-savepage')?.label);
+        cmd('set', { key: 'language', value: 'ru' }); await wait(700); out.push(Services.locale.appLocaleAsBCP47); cmd('closePopup'); await wait(300); return out`);
+      assert.match(s[5], /Seite/);
+      assert.deepEqual([...s.slice(0, 5), s[6]], [true, 'library', 'Deutsch', true, 'de', 'ru']);
+    });
+    await step('меню правой кнопки', async () => {
+      await open(home + '/menu');
+      const menu = async (selector, name) => {
+        const el = await page('return document.querySelector("' + selector + '")');
+        await velm.send('WebDriver:PerformActions', { actions: [{ type: 'pointer', id: 'm' + name, parameters: { pointerType: 'mouse' }, actions: [{ type: 'pointerMove', duration: 0, origin: el, x: 0, y: 0 }, { type: 'pointerDown', button: 2 }, { type: 'pointerUp', button: 2 }] }] });
+        const items = await run(`const m = document.getElementById('contentAreaContextMenu'); await until(() => m.state === 'open', 'меню'); await wait(400); return [...m.children].filter((i) => i.getBoundingClientRect().height).map((i) => i.localName === 'menuseparator' ? '—' : i.label || (i.localName === 'menugroup' ? 'группа' : i.id))`);
+        shot('shell-context-' + name); await run(`document.getElementById('contentAreaContextMenu').hidePopup(); await wait(300)`);
+        return items;
+      };
+      const link = await menu('#l', 'link'), text = await menu('h1', 'page');
+      assert.ok(!/—(,—)+|^—|—$/.test(link.join()), link.join()); assert.ok(!/^—|—$/.test(text.join()), text.join());
+      assert.ok([...link, ...text].filter((t) => t !== '—').every((t) => /[а-яё]/i.test(t)), 'не по-русски: ' + [...link, ...text].join('; '));
+      assert.ok(link.some((t) => /DuckDuckGo/.test(t)) === (await run(`return Services.prefs.getStringPref('velm.engine', 'google')`) === 'duckduckgo'), link.join());
+      await run(`cmd('set', { key: 'engine', value: 'duckduckgo' }); await wait(900)`); assert.ok((await menu('#l', 'duck')).some((t) => /DuckDuckGo/.test(t)), 'поисковик в меню не сменился'); await run(`cmd('set', { key: 'engine', value: 'google' }); await wait(500)`);
+      return link.join('; ') + ' || ' + text.join('; ');
+    });
+    await step('страница ошибки', async () => {
+      await run(`cmd('visit', { url: 'http://127.0.0.1:9191/' }); await until(() => gBrowser.selectedBrowser.documentURI?.spec.startsWith('about:neterror'), 'страница ошибки'); await wait(900);`); shot('shell-error');
+      const text = await page('const c = document.querySelector("net-error-card"); return c?.shadowRoot ? [...c.shadowRoot.querySelectorAll("h1,h2,h3,p,li,button,moz-button,a")].map((e) => e.innerText || e.label || "").join(" ") : document.body.innerText'); assert.ok(/[а-яё]{4}/i.test(text), text.slice(0, 200)); assert.ok(!/firefox|mozilla/i.test(text), text.slice(0, 400));
+      return text.replace(/\s+/g, ' ').slice(0, 160);
+    });
+    await step('перенос закладок', async () => {
+      const fake = path.join(profile, 'fake'), dir = path.join(fake, 'Google', 'Chrome', 'User Data', 'Default');
+      fs.mkdirSync(dir, { recursive: true });
+      fs.writeFileSync(path.join(dir, 'Bookmarks'), JSON.stringify({ roots: { bookmark_bar: { children: [{ type: 'url', url: 'https://a.test/', name: 'А' }, { type: 'folder', name: 'Папка', children: [{ type: 'url', url: 'https://b.test/', name: 'Б' }, { type: 'url', url: 'javascript:1', name: 'нет' }] }] } } }));
+      const r = await run(`Services.env.set('LOCALAPPDATA', args[0]); Services.env.set('APPDATA', args[0]); cmd('popup', 'library:import'); await until(() => $$('overlay', '#list .row').length, 'найденный браузер'); await wait(400); return $$('overlay', '#list .row').map((x) => x.innerText.replace(/\\s+/g, ' '))`, [fake]);
+      shot('shell-import'); assert.equal(r.length, 1); assert.match(r[0], /Google Chrome.*2/);
+      const got = await run(`$('overlay', '#list .row .go').click(); await wait(1200); const a = await PlacesUtils.bookmarks.fetch({ url: 'https://a.test/' }), b = await PlacesUtils.bookmarks.fetch({ url: 'https://b.test/' }), f = b && await PlacesUtils.bookmarks.fetch(b.parentGuid); const out = [a?.title, b?.title, f?.title, $('overlay', '#list').innerText.replace(/\\s+/g, ' ')]; cmd('closePopup'); await wait(300); return out`);
+      assert.deepEqual(got.slice(0, 3), ['А', 'Б', 'Папка']); return got[3];
+    });
+    await step('форма отзыва: без адреса её нет, с адресом уходит только написанное', async () => {
+      const got = []; let code = 500;
+      const server = http.createServer((q, r) => { let b = ''; q.on('data', (d) => { b += d; }); q.on('end', () => { got.push([q.headers.cookie, Object.fromEntries(new URLSearchParams(b))]); r.statusCode = code; r.end('ok'); }); });
+      await new Promise((done) => server.listen(0, '127.0.0.1', done));
+      try {
+        const real = await run(`const d = Services.prefs.getDefaultBranch('velm.feedback.'), was = ['url', 'fields'].map((n) => d.getStringPref(n, '')); d.setStringPref('url', ''); velm.push(); await wait(300); return was`); // nothing of the checks goes to the real form
+        const none = await run(`cmd('popup', 'menu'); await wait(500); const w = $('overlay', '.menu .talk').offsetWidth; cmd('closePopup'); await wait(400); return w`);
+        const kept = await run(`const d = Services.prefs.getDefaultBranch('velm.feedback.'); d.setStringPref('url', args[0]); d.setStringPref('fields', 'a,b,c,d'); cmd('popup', 'feedback'); await until(() => !$('overlay', '.feedback').hidden); await wait(600);
+          const t = $('overlay', '#say'); t.value = 'Привет & <b>'; t.dispatchEvent(new (t.ownerDocument.defaultView.Event)('input')); $('overlay', '[data-kind="Ошибка"]').click(); $('overlay', '#send-say').click(); await until(() => /Не отправилось/.test($('overlay', '#goes').textContent), 'ответ о сбое'); return t.value`, ['http://127.0.0.1:' + server.address().port + '/']);
+        shot('shell-feedback'); code = 200;
+        await run(`$('overlay', '#send-say').click(); await until(() => !$('overlay', '.thanks').hidden, 'спасибо'); await until(() => !velm.popup, 'карточка закрылась'); const d = Services.prefs.getDefaultBranch('velm.feedback.'); d.setStringPref('url', args[0]); d.setStringPref('fields', args[1]); velm.push(); await wait(300)`, real);
+        assert.equal(none, 0); assert.equal(kept, 'Привет & <b>'); assert.equal(got.length, 2);
+        assert.deepEqual([got[1][0], got[1][1].a, got[1][1].b, got[1][1].c], [undefined, 'Ошибка', 'Привет & <b>', '']); assert.match(got[1][1].d, /^Velm [\d.]+.*Windows/);
+      } finally { server.close(); }
+    });
+    await step('экран приветствия: выбор сразу действует, закладки переносятся', async () => {
+      const fake = path.join(profile, 'fake2'), dir = path.join(fake, 'Google', 'Chrome', 'User Data', 'Default');
+      fs.mkdirSync(dir, { recursive: true });
+      fs.writeFileSync(path.join(dir, 'Bookmarks'), JSON.stringify({ roots: { bookmark_bar: { children: [{ type: 'url', url: 'https://c.test/', name: 'В' }] } } }));
+      const r = await run(`Services.env.set('LOCALAPPDATA', args[0]); Services.env.set('APPDATA', args[0]); const was = Services.prefs.getStringPref('velm.layout'), card = () => $('overlay', '.welcome'), next = () => $('overlay', '#next-step').click();
+        cmd('new'); await wait(500); cmd('popup', 'welcome'); await until(() => !card().hidden); await wait(700);
+        $('overlay', '.backdrop').dispatchEvent(new velm.parts.overlay.win.MouseEvent('mousedown', { bubbles: true })); await wait(300); const stays = velm.popup?.kind;
+        next(); await wait(500); $('overlay', '.welcome [data-value=top]').click(); await wait(500); const layout = Services.prefs.getStringPref('velm.layout');
+        next(); await until(() => $('overlay', '#welcome-marks .go'), 'браузер в приветствии'); $('overlay', '#welcome-marks .go').click(); await wait(1000);
+        const mark = (await PlacesUtils.bookmarks.fetch({ url: 'https://c.test/' }))?.title, text = $('overlay', '#welcome-marks').innerText.replace(/\\s+/g, ' ');
+        next(); await wait(700); Services.prefs.setStringPref('velm.layout', was); await wait(400); return { stays, layout, mark, text, gone: card().hidden, start: !part('main').body.classList.contains('passing') }`, [fake]);
+      assert.deepEqual({ ...r, text: '' }, { stays: 'welcome', layout: 'top', mark: 'В', text: '', gone: true, start: true }); assert.match(r.text, /Google Chrome.*1/); return r.text;
+    });
+    await step('затемнение сайтов', async () => {
+      await open(home + '/dark');
+      const look = () => page('return getComputedStyle(document.documentElement).filter');
+      await run(`cmd('set', { key: 'dark', value: true }); await wait(500);`); const on = await look(); shot('shell-dark-site');
+      await run(`cmd('set', { key: 'dark', value: false }); await wait(500);`); const off = await look();
+      assert.match(on, /invert/); assert.equal(off, 'none');
+    });
+    await step('плавность', async () => {
+      await velm.send('WebDriver:SetTimeouts', { script: 60000 });
+      await open(home + '/long');
+      await run(`await until(() => velm.parts.overlay.win.performance.now() > 1600 && !velm.parts.overlay.el.hasAttribute("warm"), "карточки готовы"); await wait(300)`); // in the first two seconds the cards are still being drawn in advance, a menu opened then may stumble once
+      const r = await run(`const out = [], measure = async (name, p, ms, act) => {
+          const w = velm.parts[p].win, times = []; let on = true; const frame = (t) => { times.push(t); if (on) w.requestAnimationFrame(frame); };
+          w.requestAnimationFrame(frame); await wait(120); const from = w.performance.now(); act(); await wait(70); const moving = part(p).getAnimations().filter((a) => a.playState === 'running').length + part(p).querySelectorAll('.card[style*=scale], .card[style*=height]').length; /* cards are moved by ui.js itself */ await wait(ms); on = false;
+          const mine = times.filter((t) => t >= from - 20), gaps = mine.slice(1).map((t, i) => t - mine[i]); out.push([name, moving, mine.length, Math.round(Math.max(...gaps)), gaps.filter((g) => g > 34).length]); await wait(250); };
+        const twice = async (...a) => { await measure(...a); };
+        for (const round of [1, 2]) {
+          await measure('меню ' + round, 'overlay', 500, () => cmd('popup', 'menu')); await measure('меню прочь ' + round, 'overlay', 250, () => cmd('closePopup'));
+          await measure('настройки ' + round, 'overlay', 500, () => cmd('popup', 'library:settings')); cmd('closePopup'); await wait(400);
+          await measure('Google ' + round, 'overlay', 500, () => cmd('popup', 'google')); cmd('closePopup'); await wait(400);
+          await measure('поиск ' + round, 'overlay', 500, () => cmd('popup', 'palette')); cmd('closePopup'); await wait(400);
+          await measure('новая вкладка ' + round, 'main', 700, () => cmd('new')); await measure('закрыть вкладку ' + round, 'main', 600, () => cmd('close', $('main', '.tab.on').dataset.id));
+          await measure('капля ' + round, 'island', 900, () => cmd('timer', 90)); await measure('капля открывается ' + round, 'island', 500, () => $('island', '.drip').dispatchEvent(new (velm.parts.island.win.PointerEvent)('pointerenter')));
+          await measure('капля прочь ' + round, 'island', 450, () => cmd('live', { kind: 'timer', act: 'stop' })); await wait(300);
+          await measure('без панелей ' + round, 'island', 700, () => cmd('layout', 'none')); await wait(300); cmd('layout', 'side'); await wait(600);
+        } return out`);
+      for (const [name, moving, frames, worst, late] of r) console.log('    ' + name + ': движений ' + moving + ', кадров ' + frames + ', худший ' + worst + ' мс, опозданий ' + late);
+      assert.ok(r[0][3] < 70, 'первое меню: ' + r[0][3]); const second = r.filter(([n]) => n.endsWith('2')); assert.ok(second.every(([, m]) => m > 0), 'без движения: ' + second.filter(([, m]) => !m).map(([n]) => n)); assert.ok(second.every(([, , , w]) => w < 70), 'рывки: ' + second.filter(([, , , w]) => w >= 70).map(([n, , , w]) => n + ' ' + w));
+    });
+    await step('тёмная тема и цвет', async () => {
+      const r = await run(`cmd('set', { key: 'theme', value: 'dark' }); cmd('set', { key: 'accentDark', value: 'lavender' }); cmd('new'); await wait(1300); return [velm.parts.main.win.matchMedia('(prefers-color-scheme:dark)').matches, getComputedStyle(part('main').documentElement).getPropertyValue('--h').trim(), getComputedStyle(document.documentElement).getPropertyValue('--velm-h').trim()]`);
+      shot('shell-start-dark'); assert.deepEqual(r, [true, '262', '262']);
+      await run(`cmd('set', { key: 'theme', value: 'light' }); gBrowser.removeCurrentTab({ animate: false }); await wait(400);`);
+    });
+    await step('закладки и история', async () => {
+      await open(home + '/past'); await open(home + '/mark');
+      const r = await run(`key('', 'KeyD', { ctrlKey: true }); await wait(900); cmd('popup', 'library:bookmarks'); await until(() => $$('overlay', '#list .row').length); const marks = $$('overlay', '#list .title').map((t) => t.textContent);
+        $('overlay', '[data-section=history]').click(); await until(() => $$('overlay', '#list .row').length > 1); await wait(400); return { marks, past: $$('overlay', '#list .title').map((t) => t.textContent) }`);
+      shot('shell-history-light'); assert.equal(r.marks[0], 'Страница mark'); assert.ok(r.past.includes('Страница mark'), r.past.join());
+      await run(`cmd('closePopup'); await wait(300); key('', 'KeyD', { ctrlKey: true }); await wait(700); const n = await PlacesUtils.bookmarks.fetch({ url: url() }); if (n) throw new Error('закладка осталась');`);
+    });
+    await step('загрузка', async () => {
+      await open(home + '/files');
+      const r = await run(`load = gBrowser.selectedBrowser; cmd('go', args[0]); await until(() => $$('island', '.drip').some((d) => d.dataset.kind === 'download' && d.classList.contains('ready')), 'капля готового файла'); await wait(600); return [$('island', '.drip .text span').textContent, !$('main', '.loads').hidden, url()]`, [home + '/file.bin']);
+      shot('shell-download-light'); assert.equal(r[0], 'проба.bin'); assert.ok(r[1]); assert.match(r[2], /files$/); assert.deepEqual(fs.readdirSync(loads), ['проба.bin']);
+      await run(`cmd('popup', 'library:downloads'); await until(() => $$('overlay', '#list .row').length === 1); const id = 1; $('overlay', '#list .ic.x').click(); await until(() => !$$('overlay', '#list .row').length); cmd('closePopup'); await wait(500);`);
+    });
+    await step('музыка в другой вкладке', async () => {
+      await open(home + '/music');
+      await page('document.getElementById("a").play()');
+      const r = await run(`await until(() => gBrowser.selectedTab.soundPlaying, 'звук'); cmd('new'); await until(() => $$('island', '.drip[data-kind=media]').length, 'капля музыки'); await wait(900); return $('island', '.drip[data-kind=media] .text').textContent`);
+      shot('shell-music-light'); assert.equal(r, 'Песня');
+      await run(`$('island', '.drip[data-kind=media] [data-act=toggle]').click(); await until(() => !gBrowser.tabs[0].soundPlaying || !gBrowser.tabs[gBrowser.tabs.length - 2].soundPlaying); await wait(500); if (!$('island', '.drip.quiet')) throw new Error('не пауза'); $('island', '.drip[data-kind=media] .text').click(); await until(() => url().endsWith('/music')); cmd('go', args[0]); await wait(900); gBrowser.removeTab(gBrowser.tabs[gBrowser.tabs.length - 1], { animate: false });`, [home + '/quiet']);
+    });
+    await step('островок уходит целиком, карточки движутся', async () => {
+      await open(home + '/music');
+      await page('document.getElementById("a").play()');
+      const r = await run(`await until(() => gBrowser.selectedTab.soundPlaying, 'звук'); const song = gBrowser.selectedTab; cmd('new'); await until(() => $$('island', '.drip[data-kind=media]').length, 'капля'); await wait(1300);
+        const el = velm.parts.island.el, drip = $('island', '.drip[data-kind=media]'), cut = [], tops = []; let on = true;
+        const look = () => { if (drip.isConnected) { const d = drip.getBoundingClientRect(), f = el.getBoundingClientRect(); cut.push(Math.min(d.x, f.width - d.right)); tops.push(Math.round(d.y)); } if (on) requestAnimationFrame(look); }; look();
+        const start = gBrowser.selectedTab; gBrowser.selectedTab = song; await wait(900); on = false; const left = !!$('island', '.drip[data-kind=media]');
+        const sizes = async (kind, sel, get) => { const out = new Set(), w = velm.parts.overlay.win, c = $('overlay', sel); let go = true; const see = () => { if (!c.hidden) out.add(Math.round(get(c))); if (go) w.requestAnimationFrame(see); }; cmd('popup', kind); see(); await wait(700); go = false; const glass = c.classList.contains('rested'); cmd('closePopup'); await wait(400); return [out.size, glass, c.hidden, c.getAttribute('style') || '']; };
+        const width = (c) => c.getBoundingClientRect().width;
+        const menu = await sizes('menu', '.menu', width), set = await sizes('library:settings', '.library', width); gBrowser.selectedTab = start; await wait(700); const field = await sizes('palette', '.palette', (c) => c.offsetHeight);
+        gBrowser.removeTab(song, { animate: false }); await wait(300); return { cut: Math.min(...cut), low: Math.max(...tops) - tops[0], steps: new Set(tops).size, left, menu, set, field }`);
+      assert.ok(r.cut >= 0, 'капля обрезана на ' + r.cut); assert.ok(r.low > 30 && r.steps > 6, 'капля не опустилась: ' + JSON.stringify(r)); assert.equal(r.left, false);
+      for (const name of ['menu', 'set', 'field']) { assert.ok(r[name][0] > 6, name + ' без движения: ' + r[name][0]); assert.ok(r[name][1] && r[name][2], name + ': ' + r[name]); assert.ok(!/scale|opacity|height/.test(r[name][3]), name + ' осталось: ' + r[name][3]); }
+      return 'кадров: меню ' + r.menu[0] + ', настройки ' + r.set[0] + ', поле ' + r.field[0];
+    });
+    await step('поиск по странице', async () => {
+      await open(home + '/long');
+      const r = await run(`gBrowser.selectedBrowser.focus(); key('', 'KeyF', { ctrlKey: true }); await until(() => !$('island', '.find').hidden); await wait(500); const f = $('island', '#seek'); f.value = 'ещё'; f.oninput(); await until(() => /200/.test($('island', '#hits').textContent), $('island', '#hits').textContent); const a = $('island', '#hits').textContent; $('island', '[data-by="1"]').click(); await wait(600); return [a, $('island', '#hits').textContent, Services.focus.focusedElement?.id]`);
+      shot('shell-find-light'); assert.equal(r[0], '1 из 200'); assert.equal(r[1], '2 из 200'); assert.equal(r[2], 'seek');
+      await run(`key('island', 'Escape'); await until(() => $('island', '.find').hidden);`);
+    });
+    await step('без панелей: островок сжимается при прокрутке', async () => {
+      await open(home + '/long');
+      await run(`cmd('layout', 'none'); await wait(1100);`); shot('shell-island-light');
+      const wide = await run(`return $('island', '.island').offsetWidth`);
+      await page('window.scrollTo(0, 300); setTimeout(() => window.scrollTo(0, 900), 200)'); await sleep(1300);
+      const r = await run(`return [$('island', '.island').classList.contains('compact'), $('island', '.island').offsetWidth, $('island', '#address span').textContent, document.getElementById('browser').getBoundingClientRect().y]`);
+      shot('shell-island-small'); assert.equal(r[0], true, 'не сжался'); assert.ok(r[1] < wide - 60, r[1] + ' из ' + wide); assert.equal(r[3], 12);
+      await run(`$('island', '#address').click(); await wait(500); if (velm.popup) throw new Error('первое нажатие должно только развернуть'); $('island', '#address').click(); await until(() => velm.popup?.kind === 'palette'); await wait(800);`); shot('shell-island-search');
+      await run(`cmd('closePopup'); await wait(300); cmd('layout', 'top'); await wait(900);`); shot('shell-top-light');
+      assert.equal(await run(`return $$('main', '.tabs-top .tab').length === gBrowser.visibleTabs.length`), true);
+      await run(`cmd('layout', 'side'); await wait(700)`);
+      return wide + ' → ' + r[1];
+    });
+    await step('два экрана', async () => {
+      await open(home + '/left');
+      const r = await run(`cmd('split'); await wait(1300); const p = $$('main', '.pane').map((e) => e.getBoundingClientRect()), b = [...document.querySelectorAll('.split-view-panel-active')].map((e) => e.getBoundingClientRect()).sort((a, c) => a.x - c.x); return [p.length, b.length, ...p.flatMap((x, i) => [x.x - b[i]?.x, x.width - b[i]?.width])].map(Math.round)`);
+      shot('shell-split-light'); assert.deepEqual(r.slice(0, 2), [2, 2]); assert.ok(r.slice(2).every((d) => Math.abs(d) <= 2), 'сдвиги ' + r.slice(2));
+      await run(`cmd('split'); await until(() => $$('main', '.pane').length === 1); gBrowser.removeCurrentTab({ animate: false }); await wait(500)`);
+    });
+    await step('новая вкладка не мерцает, окно берёт цвет сайта', async () => {
+      const r = await run(`cmd('new'); const own = document.getElementById(gBrowser.selectedTab.linkedPanel).hasAttribute('velm-start'); await wait(700); gBrowser.removeCurrentTab({ animate: false }); return own`);
+      assert.ok(r, 'пустая страница видна поверх новой вкладки');
+      await open(home + '/theme');
+      await page("document.head.insertAdjacentHTML('beforeend', '<meta name=theme-color content=\"rgb(109, 59, 196)\">')");
+      await run("gBrowser.selectedBrowser.browsingContext.currentWindowGlobal.getActor('Velm').receiveMessage({ name: 'theme', data: '#6d3bc4' }); await until(() => Math.abs(parseInt(part('main').documentElement.style.getPropertyValue('--h')) - 262) < 4, 'цвет сайта')");
+    });
+    await step('вопрос сайта о микрофоне виден, капля показывает доступ', async () => {
+      await open(home + '/mic');
+      await page('navigator.mediaDevices.getUserMedia({ audio: true }).then((s) => { window.s = s; }, () => {});');
+      const r = await run(`await until(() => PopupNotifications.panel.state === 'open', 'вопрос'); await wait(1200); /* the engine ignores a click in the first half a second */ const b = PopupNotifications.panel.getOuterScreenRect(); return [b.width, b.x - window.mozInnerScreenX, b.y - window.mozInnerScreenY, innerWidth].map(Math.round)`);
+      shot('shell-question-light'); assert.ok(r[0] > 100 && r[1] > 0 && r[1] + r[0] < r[3] && r[2] >= 0, r.join());
+      await run(`PopupNotifications.panel.firstElementChild.button.click(); await until(() => $$('island', '.drip[data-kind=capture]').length, 'капля доступа'); await wait(500); $('island', '.drip [data-act=stop]').click(); await until(() => !$$('island', '.drip[data-kind=capture]:not([inert])').length, 'доступ закрыт');`);
+      return 'место ' + r.slice(0, 3).join(', ');
+    });
+    await step('сведения о сайте и расширения', async () => {
+      await open('https://example.com/');
+      const r = await run(`SitePermissions.setForPrincipal(gBrowser.contentPrincipal, 'geo', SitePermissions.ALLOW); document.cookie; Services.cookies.add('example.com', '/', 'probe', '1', true, false, true, Date.now() + 1e8, {}, 0, 2); cmd('popup', 'guard'); await wait(700); return [$('overlay', '.guard').innerText.replace(/\\n+/g, ' '), Services.cookies.getCookiesFromHost('example.com', {}).length]`);
+      shot('shell-site-light'); assert.match(r[0], /Соединение защищено.*example\.com.*Разрешено/); assert.equal(r[1], 1);
+      const s = await run(`$('overlay', '#rights button').click(); await wait(300); const left = $$('overlay', '#rights > div').length; $('overlay', '#forget-site').click(); await wait(200); const ask = $('overlay', '#forget-site').textContent; $('overlay', '#forget-site').click(); await until(() => !Services.cookies.getCookiesFromHost('example.com', {}).length, 'cookie удалены'); return [left, ask, SitePermissions.getForPrincipal(gBrowser.contentPrincipal, 'geo').state === SitePermissions.ALLOW]`);
+      assert.deepEqual(s, [0, 'Это завершит вход на сайте. Удалить?', false]);
+      await run(`await wait(600); cmd('extensions'); await until(() => /^about:addons/.test(url())); await wait(1500);`); shot('shell-addons'); await run(`cmd('visit-settings'); await wait(2500); const nav = [...gBrowser.selectedBrowser.contentDocument.querySelectorAll('#categories > moz-page-nav-button')].filter((e) => e.getClientRects().length).map((e) => e.id.replace('category-', '')).join(); if (nav !== 'privacy,passwords-autofill,accessibility,permissions-data') throw new Error('разделы настроек: ' + nav);`); shot('shell-preferences'); await run('gBrowser.removeCurrentTab({ animate: false }); gBrowser.removeCurrentTab({ animate: false });');
+      return r[0];
+    });
+    await step('инструменты разработчика по F12', async () => {
+      // The key is sent to the window the way Windows does it.
+      const press = () => run(`const was = !!document.querySelector('.devtools-toolbox-iframe'); windowUtils.sendNativeKeyEvent(0x409, 0x7B, 0, '', ''); await until(() => !!document.querySelector('.devtools-toolbox-iframe') !== was, 'F12'); await wait(1500); const f = document.querySelector('.devtools-toolbox-iframe'); return f && [getComputedStyle(f.closest('.browserSidebarContainer')).opacity, f.getBoundingClientRect().height > 100]`);
+      await open(home + '/one'); assert.deepEqual(await press(), ['1', true]); shot('shell-tools-light'); assert.equal(await press(), null);
+      await run(`cmd('new'); await wait(500)`); assert.deepEqual(await press(), ['1', true], 'новая вкладка'); assert.equal(await press(), null);
+      await run('gBrowser.removeCurrentTab({ animate: false })');
+    });
+    // Only the card: the translation itself needs the internet and is looked at in check.js.
+    await step('карточка перевода', async () => {
+      await open(home + '/english');
+      const r = await run(`await until(() => !$('main', '#translate').hidden, 'кнопка перевода'); $('main', '#translate').click(); await wait(700); return [$('overlay', '#from span').textContent, $('overlay', '#to span').textContent, $('overlay', '#translate-go').disabled]`);
+      shot('shell-translate-light'); assert.deepEqual(r, ['Английский', 'Русский', false]);
+      const s = await run(`$('overlay', '#to').click(); await wait(400); const n = $$('overlay', '#tongues button').length; [...$$('overlay', '#tongues button')].find((b) => b.textContent === 'Польский').click(); await wait(300); const to = $('overlay', '#to span').textContent; key('overlay', 'Escape'); await until(() => !velm.popup); return [n > 20, to]`);
+      assert.deepEqual(s, [true, 'Польский']);
+      await open(home + '/long'); assert.ok(await run(`await wait(1500); return $('main', '#translate').hidden`), 'кнопка на русской странице');
+    });
+    await step('перевод выделенного: своя карточка', async () => {
+      await open(home + '/english');
+      const r = await run(`await SelectTranslationsPanel.open(null, mozInnerScreenX + 400, mozInnerScreenY + 300, 'Bread', true, SelectTranslationsPanel.getLangPairPromise('Bread is a baked food made from water and flour.')); await wait(600); const out = [$('overlay', '#from small').textContent, $('overlay', '#from span').textContent, $('overlay', '#to span').textContent, $('overlay', '#translate-always').hidden, !!document.getElementById('select-translations-panel')?.state?.startsWith('open')]; cmd('closePopup'); await wait(400); return out`);
+      assert.deepEqual(r, ['Язык текста', 'Английский', 'Русский', true, false]);
+    });
+    // The mouse is synthesized by the window, so pressing, carrying and letting go take the way of a real one.
+    const CARRY = `const T = () => $$('main', '.' + args[0] + ' .tab'), names = () => gBrowser.visibleTabs.map((t) => t.label[0]).join('');
+      const mouse = (type, x, y) => { const f = velm.parts.main.el.getBoundingClientRect(); window.synthesizeMouseEvent(type, x + f.x, y + f.y, { button: 0, buttons: type == 'mouseup' ? 0 : 1, clickCount: type == 'mousemove' ? 0 : 1, pressure: 0, inputSource: 1 }, { ignoreRootScrollFrame: true }); };
+      const mid = (e) => { const r = e.getBoundingClientRect(); return [r.x + Math.min(60, r.width / 2), r.y + r.height / 2]; };
+      const carry = async (from, to) => { const [x, y] = mid(T()[from]), [X, Y] = Array.isArray(to) ? to : mid(T()[to]); mouse('mousedown', x, y); for (let i = 1; i <= 12; i++) { mouse('mousemove', x + (X - x) * i / 12, y + (Y - y) * i / 12); await wait(16); } await wait(260); mouse('mouseup', X, Y); await wait(700); };`;
+    await step('перетаскивание вкладок', async () => {
+      const notes = [];
+      for (const layout of ['side', 'top']) {
+        const r = await run(CARRY + `cmd('layout', args[1]); const old = [...gBrowser.tabs]; for (const n of 'ABCD') gBrowser.addTrustedTab('data:text/html,<title>' + n + '</title>' + n); await wait(1200); old.forEach((t) => gBrowser.removeTab(t)); await wait(900);
+          const o = [names()]; await carry(0, 2); o.push(names()); await carry(3, 0); o.push(names());
+          const gone = gBrowser.visibleTabs[1].label; await carry(1, [600, 500]); let w; await until(() => (w = [...Services.wm.getEnumerator('navigator:browser')].find((x) => x != window))?.velm?.parts.main?.ready, 'новое окно'); await wait(600);
+          o.push(names().length, w.gBrowser.selectedTab.label == gone); w.close(); await wait(500); window.focus(); return o;`, ['tabs-' + layout, layout]);
+        assert.deepEqual(r, ['ABCD', 'BCAD', 'DBCA', 3, true], layout); notes.push(layout);
+      }
+      await run("cmd('layout', 'side'); cmd('new'); await wait(500)");
+      return notes.join(', ');
+    });
+    await step('свой голос: сначала спрашивает о скачивании', async () => {
+      const r = await run(`const { VelmVoice: V } = ChromeUtils.importESModule(velm.BASE + 'VelmVoice.sys.mjs'); cmd('popup', 'library:settings'); await wait(700); $('overlay', '#own-voice').click(); for (let i = 0; i < 150 && !V.state.size && V.state.state != 'failed'; i++) await wait(100); await wait(200);
+        const text = $('overlay', '#own-voice small').textContent, size = V.state.size; cmd('closePopup'); await wait(1500); return { text, size, state: V.state.state, own: V.own }`);
+      assert.ok(r.size > 100, 'размер: ' + r.size); assert.match(r.text, /Нужно скачать/); assert.equal(r.state, ''); assert.equal(r.own, false);
+      const words = await run(`cmd('popup', 'palette'); await wait(500); velm.emit('overlay', 'spoken', { state: 'on' }); velm.emit('overlay', 'spoken', { state: 'on', text: 'погода завтра', last: true }); await wait(400); const o = [$('overlay', '#query').value, $('overlay', '.palette .mic').classList.contains('listening')]; velm.emit('overlay', 'spoken', { state: 'off' }); cmd('closePopup'); await wait(300); return o`);
+      assert.deepEqual(words, ['погода завтра', true]);
+      return r.size + ' МБ';
+    });
+    await step('сон вкладок, таймер', async () => {
+      await open('https://example.com/');
+      await run(`cmd('new'); await wait(500); cmd('sleepOthers'); await until(() => $('main', '.tab.asleep'), 'спящая вкладка'); cmd('timer', 90); await until(() => $$('island', '.drip[data-kind=timer]').length); await wait(900); if (!/^1:[23]/.test($('island', '.drip[data-kind=timer] .text').textContent)) throw new Error($('island', '.drip[data-kind=timer] .text').textContent); cmd('live', { kind: 'timer', act: 'stop' }); $$('main', '.tab .open')[0].click(); await wait(500);`);
+    });
+    await step('приватное окно', async () => {
+      const r = await run(`cmd('private'); let w; await until(() => (w = [...Services.wm.getEnumerator('navigator:browser')].find((x) => PrivateBrowsingUtils.isWindowPrivate(x)))?.velm?.parts.main?.ready); await wait(1500); const d = w.velm.parts.main.win.document; const out = [!!d.querySelector('.veil').offsetWidth, !!d.querySelector('.pane.start'), w.gBrowser.currentURI.spec]; return out`);
+      shot('shell-private'); assert.equal(execFileSync('powershell', ['-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', path.join(__dirname, 'icon-of.ps1'), '-Id', pid, '-Out', path.join(shots, 'icons-of-windows.png')]).toString().trim(), '2');
+      assert.deepEqual(r.slice(0, 2), [true, true], r.join());
+      await run(`[...Services.wm.getEnumerator('navigator:browser')].find((x) => PrivateBrowsingUtils.isWindowPrivate(x)).close(); await wait(800);`);
+    });
+    await step('видео на весь экран и обратно', async () => {
+      await open(home + '/full');
+      const rect = `const b = gBrowser.selectedBrowser.getBoundingClientRect(); return [b.x, b.y, b.width - innerWidth, b.height - innerHeight].map(Math.round)`;
+      const before = await run(rect);
+      await run(`gBrowser.selectedBrowser.messageManager.loadFrameScript('data:,' + encodeURIComponent('content.document.notifyUserGestureActivation(); content.document.body.requestFullscreen()'), false); await until(() => document.fullscreenElement && window.fullScreen); await wait(1500);`);
+      const full = await run(rect); shot('shell-full');
+      const seen = await run(`return ['velm-main', 'velm-island', 'velm-corner'].filter((id) => { const e = document.getElementById(id); return e.checkVisibility({ visibilityProperty: true }) && id !== 'velm-main'; })`);
+      await run(`document.exitFullscreen(); await until(() => !window.fullScreen); await wait(1200);`);
+      assert.deepEqual(full, [0, 0, 0, 0]); assert.deepEqual(await run(rect), before); assert.deepEqual(seen, []);
+    });
+    await step('ошибки Velm в журнале', async () => {
+      const list = await velm.chrome(`return Services.console.getMessageArray().filter((m) => /content\\/velm|velm[:.-]/.test(m instanceof Ci.nsIScriptError ? m.sourceName + m.errorMessage : m.message || '')).map((m) => (m.errorMessage || m.message).slice(0, 220) + ' ' + (m.sourceName || '') + ':' + (m.lineNumber || ''))`);
+      assert.deepEqual([...new Set(list)], []);
+    });
+    await velm.send('Marionette:Quit', { flags: ['eForceQuit'] }).catch(() => {});
+  } catch (error) { failed++; console.log(error); }
+  await Promise.race([new Promise((done) => child.on('exit', done)), sleep(8000)]);
+  if (child.exitCode === null) child.kill();
+  await sleep(500);
+  fs.rmSync(profile, { recursive: true, force: true, maxRetries: 10, retryDelay: 300 });
+  if (!ran) failed = 1;
+  console.log(!ran ? 'Нет таких шагов: ' + only.join(', ') : failed ? 'Не прошло: ' + failed : 'Готово, шагов: ' + ran);
+  process.exit(failed ? 1 : 0);
+})();

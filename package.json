@@ -1,0 +1,20 @@
+{
+  "name": "velm",
+  "productName": "Velm",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Velm browser",
+  "main": "src/main.js",
+  "scripts": {
+    "start": "electron .",
+    "test": "node test/smoke.js && node test/smoke.js library && node test/smoke.js care && node test/smoke.js search && node test/smoke.js motion && node test/smoke.js apps && node test/smoke.js lang && node test/smoke.js live"
+  },
+  "dependencies": {
+    "@fontsource-variable/onest": "^5.3.2",
+    "@ghostery/adblocker-electron": "^2.20.3"
+  },
+  "devDependencies": {
+    "electron": "^45.8.2",
+    "playwright-core": "^1.66.1"
+  }
+}

@@ -1,0 +1,1523 @@
+/* This Source Code Form is subject to the terms of the Mozilla Public
+License, v. 2.0. If a copy of the MPL was not distributed with this
+file, You can obtain one at http://mozilla.org/MPL/2.0/. */
+
+// One script, four parts: the window itself, the overlay with popups, and for "Without panels" the island and the window buttons.
+const part = ['overlay', 'island', 'corner'].find((p) => location.hash === '#' + p) || 'main';
+document.body.append(document.getElementById('t-' + part).content.cloneNode(true));
+document.body.classList.add('part-' + part);
+
+const $ = (selector, root = document) => root.querySelector(selector);
+const send = window.velm.send;
+const { flow, places, shift, burst, grow, squeeze, move, spring, enable, still } = window.VelmMotion;
+const { say } = window.VelmLang;
+let state = null;
+// Markup of our own only: a privileged page strips what innerHTML gets.
+const html = (el, text) => el.replaceChildren(...new DOMParser().parseFromString(text, 'text/html').body.childNodes);
+
+// Texts of the page itself: kept in Russian next to their places, shown in the current language.
+function textsOf(root) {
+  const found = [], walk = document.createTreeWalker(root, NodeFilter.SHOW_ELEMENT | NodeFilter.SHOW_TEXT);
+  for (let n = walk.nextNode(); n; n = walk.nextNode()) {
+    if (n.nodeType === Node.TEXT_NODE) { const text = n.data.trim(); if (window.VelmLang.words.has(text)) found.push(() => { n.data = say(text); }); }
+    else for (const name of ['title', 'aria-label', 'placeholder']) { const text = n.getAttribute(name); if (window.VelmLang.words.has(text)) found.push(() => n.setAttribute(name, say(text))); }
+  }
+  return found;
+}
+const localized = (root) => { textsOf(root).forEach((show) => show()); return root; };
+const fixed = textsOf(document.body);
+document.documentElement.classList.add('in-' + part);
+
+document.addEventListener('pointerover', (event) => { if (event.target.closest('.mic')) send('voiceSoon'); });
+document.addEventListener('click', (event) => {
+  const button = event.target.closest('[data-cmd]');
+  if (button) send(button.dataset.cmd, button.dataset.value);
+  const option = event.target.closest('[data-set]');
+  if (option) send('set', { key: option.dataset.set, value: option.dataset.value ?? option.getAttribute('aria-checked') !== 'true' });
+});
+
+window.velm.on('state', (next) => {
+  state = next;
+  enable(state.motion);
+  document.body.classList.toggle('passing', state.passing || state.popup === 'welcome'); // the greeting stands alone, the start page comes out of the blur after it
+  if (window.VelmLang.use(state.lang)) {
+    document.documentElement.lang = state.lang;
+    fixed.forEach((show) => show());
+  }
+  document.body.classList.remove('layout-side', 'layout-top', 'layout-none');
+  document.body.classList.add('layout-' + state.layout);
+  document.body.classList.toggle('private', state.private);
+  for (const group of ['google', 'ai', 'voice']) document.body.classList.toggle('no-' + group, !state[group]);
+  const current = state.tabs.find((t) => t.id === state.active);
+  tint(current && colorOf(current));
+  if (part === 'overlay') drawOverlay(current);
+  else if (part === 'island') drawIsland(current);
+  else if (part === 'corner') {
+    $('.max-icon').setAttribute('href', state.maximized ? '#unmax' : '#max');
+    document.body.classList.toggle('out', !state.corner);
+  }
+  else drawChrome(current);
+});
+
+const nameOf = (t) => t.title || t.host || say('Новая вкладка');
+
+function drawLoads() {
+  const { shown, progress } = state.downloads, button = $('.loads');
+  if (shown && button.hidden) {
+    button.hidden = false;
+    move($('svg', button), [{ translate: '0 -22px', scale: '.7 1.3', opacity: 0 }, { translate: '0 0', scale: '1 1', opacity: 1 }], { duration: 560, easing: spring() });
+  }
+  button.hidden = !shown;
+  button.classList.toggle('going', progress !== null);
+  button.style.setProperty('--done', Math.round((progress || 0) * 100) + '%');
+}
+
+// ---- island
+
+let islandKey = null, islandHost = null, settle = null;
+
+function drawIsland(current) {
+  const island = $('.island'), isle = $('.isle'), host = current?.host || say('Поиск или адрес');
+  $('#address span').textContent = host;
+  $('.dot').style.setProperty('--dot', (current && colorOf(current)) || '#5b7a86');
+  $('.dot').hidden = !current?.url;
+  $('[data-cmd=back]').disabled = !state.canBack;
+  $('#count').textContent = state.tabs.length > 99 ? '99' : state.tabs.length;
+  if (island.classList.contains('compact') !== state.compact) {
+    island.classList.toggle('compact', state.compact);
+    squeeze(island, state.compact ? 0.96 : 1.05, state.compact ? 1.08 : 0.9);
+  }
+  island.classList.toggle('loading', !!current?.loading);
+  if (isle.classList.contains('small') !== !!(state.compact || state.cramped)) stretch(() => isle.classList.toggle('small'));
+  drawFind();
+  drawLive();
+  const id = state.active + host;
+  if (islandHost && islandHost !== id && !still.matches) {
+    $('#address').animate([{ opacity: 0, transform: 'translateY(8px)' }, { opacity: 1, transform: 'none' }], { duration: 200, easing: 'ease-out' });
+  }
+  islandHost = id;
+  if (islandKey === state.islandKey) return;
+  islandKey = state.islandKey;
+  follow(900);
+  fit(820); // after the springs have settled
+}
+
+// Tells the size, so that the view does not take clicks meant for the page.
+function fit(after, room = 0) {
+  clearTimeout(settle);
+  settle = setTimeout(() => send('island', { key: islandKey, width: $('.isle').offsetWidth + room, height: Math.max(28, $('.isle').offsetHeight) }), after);
+}
+
+// The bodies of the drops are drawn under them and follow while anything moves: one shape for all, its shadow under it.
+// (A blur filter would do the running together by itself, but its first frame stops everything for half a second.)
+const BREAKS = 9; // px between two drops when the neck tears
+
+const capsule = ({ x, y, width: w, height: h }) => { const r = Math.min(w, h) / 2; return `M${x + r} ${y}H${x + w - r}A${r} ${r} 0 0 1 ${x + w - r} ${y + h}H${x + r}A${r} ${r} 0 0 1 ${x + r} ${y}Z`; };
+
+function neck(a, b) {
+  const ra = a.height / 2, rb = b.height / 2, r = Math.min(ra, rb), gap = b.x - a.x - a.width;
+  if (gap >= BREAKS || gap <= -r) return '';
+  const far = (gap + r) / (BREAKS + r), turn = (75 - 45 * far) * Math.PI / 180, thick = 0.95 * r * (1 - far) ** 0.55;
+  const ax = a.x + a.width - ra + ra * Math.cos(turn), bx = b.x + rb - rb * Math.cos(turn), y = a.y + ra;
+  const ha = ra * Math.sin(turn), hb = rb * Math.sin(turn), mid = (ax + bx) / 2, bend = 2 * thick - (ha + hb) / 2;
+  return `M${ax} ${y - ha}Q${mid} ${y - bend} ${bx} ${y - hb}V${y + hb}Q${mid} ${y + bend} ${ax} ${y + ha}Z`;
+}
+
+let following = 0, followUntil = 0;
+function follow(ms = 750) {
+  followUntil = Math.max(followUntil, performance.now() + ms);
+  following ||= requestAnimationFrame(bodies);
+}
+function bodies(now) {
+  const shapes = [...$('.isle').children].map((el) => el.getBoundingClientRect()).filter((r) => r.width > 0).sort((a, b) => a.x - b.x);
+  const fluid = $('.fluid'), look = shapes.map(capsule).join('') + shapes.slice(1).map((b, i) => neck(shapes[i], b)).join('');
+  if (fluid.look !== look) {
+    fluid.look = look;
+    fluid.querySelectorAll('path').forEach((path) => path.setAttribute('d', look));
+  }
+  following = now < followUntil ? requestAnimationFrame(bodies) : 0;
+}
+
+// Words get narrower and wider smoothly. (The engine cannot animate a width which depends on the text by itself.)
+function stretch(change) {
+  const words = [...document.querySelectorAll('.drip .text')], was = words.map((el) => el.offsetWidth);
+  words.forEach((el) => el.stretching?.cancel());
+  change();
+  words.forEach((el, i) => {
+    const now = el.offsetWidth;
+    if (was[i] !== now) el.stretching = move(el, [{ width: was[i] + 'px' }, { width: now + 'px' }], { duration: 420, easing: getComputedStyle(document.documentElement).getPropertyValue('--settle') });
+  });
+}
+
+let rising = null;
+function rise() {
+  rising?.cancel();
+  rising = move($('.island'), [{ opacity: 0, translate: '0 24px', scale: '.8 .7' }, { opacity: 1, translate: '0 0', scale: '1 1' }], { duration: 460, easing: spring() });
+  follow(900);
+}
+
+// Leaves downwards: a small breath up first, like a drop which lets go. Until it is down it can be called back (lift).
+function sink(el, frames, after) {
+  const away = () => { after(); if ([...$('.isle').children].every((x) => x.hidden || x.sinking)) send('sunk'); };
+  if (still.matches) { away(); return follow(100); }
+  const end = { duration: 420, easing: 'linear', fill: 'forwards' };
+  const body = move(el, frames || [
+    { translate: '0 0', scale: '1 1', easing: 'cubic-bezier(.3,0,.4,1)' }, { offset: 0.28, translate: '0 -5px', scale: '1.03 .96', easing: 'cubic-bezier(.5,0,.8,.45)' }, { translate: '0 78px', scale: '.72 .92' }], end);
+  const all = [body, ...[...el.children].map((c) => move(c, { opacity: 0 }, { duration: frames ? 130 : 330, easing: 'ease-in', fill: 'forwards' }))];
+  el.inert = true;
+  el.sinking = all;
+  body.onfinish = () => { el.sinking = null; el.inert = false; away(); all.forEach((a) => a.cancel()); follow(200); };
+  follow(800);
+}
+function lift(el) {
+  const all = el.sinking;
+  if (!all) return false;
+  el.sinking = null;
+  el.inert = false;
+  all[0].onfinish = () => all.forEach((a) => a.cancel());
+  all.forEach((a) => a.reverse());
+  follow(900);
+  return true;
+}
+
+let found = 0;
+function drawFind() {
+  const box = $('.find'), field = $('#seek'), island = $('.island'), { finding } = state;
+  const wide = island.hidden ? 0 : island.offsetWidth, was = box.hidden || box.sinking ? 0 : box.offsetWidth, none = state.layout === 'none';
+  // The island and the field are one drop: one turns into the other in its place.
+  if (none && !finding) {
+    if (!lift(island) && island.hidden) {
+      island.hidden = false;
+      if (was) { box.hidden = true; move(island, [{ width: was + 'px' }, { width: island.offsetWidth + 'px' }], { duration: 520, easing: spring() }); follow(900); } else rise();
+    }
+  } else if (!island.hidden && !island.sinking) { if (finding) island.hidden = true; else sink(island, null, () => { island.hidden = true; }); }
+  if (finding) { if (!lift(box)) box.hidden = false; } else if (!box.hidden && !box.sinking) sink(box, null, () => { box.hidden = true; });
+  if (!finding) { found = 0; return; }
+  const total = finding.total;
+  $('#hits').textContent = !finding.text ? '' : total ? say('{got} из {total}', { got: finding.at, total }) : '0';
+  document.querySelectorAll('[data-by]').forEach((b) => { b.disabled = !total; });
+  if (found === finding.n) return;
+  const first = !found;
+  found = finding.n;
+  field.value = finding.text;
+  field.focus();
+  field.select();
+  if (first && wide) move(box, [{ width: wide + 'px' }, { width: box.offsetWidth + 'px' }], { duration: 520, easing: spring() });
+  else if (first) bud(box);
+}
+
+// ---- drops: what goes on besides the page
+
+const button = (act, icon, extra) => `<button class="ic${extra ? ' extra' : ''}" data-act="${act}"><svg><use href="#${icon}"/></svg></button>`;
+const DRIPS = {
+  capture: { html: '<span class="sign"><i class="lamp"></i></span><button class="text" data-act="open"></button>' + button('stop', 'x'), draw: (el, item) => {
+    $('.lamp', el).classList.toggle('sees', item.video);
+    $('.text', el).textContent = item.title;
+    label($('.text', el), (item.video ? item.audio ? say('Доступ к камере и микрофону') : say('Доступ к камере') : say('Доступ к микрофону')) + ': ' + item.title);
+    label($('[data-act=stop]', el), say('Закрыть доступ'));
+  } },
+  timer: { html: '<span class="sign"><svg class="ring" viewBox="0 0 20 20"><circle cx="10" cy="10" r="8"/><circle cx="10" cy="10" r="8" pathLength="1"/></svg></span><span class="text"></span>' + button('toggle', 'pause') + button('stop', 'x', true), draw: (el, item) => {
+    el.classList.toggle('ringing', item.ringing);
+    $('[data-act=toggle]', el).hidden = item.ringing;
+    $('[data-act=stop]', el).classList.toggle('extra', !item.ringing);
+    icon($('[data-act=toggle]', el), item.paused ? 'play' : 'pause', item.paused ? say('Продолжить') : say('Пауза'));
+    label($('[data-act=stop]', el), say('Остановить'));
+    tick(el, item);
+    clearInterval(el.clock);
+    if (!item.paused && !item.ringing) el.clock = setInterval(() => (el.isConnected ? tick(el, item) : clearInterval(el.clock)), 250);
+    if (item.ringing && el.rang !== item.id) { el.rang = item.id; chime(el); }
+  } },
+  media: { html: '<span class="sign eq"><i></i><i></i><i></i><i></i></span><button class="text" data-act="open"></button>' + button('toggle', 'pause') + button('pip', 'pip', true), draw: (el, item) => {
+    el.classList.toggle('quiet', item.paused);
+    $('.eq', el).style.setProperty('--dot', vivid(item.color) ? item.color : 'var(--accent)');
+    $('.text', el).textContent = item.title;
+    label($('.text', el), say('Перейти к вкладке') + ': ' + [item.title, item.more].filter(Boolean).join(', '));
+    icon($('[data-act=toggle]', el), item.paused ? 'play' : 'pause', item.paused ? say('Продолжить') : say('Пауза'));
+    label($('[data-act=pip]', el), say('Видео поверх окон'));
+    $('[data-act=pip]', el).hidden = !item.video;
+  } },
+  download: { html: '<i class="water"><svg viewBox="0 0 200 8" preserveAspectRatio="none"><path d="M0 4Q12.500 0 25 4T50 4T75 4T100 4T125 4T150 4T175 4T200 4V8H0Z"/></svg></i><span class="sign"><svg><use/></svg></span><button class="text"><span></span><small></small></button>' + button('pause', 'pause', true) + button('folder', 'folder') + button('hide', 'x', true), draw: (el, item) => {
+    const going = item.state === 'going', done = item.state === 'done', was = el.classList.contains('ready');
+    el.classList.toggle('ready', done);
+    el.classList.toggle('quiet', item.paused || !going);
+    el.draggable = done;
+    el.style.setProperty('--p', item.progress || 0);
+    $('.sign use', el).setAttribute('href', done ? '#done' : going ? '#down' : '#x');
+    $('.text span', el).textContent = item.title;
+    $('small', el).textContent = item.state === 'failed' ? say('Не скачалось') : going ? Math.round(item.progress * 100) + '%' + (item.more ? '  +' + item.more : '') : '';
+    $('.text', el).dataset.act = done ? 'open' : 'list';
+    label($('.text', el), done ? say('Открыть. Файл можно перетащить отсюда.') : say('Загрузки'));
+    icon($('[data-act=pause]', el), item.paused ? 'play' : 'pause', item.paused ? say('Продолжить') : say('Пауза'));
+    $('[data-act=pause]', el).hidden = !going;
+    $('[data-act=folder]', el).hidden = !done;
+    label($('[data-act=folder]', el), say('Показать в папке'));
+    $('[data-act=hide]', el).hidden = going;
+    label($('[data-act=hide]', el), say('Скрыть'));
+    if (done && !was && el.item) { squeeze(el, 1.07, 0.86); follow(); }
+  } }
+};
+
+function label(el, text) { if (el.title !== text) { el.title = text; el.setAttribute('aria-label', text); } }
+function icon(el, name, text) { $('use', el).setAttribute('href', '#' + name); label(el, text); }
+
+function tick(el, item) {
+  const left = item.ringing ? 0 : item.paused ? item.left : Math.max(0, item.ends - Date.now()), s = Math.ceil(left / 1000);
+  const text = item.ringing ? say('Время вышло') : (s >= 3600 ? Math.floor(s / 3600) + ':' : '') + String(Math.floor(s / 60) % 60).padStart(s >= 3600 ? 2 : 1, '0') + ':' + String(s % 60).padStart(2, '0');
+  if ($('.text', el).textContent !== text) $('.text', el).textContent = text;
+  $('.ring', el).style.setProperty('--p', left / item.total);
+}
+
+// Three soft notes, a few times over.
+function chime(el) {
+  const audio = new AudioContext();
+  const play = () => [659, 784, 988].forEach((hz, i) => {
+    const tone = audio.createOscillator(), loud = audio.createGain(), at = audio.currentTime + i * 0.16;
+    tone.frequency.value = hz;
+    loud.gain.setValueAtTime(0, at);
+    loud.gain.linearRampToValueAtTime(0.16, at + 0.015);
+    loud.gain.exponentialRampToValueAtTime(0.0001, at + 1.1);
+    tone.connect(loud).connect(audio.destination);
+    tone.start(at);
+    tone.stop(at + 1.2);
+  });
+  play();
+  let times = 1;
+  const again = setInterval(() => { if (el.isConnected && !el.inert && times++ < 8) play(); else { clearInterval(again); audio.close(); } }, 2400);
+}
+
+function drawLive() {
+  const isle = $('.isle'), known = new Map([...isle.querySelectorAll('.drip')].filter((el) => !el.sinking).map((el) => [el.dataset.kind, el]));
+  for (const item of state.live) {
+    // It has not gone yet and is needed again: it turns round on its way.
+    const back = !known.has(item.kind) && [...isle.querySelectorAll('.drip')].find((x) => x.dataset.kind === item.kind && x.sinking);
+    if (back) { lift(back); back.style.width = ''; if (!back.matches(':hover')) back.classList.remove('open'); }
+    let el = back || known.get(item.kind);
+    const fresh = !el;
+    if (fresh) {
+      el = document.createElement('div');
+      el.className = 'drip';
+      el.dataset.kind = item.kind;
+      html(el, DRIPS[item.kind].html);
+      el.onclick = (event) => { const act = event.target.closest('[data-act]')?.dataset.act; if (act) send('live', { kind: item.kind, id: el.item.id, act }); };
+      el.ondragstart = (event) => window.velm.drag(event, el.item.id);
+      // It opens under the cursor; the view makes room first.
+      el.onpointerenter = () => { clearTimeout(el.away); if (el.sinking || el.classList.contains('open')) return; fit(0, 260); stretch(() => el.classList.add('open')); follow(); };
+      el.onpointerleave = () => { if (!el.sinking) el.away = setTimeout(() => { stretch(() => el.classList.remove('open')); follow(); fit(600); }, 220); };
+    }
+    known.delete(item.kind);
+    DRIPS[item.kind].draw(el, item);
+    el.item = item;
+    if (fresh) { isle.append(el); bud(el); }
+  }
+  known.forEach(join);
+}
+
+const neighbour = (el) => { for (let n = el.previousElementSibling; n; n = n.previousElementSibling) if (n.offsetWidth && !n.sinking) return n; return null; };
+
+// A new drop comes out of its neighbour, or up from the edge if it is alone.
+function bud(el) {
+  if (still.matches) return follow(100);
+  const w = el.offsetWidth, h = el.offsetHeight;
+  if (neighbour(el)) {
+    move(el, [{ width: h + 'px', marginLeft: -(h + 10) + 'px' }, { width: w + 'px', marginLeft: '0px' }], { duration: 760, easing: spring() });
+    [...el.children].forEach((c) => !c.classList.contains('water') && move(c, [{ opacity: 0 }, { opacity: 0, offset: 0.4 }, { opacity: 1 }], { duration: 520 }));
+  } else move(el, [{ translate: '0 64px', scale: '.6 1.2' }, { translate: '0 0', scale: '1 1' }], { duration: 620, easing: spring() });
+  follow(900);
+}
+
+// And flows back into it, or sinks if it is alone.
+function join(el) {
+  clearInterval(el.clock);
+  clearTimeout(el.away); // the cursor was over it: it must not shrink on its way
+  const w = el.offsetWidth, h = el.offsetHeight;
+  el.style.width = w + 'px';
+  sink(el, neighbour(el) && [{ width: w + 'px', marginLeft: '0px', easing: 'cubic-bezier(.5,0,.25,1)' }, { width: h + 'px', marginLeft: -(h + 10) + 'px' }], () => el.remove());
+}
+
+if (part === 'island') {
+  // It comes up whenever its view is shown again: a new layout, a closed search.
+  window.velm.on('shown', () => {
+    follow(900);
+    if (state?.layout === 'none') rise();
+  });
+  for (const name of ['transitionrun', 'pointerdown', 'pointerup']) document.addEventListener(name, () => follow());
+  addEventListener('resize', () => follow());
+  document.fonts.addEventListener('loadingdone', () => follow());
+  const field = $('#seek');
+  field.oninput = () => send('seek', { text: field.value });
+  field.onkeydown = (event) => {
+    if (event.key !== 'Enter' || event.isComposing) return;
+    event.preventDefault();
+    if (field.value) send('seek', { text: field.value, by: event.shiftKey ? -1 : 1 });
+  };
+  document.querySelectorAll('[data-by]').forEach((b) => { b.onclick = () => { send('seek', { text: field.value, by: Number(b.dataset.by) }); field.focus(); }; });
+  $('.island').onclick = (event) => {
+    if (state?.compact) send('expand');
+    else if (event.target.closest('#address')) send('address');
+  };
+  let turned = 0, last = 0;
+  $('.island').onwheel = (event) => {
+    const now = Date.now();
+    if (now - last < 280) return;
+    turned += Math.abs(event.deltaX) > Math.abs(event.deltaY) ? event.deltaX : event.deltaY;
+    if (Math.abs(turned) < 40) return;
+    if (state.tabs.length > 1) send('step', Math.sign(turned));
+    turned = 0;
+    last = now;
+  };
+}
+
+// ---- window
+
+let lastLayout = '';
+
+function drawChrome(current) {
+  $('#address').textContent = current?.host || '';
+  $('[data-cmd=back]').disabled = !state.canBack;
+  $('.max-icon').setAttribute('href', state.maximized ? '#unmax' : '#max');
+  drawLoads();
+  $('#extensions').hidden = !state.extensions;
+  $('#translate').hidden = !state.translate?.foreign && !state.translate?.state;
+  $('#translate').classList.toggle('on', state.translate?.state === 'done');
+  document.body.classList.toggle('single', state.single);
+  $('#split-button').classList.toggle('on', state.panes.length > 1);
+  $('#guard svg').style.fill = state.shield && !state.shieldFailed ? 'color-mix(in srgb, currentColor 22%, transparent)' : 'none';
+  if (state.layout === 'side') drawTabs($('.tabs-side'));
+  if (state.layout === 'top') drawTabs($('.tabs-top'), true);
+  drawPanes();
+  if (lastLayout && lastLayout !== state.layout) {
+    if (state.layout === 'side') move($('aside'), [{ opacity: 0, translate: '-24px 0' }, { opacity: 1, translate: '0 0' }], { duration: 460, easing: spring() });
+    if (state.layout === 'top') move($('.tabs-top'), [{ opacity: 0, translate: '0 -18px' }, { opacity: 1, translate: '0 0' }], { duration: 460, easing: spring() });
+  }
+  lastLayout = state.layout;
+}
+
+// Elements are kept between updates, so a click is never lost while a page is loading.
+// A tab is taken with the mouse and carried: along the list to another place, or away from it into a window of its own.
+let held = null;
+const AWAY = 70; // this far from the list it leaves the window
+function carry(list, top) {
+  if (list.carry) return;
+  list.carry = true;
+  const at = (event) => { const r = list.getBoundingClientRect(); return top ? event.clientX - r.left + list.scrollLeft : event.clientY - r.top + list.scrollTop; };
+  const tabs = () => [...list.children].filter((el) => el.dataset.id);
+  const start = (el) => (top ? el.offsetLeft : el.offsetTop), size = (el) => (top ? el.offsetWidth : el.offsetHeight), put = (el, by) => { el.style.translate = by ? (top ? by + 'px 0' : '0 ' + by + 'px') : ''; };
+  // Where it is seen this very moment, also in the middle of a movement.
+  const seenAt = (el) => { const [x, y = '0'] = getComputedStyle(el).translate.split(' '); return [el.offsetLeft + (parseFloat(x) || 0), el.offsetTop + (parseFloat(y) || 0)]; };
+  const let_go = (event, dropped) => {
+    const h = held;
+    if (!h) return;
+    held = null;
+    cancelAnimationFrame(h.scrolling);
+    if (!h.on) return;
+    const gone = dropped && h.away, tail = list.nextElementSibling;
+    // Everything goes from where it is seen to its place with one spring, the highlight painted on the tab itself.
+    const rest = () => {
+      const seen = new Map([...h.all, tail].map((el) => [el, seenAt(el)]));
+      list.rest = null;
+      [...h.all, tail].forEach((el) => put(el, 0));
+      list.classList.remove('carrying');
+      list.classList.add('settling');
+      h.el.classList.remove('held', 'away');
+      h.el.classList.add('landing');
+      clearTimeout(list.settling);
+      list.settling = setTimeout(() => { list.classList.remove('settling'); h.el.classList.remove('landing'); }, 480);
+      return seen;
+    };
+    const home = () => { if (list.rest === rest) shift(rest(), [...h.all, tail]); };
+    list.rest = rest;
+    list.gone = gone ? h.el : null;
+    h.el.addEventListener('click', (e) => e.stopPropagation(), { capture: true, once: true });
+    setTimeout(() => h.el.dispatchEvent(new Event('click')), 0); // the listener must not outlive this very click
+    if (!gone) send('ghost', null);
+    if (!dropped || (h.to === h.from && !h.away)) return home();
+    send('moveTab', { id: Number(h.el.dataset.id), index: h.to, away: h.away, x: event.screenX, y: event.screenY });
+    setTimeout(home, !gone ? 700 : state.tabs.length > 1 ? 4000 : 600); // nothing came of it
+  };
+  const follow = (event) => {
+    const h = held, now = at(event), r = list.getBoundingClientRect(), step = h.place.size + 2, tail = list.nextElementSibling;
+    h.away = top ? event.clientY < -AWAY / 2 || event.clientY > r.bottom + AWAY : event.clientX < -AWAY / 2 || event.clientX > r.right + AWAY || event.clientY < -AWAY / 2 || event.clientY > innerHeight + AWAY / 2;
+    h.el.classList.toggle('away', h.away);
+    const first = h.places[0], last = h.places.at(-1), by = Math.max(first.at - h.place.at, Math.min(last.at + last.size - h.place.at - h.place.size, now - h.grip)), near = h.place.at + by, far = near + h.place.size;
+    if (!h.away) put(h.el, by);
+    h.to = h.from;
+    h.places.forEach((p, i) => {
+      if (i === h.from) return;
+      const after = i > h.from, over = !h.away && (after ? far > p.at + p.size / 2 : near < p.at + p.size / 2);
+      put(h.all[i], after ? (over || h.away ? -step : 0) : over ? step : 0); // away from the list its place closes
+      if (over) h.to = after ? Math.max(h.to, i) : Math.min(h.to, i);
+    });
+    put(tail, h.away ? -step : 0);
+    // Outside the list the tab hangs on the cursor.
+    if (h.away || h.ghost) send('ghost', h.away ? { title: $('.name', h.el).textContent, color: h.el.style.getPropertyValue('--dot'), x: event.screenX, y: event.screenY } : null);
+    h.ghost = h.away;
+  };
+  list.addEventListener('pointerdown', (event) => {
+    const el = event.target.closest('.tab');
+    if (event.button || !el?.dataset.id || event.target.closest('.shut')) return;
+    held = { el, list, x: event.clientX, y: event.clientY };
+    try { $('.open', el).setPointerCapture(event.pointerId); } catch { /* the button is already up */ } // even a quick jerk away is heard
+  });
+  list.addEventListener('pointermove', (event) => {
+    const h = held;
+    if (!h || h.list !== list) return;
+    if (!(event.buttons & 1)) return let_go(event, false);
+    if (!h.on) {
+      if (Math.hypot(event.clientX - h.x, event.clientY - h.y) < 6) return;
+      const all = tabs(), places_ = all.map((el) => ({ at: start(el), size: size(el) })), from = all.indexOf(h.el);
+      if (from < 0) { held = null; return; }
+      Object.assign(h, { on: true, all, places: places_, from, to: from, place: places_[from], ids: list.ids, grip: at({ clientX: h.x, clientY: h.y }) });
+      clearTimeout(list.settling);
+      list.querySelector('.landing')?.classList.remove('landing');
+      list.classList.remove('settling');
+      all.forEach((el) => el.getAnimations().forEach((a) => a.cancel()));
+      list.classList.add('carrying');
+      h.el.classList.add('held');
+      // A long list moves along when the tab comes to its edge.
+      let rolled = 0;
+      const roll = (now) => {
+        if (held !== h) return;
+        const step = 0.42 * Math.min(50, rolled ? now - rolled : 0); // by time, not by frames: the same speed at 60 and at 200 a second
+        rolled = now;
+        const r = list.getBoundingClientRect(), p = top ? h.last.clientX - r.left : h.last.clientY - r.top, end = top ? r.width : r.height, by = h.away ? 0 : p < 24 ? -step : p > end - 24 ? step : 0;
+        if (by) { list.scrollBy(top ? by : 0, top ? 0 : by); follow(h.last); }
+        h.scrolling = requestAnimationFrame(roll);
+      };
+      h.last = event;
+      h.scrolling = requestAnimationFrame(roll);
+    }
+    h.last = event;
+    follow(event);
+  });
+  list.addEventListener('pointerup', (event) => let_go(event, true));
+  list.addEventListener('pointercancel', (event) => let_go(event, false));
+  addEventListener('keydown', (event) => { if (event.key === 'Escape' && held?.on) let_go(event, false); }, true);
+  list.dropCarried = () => { if (held?.list === list) let_go(held.last || {}, false); };
+}
+
+function drawTabs(list, top = false) {
+  carry(list, top);
+  if (held?.on && held.list === list && held.ids !== state.tabs.map((t) => t.id).join()) list.dropCarried(); // tabs came or went meanwhile
+  const tabs = () => [...list.children].filter((el) => el.dataset.id);
+  const known = new Map(tabs().map((el) => [Number(el.dataset.id), el]));
+  const ids = state.tabs.map((t) => t.id).join();
+  const tail = list.nextElementSibling; // "New" goes along with the tabs
+  const carried = list.ids !== ids && list.rest?.(), { gone } = list;
+  const before = carried || (list.ids && list.ids !== ids && list.offsetWidth ? places([...known.values(), tail]) : null);
+  list.classList.toggle('lone', state.tabs.length === 1 && !state.tabs[0].url);
+  list.ids = ids;
+  state.tabs.forEach((t, i) => {
+    let el = known.get(t.id);
+    if (!el) {
+      el = document.createElement('div');
+      el.dataset.id = t.id;
+      html(el, '<button class="open"><i class="dot"></i><span class="name"></span></button><svg class="moon" role="img"><use href="#moon"/></svg><button class="shut"><svg><use href="#x"/></svg></button>');
+      $('.open', el).onclick = () => (top && state.active === t.id ? send('address') : send('pick', t.id));
+      $('.shut', el).onclick = () => send('close', t.id);
+      el.onauxclick = (event) => { if (event.button === 1) send('close', t.id); };
+    }
+    known.delete(t.id);
+    const on = t.id === state.active;
+    if (list.children[i] !== el) list.insertBefore(el, list.children[i] || null);
+    if (on && list.dataset.on !== String(t.id)) {
+      el.scrollIntoView({ block: 'nearest' });
+      list.dataset.on = t.id;
+    }
+    const look = [on, state.panes.includes(t.id), t.asleep, t.loading, t.url, t.title, t.host, t.color, t.theme, state.lang].join('|');
+    if (el.look === look) return;
+    el.look = look;
+    el.className = ['tab', ...['held', 'away', 'landing'].filter((c) => el.classList.contains(c)), on && 'on', !on && state.panes.includes(t.id) && 'pane-on', t.asleep && 'asleep', t.loading && 'loading', !t.url && 'start'].filter(Boolean).join(' ');
+    el.style.setProperty('--dot', colorOf(t) || '#5b7a86');
+    $('.name', el).textContent = top && on && t.host ? t.host : nameOf(t);
+    $('.open', el).title = nameOf(t);
+    $('.moon', el).setAttribute('aria-label', say('Спит'));
+    $('.shut', el).setAttribute('aria-label', say('Закрыть вкладку'));
+    $('.open', el).setAttribute('aria-current', on ? 'page' : 'false');
+  });
+  known.forEach((el) => (el === gone ? el.remove() : burst(el, before?.get(el)))); // a tab carried away is already out of the list
+  if (before) shift(before, [...tabs(), tail]);
+  flow(list, tabs().find((el) => Number(el.dataset.id) === state.active));
+}
+
+function drawPanes() {
+  const box = $('#panes');
+  box.classList.toggle('two', state.panes.length > 1);
+  state.panes.forEach((id, i) => {
+    const t = state.tabs.find((x) => x.id === id);
+    if (!t) return;
+    const kind = t.error ? 'error' : t.url ? 'site' : 'start';
+    const key = [state.lang, id, kind, t.error?.code, t.url, kind === 'start' && JSON.stringify(state.marks)].join('|');
+    let el = box.children[i];
+    if (!el) box.append(el = document.createElement('section'));
+    el.classList.toggle('asking', state.popup === 'palette' && id === state.active);
+    if (el.dataset.key === key) return;
+    const again = kind === 'start' && el.classList.contains('start'); // from one new tab to another the page stays as it is
+    el.dataset.key = key;
+    el.className = 'pane ' + kind + (again ? ' again' : '') + (state.popup === 'palette' && id === state.active ? ' asking' : '');
+    el.replaceChildren();
+    el.onmousedown = () => { if (state.active !== id) send('pick', id); };
+    if (kind === 'site') return;
+    el.append(localized(document.getElementById('t-' + kind).content.cloneNode(true)));
+    if (kind === 'start') {
+      $('.mic', el).onclick = () => { send('pick', id); send('voice'); };
+      $('.search', el).onclick = () => { send('pick', id); send('address'); };
+      $('.marks', el).append(...state.marks.map((m) => {
+        const button = document.createElement('button'), dot = document.createElement('i'), name = document.createElement('span');
+        dot.className = 'dot';
+        dot.style.setProperty('--dot', vivid(m.color) ? m.color : '#5b7a86');
+        name.textContent = m.title || m.url;
+        button.title = m.url;
+        button.append(dot, name);
+        button.onclick = (event) => { send('pick', id); send('visit', { url: m.url, fresh: event.ctrlKey }); };
+        return button;
+      }));
+    } else {
+      $('h2', el).textContent = t.error.description === 'crashed' ? say('Страница перестала работать') : say('Сайт не открылся');
+      $('p', el).textContent = explain(t);
+      $('.retry', el).onclick = () => { send('pick', id); send('reload'); };
+    }
+  });
+  while (box.children.length > state.panes.length) box.lastChild.remove();
+  tellField();
+}
+
+// The search opens exactly where the field of the new tab is.
+let toldField = '';
+function tellField() {
+  const el = $('#panes').children[state?.panes.indexOf(state.active)]?.querySelector('.search');
+  const r = el?.getBoundingClientRect();
+  const rect = r ? { x: r.x, y: r.y, width: r.width } : null;
+  if (JSON.stringify(rect) === toldField) return;
+  toldField = JSON.stringify(rect);
+  send('field', rect);
+}
+if (part === 'main') {
+  addEventListener('resize', tellField);
+  // Tabs change their width with the window: the drop goes along at once, without a spring.
+  addEventListener('resize', () => document.querySelectorAll('.tabs-side,.tabs-top').forEach((list) => {
+    if (list.drop) { list.drop.at = null; flow(list, $('.tab.on', list)); }
+  }));
+  document.fonts.addEventListener('loadingdone', tellField);
+}
+
+function explain({ error, host }) {
+  const { code } = error;
+  if (error.description === 'crashed') return say('Обычно помогает открыть её заново.');
+  if (code === -106) return say('Нет подключения к интернету.');
+  if (code === -105 || code === -137) return say('Адрес {host} не найден. Проверьте, нет ли опечатки.', { host });
+  if (code === -118 || code === -7) return say('{host} слишком долго не отвечает.', { host });
+  if (code <= -200 && code > -300) return say('У {host} не в порядке сертификат. Соединение может быть небезопасным, поэтому Velm его не открыл.', { host });
+  return say('{host} не отвечает. Код: {code}.', { host, code: error.description || code });
+}
+
+// ---- colour of the glass
+
+function rgbToHsl(hex) {
+  const [r, g, b] = [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16) / 255);
+  const max = Math.max(r, g, b), min = Math.min(r, g, b), d = max - min, l = (max + min) / 2;
+  if (!d) return [0, 0, l];
+  const h = max === r ? ((g - b) / d + 6) % 6 : max === g ? (b - r) / d + 2 : (r - g) / d + 4;
+  return [h * 60, d / (1 - Math.abs(2 * l - 1)), l];
+}
+
+const vivid = (hex) => {
+  if (!/^#[0-9a-f]{6}$/i.test(hex || '')) return false;
+  const [, s, l] = rgbToHsl(hex);
+  return s > 0.2 && l > 0.08 && l < 0.93;
+};
+const colorOf = (t) => [t.color, t.theme].find(vivid) || null;
+
+// Hue and saturation. "auto" follows the site.
+const ACCENTS = { mint: [156, 0.4], sea: [192, 0.42], sky: [214, 0.55], lavender: [262, 0.46], rose: [342, 0.5], peach: [20, 0.55], sand: [42, 0.48], graphite: [210, 0.05] };
+const darkMedia = matchMedia('(prefers-color-scheme:dark)');
+darkMedia.addEventListener('change', () => { if (state) tint(colorOf(state.tabs.find((t) => t.id === state.active) || {})); });
+
+let hue = 192;
+
+function tint(hex) {
+  const own = ACCENTS[darkMedia.matches ? state.accentDark : state.accentLight];
+  document.documentElement.classList.toggle('own', !!own);
+  const [h, s] = own || (hex ? rgbToHsl(hex) : [192, 0.3]);
+  hue += ((Math.round(h) - hue) % 360 + 540) % 360 - 180; // the short way round the circle
+  document.documentElement.style.setProperty('--h', hue);
+  document.documentElement.style.setProperty('--s', Math.round(Math.min(s, 0.55) * 100) + '%');
+  if (part === 'main') send('tint', { h: hue, s: Math.round(Math.min(s, 0.55) * 100) + '%', own: !!own });
+}
+
+if (part === 'main') {
+  window.velm.on('favicon', ({ id, data }) => {
+    const image = new Image();
+    image.onload = () => {
+      const canvas = document.createElement('canvas');
+      canvas.width = canvas.height = 24;
+      const context = canvas.getContext('2d', { willReadFrequently: true });
+      context.drawImage(image, 0, 0, 24, 24);
+      const pixels = context.getImageData(0, 0, 24, 24).data;
+      const bins = new Map(); // the strongest hue wins; averaging would give mud
+      for (let i = 0; i < pixels.length; i += 4) {
+        if (pixels[i + 3] < 128) continue;
+        const hex = '#' + [0, 1, 2].map((k) => pixels[i + k].toString(16).padStart(2, '0')).join('');
+        if (!vivid(hex)) continue;
+        const [h, s] = rgbToHsl(hex);
+        const bin = bins.get(Math.round(h / 24) % 15) || [0, 0, 0, 0];
+        [0, 1, 2].forEach((k) => { bin[k] += pixels[i + k] * s; });
+        bin[3] += s;
+        bins.set(Math.round(h / 24) % 15, bin);
+      }
+      const best = [...bins.values()].sort((a, b) => b[3] - a[3])[0];
+      if (best) send('color', { id, color: '#' + [0, 1, 2].map((k) => Math.round(best[k] / best[3]).toString(16).padStart(2, '0')).join('') });
+    };
+    image.src = data;
+  });
+}
+
+// ---- popups
+
+let popup = null;
+let drawServices = null;
+
+function drawOverlay(current) {
+  document.querySelectorAll('[data-set]').forEach((b) => {
+    const value = b.dataset.set === 'live' ? state.liveOn : state[b.dataset.set];
+    b.setAttribute('aria-checked', String(b.dataset.value ? value === b.dataset.value : value));
+  });
+  if (state.starred && !document.body.classList.contains('starred')) move($('#star-button svg'), { scale: [1, 1.45, 1] }, { duration: 420, easing: spring() });
+  document.body.classList.toggle('starred', state.starred);
+  document.querySelectorAll('.seg').forEach((s) => flow(s, $('[aria-checked=true]', s)));
+  $('#language span').textContent = state.language === 'auto' ? say('Как в системе') : window.VelmLang.LANGUAGES[state.language];
+  drawSite();
+  drawTranslate();
+  document.querySelectorAll('.talk').forEach((b) => { b.hidden = !state.feedback; });
+  $('#star-button').hidden = !current?.url || !!current.error;
+  $('#star-button span').textContent = state.starred ? say('Убрать из закладок') : say('Добавить в закладки');
+  $('#pip-button').hidden = !state.video;
+  $('#find-button').hidden = !current?.url || !!current.error;
+  $('#split-text').textContent = state.panes.length > 1 ? say('Убрать второй экран') : say('Два экрана');
+  if (popup?.kind === 'tabs') drawTabs($('.tabs .tabs-side'));
+  drawServices();
+  placePalette();
+  const { model, ownVoice } = state;
+  $('#own-voice').setAttribute('aria-checked', String(ownVoice || model.state === 'loading'));
+  $('#own-voice small').textContent = ownVoice ? say('Ваш голос не уходит в интернет') : model.state === 'loading' ? say('Скачивается модель: {n}%', { n: Math.round(model.done * 100) })
+    : model.state === 'asking' ? (model.size ? say('Нужно скачать {n} МБ. Нажмите ещё раз, чтобы начать.', { n: model.size }) : say('Узнаю размер модели…'))
+    : model.state === 'failed' ? say('Не получилось скачать модель. Проверьте подключение к интернету.') : say('Сейчас слушает Windows. Для своего распознавания нужно скачать модель.');
+  const { update } = state, step = update?.state;
+  $('#version').textContent = step === 'loading' ? say('Скачивается новая версия: {n}%', { n: Math.round(update.done * 100) }) : step === 'ready' ? say('Новая версия готова: {n}', { n: update.version })
+    : step === 'failed' ? say('Не получилось обновить. Velm попробует позже.') : say('Версия {n}', { n: state.version });
+  $('#renew-button').hidden = step !== 'ready';
+  $('#renew-auto').hidden = !update;
+  $('#renew-now').hidden = !update || step === 'loading';
+  $('#renew-now').textContent = step === 'ready' ? say('Обновить и перезапустить') : say('Проверить обновления');
+  $('#switch').setAttribute('aria-checked', String(state.shield));
+  $('#switch-here').hidden = !state.shield || !state.site;
+  $('#switch-here').setAttribute('aria-checked', String(!state.spared));
+  $('#guard-text').textContent = !state.shield || state.spared ? say('Реклама и трекеры разрешены.')
+    : state.stopped ? say('Остановлено на этой странице: {n}', { n: state.stopped }) : say('Реклама и трекеры блокируются.');
+}
+
+// The page in another language.
+let tongues = { from: [], to: [] }, tongueList = '';
+const tongueName = (tag) => { try { const name = new Intl.DisplayNames(state.lang, { type: 'language' }).of(tag); return name[0].toLocaleUpperCase(state.lang) + name.slice(1); } catch { return tag; } };
+function drawTranslate() {
+  const { phrase } = state, t = phrase || state.translate, go = $('#translate-go'), result = $('#translate-result'), copied = go.dataset.cmd === 'copyPhrase' && go.classList.contains('copied');
+  $('#translate-button').hidden = !state.translate;
+  if (!t) return;
+  $('#from small').textContent = say(phrase ? 'Язык текста' : 'Язык страницы');
+  if (result.textContent !== (phrase?.result || '')) grow($('.translate'), () => { result.textContent = phrase?.result || ''; result.hidden = !phrase?.result; $('#translate-text').hidden = !!phrase?.result; });
+  const going = t.state === 'busy' || t.state === 'done', same = !!t.from && t.from.split('-')[0] === t.to.split('-')[0];
+  $('#from span').textContent = t.from ? tongueName(t.from) : say('Не распознан');
+  $('#to span').textContent = tongueName(t.to);
+  $('#translate-text').textContent = t.state === 'busy' ? say('Перевожу… В первый раз для языка скачивается словарь.')
+    : t.state === 'done' ? say('Перевод включён. Текст переводится по мере прокрутки.')
+    : t.state === 'failed' ? say('Не получилось перевести. Проверьте подключение к интернету.')
+    : !t.from ? say(phrase ? 'Выберите язык текста.' : 'Выберите язык страницы.')
+    : same ? say(phrase ? 'Текст уже на этом языке.' : 'Страница уже на этом языке.') : phrase ? say('Перевод делает этот компьютер.') : say('Перевод делает этот компьютер. Текст страницы никуда не отправляется.');
+  go.textContent = t.state === 'busy' ? say('Отмена') : t.state === 'done' ? say('Показать оригинал') : say('Перевести');
+  go.disabled = !going && (!t.from || same);
+  go.dataset.cmd = phrase?.state === 'done' ? 'copyPhrase' : 'translate';
+  if (phrase) {
+    go.disabled ||= t.state === 'busy';
+    go.textContent = t.state === 'done' ? say(copied ? 'Скопировано' : 'Копировать') : say('Перевести');
+  }
+  const always = $('#translate-always');
+  always.hidden = !!phrase || !t.foreign;
+  always.setAttribute('aria-checked', String(t.always));
+  always.firstChild.textContent = say('Всегда переводить: {name}', { name: tongueName(t.from || 'en') });
+}
+function openTongues(which) {
+  const box = $('#tongues'), was = tongueList;
+  if (which === was) return false;
+  tongueList = which;
+  for (const id of ['from', 'to']) $('#' + id).setAttribute('aria-expanded', String(id === which));
+  grow($('.translate'), () => {
+    box.hidden = !which;
+    box.replaceChildren(...(which ? tongues[which] : []).map((tag) => [tongueName(tag), tag]).sort((a, b) => a[0].localeCompare(b[0], state.lang)).map(([name, tag]) => {
+      const b = document.createElement('button');
+      b.textContent = name;
+      b.setAttribute('role', 'option');
+      b.setAttribute('aria-selected', String(tag === (state.phrase || state.translate)?.[which]));
+      b.onclick = () => { send('tongue', { [which]: tag }); openTongues(''); $('#' + which).focus({ focusVisible: false }); };
+      return b;
+    }));
+  });
+  const on = $('[aria-selected=true]', box) || box.firstChild;
+  on?.scrollIntoView({ block: 'center' });
+  on?.focus({ preventScroll: true });
+  return true;
+}
+
+// Who is on the other end, and what the site has been allowed.
+let sure = false;
+function drawSite() {
+  const { site } = state;
+  $('#site').hidden = !site;
+  if (!site) { sure = false; return; }
+  const [icon_, words] = [$('#safe svg use'), $('#safe span')], small = document.createElement('small');
+  icon_.setAttribute('href', site.secure ? '#lock' : '#unlock');
+  small.textContent = [site.host, site.by && say('Подтверждено: {name}', { name: site.by })].filter(Boolean).join(' · ');
+  words.replaceChildren(site.secure ? say('Соединение защищено') : say('Соединение не защищено'), small);
+  $('#rights').replaceChildren(...site.rights.map((r) => {
+    const el = document.createElement('div');
+    html(el, '<span><small></small></span><button class="ic"><svg><use href="#x"/></svg></button>');
+    $('span', el).prepend(r.label);
+    $('small', el).textContent = r.allowed ? say('Разрешено') : say('Запрещено');
+    label($('button', el), say('Забыть решение'));
+    $('button', el).onclick = () => send('unallow', r.id);
+    return el;
+  }));
+  const forget = $('#forget-site');
+  forget.classList.toggle('sure', sure);
+  forget.textContent = sure ? say('Это завершит вход на сайте. Удалить?') : say('Удалить данные этого сайта');
+  forget.onclick = () => { if (!sure) { sure = true; return drawSite(); } sure = false; send('forgetSite'); };
+}
+
+// On a new tab the search is the field itself, grown in place. Over a page it hangs at the top, or grows from the island.
+function placePalette() {
+  const field = state.field, card = $('.palette');
+  document.body.classList.toggle('at-field', !!field);
+  for (const [name, value] of [['--x', field?.x], ['--y', field?.y], ['--w', field?.width]]) card.style.setProperty(name, (value || 0) + 'px');
+}
+const fromBelow = () => state.layout === 'none' && !state.field;
+
+// ---- How a card moves
+// Frame by frame from here: when the engine moves scale and opacity by itself, every second popup came up without any movement (seen on film; it did so before the glass too).
+const curve = (name) => { const p = (/linear\(([^)]*)\)/.exec(getComputedStyle(document.documentElement).getPropertyValue(name))?.[1] || '0,1').split(',').map(parseFloat); return (k) => { const at = k * (p.length - 1), i = Math.min(p.length - 2, Math.floor(at)); return p[i] + (p[i + 1] - p[i]) * (at - i); }; };
+// `frame` gets the way from 0 to 1. A new movement of the same thing takes the place of the old one.
+function play(el, ms, frame, done, delay = 0) {
+  const run = (el.playing = {});
+  if (still.matches) { frame(1); done?.(); return; }
+  let from = 0;
+  frame(0);
+  const next = (now) => {
+    if (el.playing !== run) return;
+    from ||= now + delay;
+    const k = Math.min(1, Math.max(0, (now - from) / ms));
+    frame(k);
+    if (k < 1) requestAnimationFrame(next); else done?.();
+  };
+  requestAnimationFrame(next);
+}
+const looks = { scale: '', opacity: '', borderRadius: '' };
+function pour(card) {
+  const small = card.matches('.library, .welcome, .feedback') ? 0.86 : card.classList.contains('palette') && fromBelow() ? 0.6 : 0.35, way = curve('--spring'), round = parseFloat(getComputedStyle(card).borderTopLeftRadius);
+  // Called back while it was leaving, it goes on from where it is seen.
+  const s = Number(card.style.scale) || small, o = card.style.opacity === '' ? 0 : Number(card.style.opacity);
+  play(card, small > 0.8 ? 400 : 460, (k) => { const w = way(k); Object.assign(card.style, { scale: s + (1 - s) * w, opacity: Math.min(1, o + k * 4), borderRadius: small > 0.8 ? '' : Math.max(round, 60 + (round - 60) * w * 1.1) + 'px' }); },
+    () => { Object.assign(card.style, looks); card.classList.add('rested'); });
+}
+function drain(card, done) {
+  const s = Number(card.style.scale) || 1, o = card.style.opacity === '' ? 1 : Number(card.style.opacity);
+  play(card, 160, (k) => { card.style.scale = s - 0.2 * k * k; card.style.opacity = o * (1 - k * k); }, () => { done(); Object.assign(card.style, looks); });
+}
+
+// The height of the search is a real spring: the list grows and shrinks with every letter, and a new goal does not stop what is already moving.
+const tall = { now: 0, speed: 0, goal: 0, run: 0 };
+function stretchTo(card, goal, done) {
+  tall.goal = goal;
+  tall.done = done;
+  if (still.matches || !tall.now) { tall.now = goal; tall.speed = 0; card.style.height = ''; done?.(); return; }
+  if (tall.run) return;
+  let last = 0;
+  const next = (now) => {
+    // Small equal steps: a late frame must not make it jump.
+    for (let t = Math.min(50, last ? now - last : 16); t > 0; t -= 4) { const dt = Math.min(4, t) / 1000; tall.speed += ((tall.goal - tall.now) * 420 - tall.speed * 34) * dt; tall.now += tall.speed * dt; }
+    last = now;
+    if (Math.abs(tall.goal - tall.now) < 0.4 && Math.abs(tall.speed) < 8) { tall.run = 0; tall.now = tall.goal; tall.speed = 0; card.style.height = ''; tall.done?.(); return; }
+    card.style.height = tall.now + 'px';
+    tall.run = requestAnimationFrame(next);
+  };
+  tall.run = requestAnimationFrame(next);
+}
+function resize(card, change) {
+  const { height } = card.style;
+  card.style.height = '';
+  change();
+  const goal = card.offsetHeight;
+  card.style.height = height;
+  if (card.hidden || goal === tall.goal) return;
+  if (!tall.now) tall.now = tall.goal = goal; else { if (!tall.run) card.style.height = tall.now + 'px'; stretchTo(card, goal, tall.done); }
+}
+// The field on the page wakes up: it gets a little bigger and the list flows out of it.
+function openField(card) {
+  const was = Number(card.style.getPropertyValue('--o')) || 0, way = curve('--spring');
+  cancelAnimationFrame(tall.run);
+  Object.assign(tall, { run: 0, now: tall.leaving ? tall.now : 58, speed: 0, goal: 0, leaving: false });
+  card.style.height = tall.now + 'px';
+  const seen = card.style.opacity === '' ? 0 : Number(card.style.opacity);
+  play(card, 420, (k) => { card.style.setProperty('--o', was + (1 - was) * way(k)); card.style.opacity = k < 1 ? Math.min(1, seen + k * 3) : ''; });
+  tall.done = () => { if (!card.classList.contains('leaving')) card.classList.add('rested'); };
+}
+function closeField(card, done) {
+  const was = Number(card.style.getPropertyValue('--o')) || 0, from = card.offsetHeight, way = curve('--settle'), list = $('#results', card);
+  cancelAnimationFrame(tall.run);
+  Object.assign(tall, { run: 0, leaving: true });
+  play(card, 260, (k) => { const w = Math.min(1, way(k)); tall.now = from + (58 - from) * w; card.style.height = tall.now + 'px'; card.style.setProperty('--o', was * (1 - w)); list.style.opacity = 1 - Math.min(1, k * 2.2); card.style.opacity = 1 - Math.max(0, k - 0.45) / 0.55; },
+    () => { done(); tall.now = 0; tall.leaving = false; card.style.height = card.style.opacity = list.style.opacity = ''; card.style.removeProperty('--o'); });
+}
+
+if (part === 'overlay') {
+  const input = $('#query'), box = $('#results');
+  let typed = '';      // what the person typed, without the part Velm added
+  let untouched = true; // the field shows the current address, nothing typed yet
+  let rows = [], chosen = -1;
+  let found = [], hints = [], site = null; // answers that come a moment later
+  let erasing = false, spoken = false;
+  const mic = $('.palette .mic');
+  mic.onmousedown = (event) => event.preventDefault(); // the cursor stays in the field
+  mic.onclick = () => { input.focus(); send('voice'); };
+
+  $('.backdrop').onmousedown = () => { if (popup?.kind !== 'welcome') send('closePopup'); }; // a click past the greeting must not lose it
+
+  // ---- feedback: what is written stays in the form until it is sent
+  const form = $('.feedback form'), wordsOf = $('#say'), sendIt = $('#send-say');
+  let going = false;
+  const ready = () => { sendIt.disabled = going || !wordsOf.value.trim(); sendIt.textContent = say(going ? 'Отправляю…' : 'Отправить'); };
+  wordsOf.oninput = ready;
+  for (const b of form.querySelectorAll('[data-kind]')) b.onclick = () => { form.querySelectorAll('[data-kind]').forEach((x) => x.setAttribute('aria-checked', String(x === b))); wordsOf.focus(); };
+  form.onsubmit = (event) => {
+    event.preventDefault();
+    if (going || !wordsOf.value.trim()) return;
+    going = true;
+    ready();
+    send('feedback', { kind: $('[data-kind][aria-checked=true]', form).dataset.kind, text: wordsOf.value, contact: $('#contact').value });
+  };
+  wordsOf.onkeydown = (event) => { if (event.key === 'Enter' && event.ctrlKey) form.requestSubmit(); };
+  function openFeedback() {
+    form.hidden = false;
+    $('.thanks').hidden = true;
+    $('#goes').textContent = say('Вместе с отзывом уйдёт только это: {what}', { what: state.feedback });
+    ready();
+    wordsOf.focus();
+  }
+  window.velm.on('feedback', (sent) => {
+    going = false;
+    ready();
+    if (!sent) { $('#goes').textContent = say('Не отправилось. Проверьте интернет и попробуйте ещё раз, текст сохранён.'); return; }
+    wordsOf.value = '';
+    form.hidden = true;
+    $('.thanks').hidden = false;
+    move($('.thanks svg'), [{ scale: .3, opacity: 0 }, { scale: 1, opacity: 1 }], { duration: 560, easing: spring() });
+    setTimeout(() => { if (popup?.kind === 'feedback' && form.hidden) send('closePopup'); }, 1800);
+  });
+
+  // ---- the greeting: three short steps, every choice is seen at once on the window itself
+  const steps = [...document.querySelectorAll('.welcome section')], next = $('#next-step'), prev = $('#prev-step');
+  for (const kind of ['.only-light', '.only-dark']) {
+    const colours = $('#settings ' + kind + ' .swatches').cloneNode(true);
+    colours.classList.add(kind.slice(1));
+    fixed.push(...textsOf(colours));
+    const about = colours.getAttribute('aria-label'); // textsOf looks only inside
+    fixed.push(() => colours.setAttribute('aria-label', say(about)));
+    $('.welcome .tones').append(colours);
+  }
+  let at = 0;
+  function toStep(to, way = Math.sign(to - at)) {
+    at = to;
+    steps.forEach((s, i) => { s.hidden = i !== at; });
+    document.querySelectorAll('.welcome .dots i').forEach((d, i) => d.classList.toggle('on', i === at));
+    const last = at === steps.length - 1;
+    prev.hidden = !at;
+    $('#skip-steps').style.visibility = last ? 'hidden' : '';
+    for (const [name, show] of [['.go-on', !last], ['.begin', last]]) $(name, next).hidden = !show;
+    document.querySelectorAll('.welcome .seg').forEach((s) => flow(s, $('[aria-checked=true]', s)));
+    if (way) [...steps[at].children].forEach((el, i) => move(el, [{ opacity: 0, translate: way * 26 + 'px 0' }, { opacity: 1, translate: '0 0' }], { duration: 420, delay: i * 35, fill: 'backwards', easing: 'cubic-bezier(.2,.8,.2,1)' }));
+    if (last) send('imports');
+    next.focus({ focusVisible: false });
+  }
+  next.onclick = () => (at === steps.length - 1 ? send('closePopup') : toStep(at + 1));
+  prev.onclick = () => toStep(at - 1);
+
+  // The first layout of a big popup takes a while: it is done once in a quiet moment, not in the middle of its animation.
+  let warming = null;
+  setTimeout(async () => {
+    while (popup) await new Promise((done) => setTimeout(done, 700)); // the first start begins with the greeting: the others wait until it is over
+    send('warm', true);
+    for (const card of document.querySelectorAll('.card:not(.welcome)')) { // that one is seen once, it is not worth the time
+      warming = card;
+      card.hidden = false;
+      pour(card); // the graphics card must have seen the movement and the glass before
+      await new Promise((done) => setTimeout(done, 130));
+      if (popup) return; // it hides the others itself
+      card.playing = null;
+      Object.assign(card.style, looks);
+      card.classList.add('rested');
+      await new Promise((done) => setTimeout(done, 50));
+      if (popup) return;
+      card.hidden = true;
+      card.classList.remove('rested');
+      warming = null;
+    }
+    send('warm', false);
+  }, 1200);
+
+  // ---- services: a click never replaces an open page
+  function appButton(app) {
+    const button = document.createElement('button');
+    button.className = 'app';
+    html(button, '<svg viewBox="' + app.box + '">' + app.icon + '</svg><span></span>');
+    button.app = app;
+    button.title = app.url.replace(/^https:\/\/(www\.)?|\/$/g, '');
+    button.onclick = (event) => {
+      if (editing && button.closest('.google')) return change(app.id);
+      send('visit', { url: app.url, fresh: event.ctrlKey || !!state.tabs.find((t) => t.id === state.active)?.url });
+    };
+    return button;
+  }
+  const services = new Map(window.VelmApps.google.map((a) => [a.id, appButton(a)]));
+  $('.ai div').append(...window.VelmApps.ai.map(appButton));
+
+  // The pencil: in this mode a click moves a service into the favourites or out of them.
+  let editing = false;
+  function edit(on) {
+    editing = on;
+    $('.google').classList.toggle('editing', on);
+    $('#edit use').setAttribute('href', on ? '#done' : '#pen');
+    $('#edit').title = $('#edit').ariaLabel = on ? say('Готово') : say('Изменить избранное');
+  }
+  $('#edit').onclick = () => edit(!editing);
+  const change = (id) => send('favourites', state.favourites.includes(id) ? state.favourites.filter((x) => x !== id) : [...state.favourites, id]);
+  let named = '';
+  drawServices = () => {
+    if (named !== state.lang) document.querySelectorAll('.app').forEach((b) => { b.lastChild.textContent = say(b.app.name); });
+    named = state.lang;
+    const key = state.favourites.join();
+    if (drawServices.key === key) return;
+    const before = drawServices.key !== undefined && $('.google').offsetWidth ? places(services.values()) : new Map();
+    drawServices.key = key;
+    const top = state.favourites.filter((id) => services.has(id));
+    $('.fav div').replaceChildren(...top.map((id) => services.get(id)));
+    $('.fav p').hidden = !!top.length;
+    $('.rest').replaceChildren(...[...services].filter(([id]) => !top.includes(id)).map(([, el]) => el));
+    services.forEach((b) => { b.lastChild.textContent = say(b.app.name); });
+    shift(before, services.values());
+  };
+
+  $('#translate-go').addEventListener('click', ({ currentTarget: b }) => {
+    if (b.dataset.cmd !== 'copyPhrase') return;
+    b.classList.add('copied');
+    drawTranslate();
+    setTimeout(() => { b.classList.remove('copied'); drawTranslate(); }, 1400);
+  });
+  window.velm.on('popup', (next) => {
+    popup = next;
+    if (popup?.kind === 'translate') {
+      const card = $('.translate'), { at } = popup;
+      card.classList.toggle('beside', !!at);
+      // Beside the text, with room for the list of languages.
+      if (at) for (const [name, value] of [['--x', Math.max(8, Math.min(at.x, innerWidth - 328))], ['--y', Math.max(8, Math.min(at.y + 8, innerHeight - 470))]]) card.style.setProperty(name, value + 'px');
+    }
+    edit(false);
+    openTongues('');
+    if (popup?.kind === 'tabs') drawTabs($('.tabs .tabs-side'));
+    document.body.classList.toggle('show-library', popup?.kind === 'library');
+    document.body.classList.toggle('show-palette', popup?.kind === 'palette');
+    for (const card of document.querySelectorAll('.card')) {
+      const wanted = card.classList.contains(popup?.kind), was = card.classList.contains('leaving');
+      const gone = () => { card.hidden = true; card.classList.remove('leaving'); };
+      card.classList.remove('leaving');
+      if (wanted) {
+        const comes = card.hidden || was || card === warming, inField = card.classList.contains('palette') && state.field;
+        card.hidden = false;
+        if (!comes) continue;
+        card.classList.remove('rested');
+        if (inField) { $('#results', card).style.opacity = ''; openField(card); }
+        else { if (card.classList.contains('palette')) { cancelAnimationFrame(tall.run); Object.assign(tall, { run: 0, now: 0, speed: 0, goal: 0, done: null }); card.style.height = ''; } pour(card); }
+      }
+      else if (card.hidden || still.matches) gone();
+      else if (was) card.classList.add('leaving');
+      else { card.classList.remove('rested'); card.classList.add('leaving'); (card.classList.contains('palette') && document.body.classList.contains('at-field') ? closeField : drain)(card, gone); }
+    }
+    if (popup) warming = null;
+    document.querySelectorAll('.seg').forEach((s) => flow(s, $('[aria-checked=true]', s)));
+    if (popup?.kind === 'library') openSection(popup.text || 'bookmarks');
+    if (popup?.kind === 'feedback') openFeedback();
+    if (popup?.kind === 'welcome') { $('#welcome-marks').replaceChildren(); toStep(0, 0); }
+    if (popup?.kind !== 'palette') return;
+    input.value = popup.text;
+    typed = '';
+    untouched = true;
+    found = hints = [];
+    site = null;
+    erasing = false;
+    input.focus();
+    input.select();
+    search();
+    send('find', '');
+  });
+
+  const commands = () => [
+    [say('Новая вкладка'), 'new', undefined, 'plus'],
+    ...(state.tabs.find((t) => t.id === state.active)?.url ? [[state.starred ? say('Убрать из закладок') : say('Добавить в закладки'), 'star', undefined, 'star']] : []),
+    [say('Закладки'), 'popup', 'library:bookmarks', 'star'], [say('История'), 'popup', 'library:history', 'clock'], [say('Загрузки'), 'popup', 'library:downloads', 'down'], [say('Настройки'), 'popup', 'library:settings', 'gear'],
+    [say('Горячие клавиши'), 'popup', 'library:keys', 'gear'], [say('Экран приветствия'), 'popup', 'welcome', 'spark'], ...(state.feedback ? [[say('Оставить отзыв'), 'popup', 'feedback', 'talk']] : []),
+    [state.panes.length > 1 ? say('Убрать второй экран') : say('Два экрана'), 'split', undefined, 'split'],
+    [say('Сервисы Google'), 'popup', 'google', 'google'], [say('ИИ-помощники'), 'popup', 'ai', 'spark'],
+    ...(state.tabs.find((t) => t.id === state.active)?.url ? [[say('Найти на странице'), 'openFind', undefined, 'lens']] : []),
+    ...(state.translate ? [[say('Перевести страницу'), 'popup', 'translate', 'words']] : []),
+    ...(state.video ? [[say('Видео поверх окон'), 'pip', undefined, 'pip']] : []),
+    [say('Приватное окно'), 'private', undefined, 'veil'], [say('Расширения'), 'extensions', undefined, 'puzzle'], ...(state.private ? [] : [[say('Перенести из другого браузера'), 'popup', 'library:import', 'bring']]),
+    [say('Усыпить остальные вкладки'), 'sleepOthers', undefined, 'moon'],
+    [say('Вернуть закрытую вкладку'), 'reopen', undefined, 'back'],
+    darkMedia.matches ? [say('Светлая тема'), 'set', { key: 'theme', value: 'light' }, 'gear'] : [say('Тёмная тема'), 'set', { key: 'theme', value: 'dark' }, 'moon'],
+    [state.dark ? say('Не затемнять сайты') : say('Затемнять сайты'), 'dark', undefined, 'moon'],
+    [say('Дополнительные настройки'), 'visit-settings', undefined, 'gear'], [say('Инструменты разработчика'), 'tools', undefined, 'code'],
+    ...[['side', say('Вкладки сбоку')], ['top', say('Вкладки сверху')], ['none', say('Без панелей')]].filter(([id]) => id !== state.layout).map(([id, name]) => [name, 'layout', id, id])
+  ].map(([name, cmd, value, icon]) => ({ name, icon, run: () => { send(cmd, value); if (cmd === 'set') send('closePopup'); } }));
+
+  // "таймер 10", "timer 1:30", "Timer 2 Std": minutes unless said otherwise.
+  function timers(q) {
+    const m = /^(?:таймер|timer|minuteur|temporizador|minutnik)(?:\s+(?:на|for|in|de|na|auf)?\s*(\d{1,4})(?::(\d{2})|[.,](\d))?\s*(\p{L}*)\.?)?$/u.exec(q);
+    if (!m) return [];
+    const word = m[4] ?? '';
+    const unit = /^(ч|г|h|g|std|stun)/.test(word) ? 3600 : /^(с|s)/.test(word) ? 1 : 60;
+    const list = m[1] ? [m[2] ? m[1] * 60 + Number(m[2]) : Math.round((m[1] + '.' + (m[3] || 0)) * unit)] : [300, 600, 1500];
+    return list.filter((s) => s >= 1 && s <= 86400).map((s) => ({
+      name: say('Таймер') + ' ' + (s >= 3600 ? Math.floor(s / 3600) + ':' + String(Math.floor(s / 60) % 60).padStart(2, '0') : Math.floor(s / 60)) + ':' + String(s % 60).padStart(2, '0'),
+      icon: 'clock', note: say('Начать'), run: () => send('timer', s)
+    }));
+  }
+
+  // The first row is what Enter does.
+  function search() {
+    const text = typed.trim(), q = text.toLowerCase();
+    const pages = found.map((f) => ({ name: f.title, more: f.host, icon: f.kind, run: () => send('visit', { url: f.url }) }));
+    const open = state.tabs.filter((t) => t.id !== state.active && t.url)
+      .map((t) => ({ name: nameOf(t), more: t.host, dot: colorOf(t) || '#5b7a86', note: say('открыта'), run: () => send('pick', t.id) }));
+    const kept = rows[chosen];
+    if (!q) rows = [...open.slice(0, 4), ...pages].slice(0, 6);
+    else {
+      const target = window.VelmAddress.parseAddress(text);
+      const go = target.kind === 'url' ? { name: text, icon: 'go', note: say('Открыть'), run: () => send('go', text) }
+        : { name: text, icon: 'lens', note: window.VelmAddress.ENGINES[state.engine].name, run: () => send('go', text) };
+      const starts = (r) => q.length > 2 && r.name.toLowerCase().startsWith(q);
+      const tabs = open.filter((r) => (r.name + ' ' + r.more).toLowerCase().includes(q)).slice(0, 3);
+      const orders = commands().filter((r) => q.length > 1 && r.name.toLowerCase().split(' ').some((w) => w.startsWith(q)) || starts(r)).slice(0, 3);
+      const page = (host, url, more, dot) => ({ name: host, more, ...(dot ? { dot } : { icon: 'globe' }), run: () => send('visit', { url }) });
+      const known = window.VelmSites.filter((s) => s.host !== site?.host && s.words.some((w) => w.startsWith(q))).slice(0, 2);
+      const exact = !erasing && known.find((s) => s.words.includes(q) || s.host.split('.').at(-2) === q);
+      const sites = known.map((s) => ({ ...page(s.host, 'https://' + s.host + '/', say(s.name)), first: s === exact }));
+      const top = target.kind === 'url' || erasing ? timers(q) : [...timers(q), // after erasing, Enter means exactly what is left
+        ...(site ? [page(site.host, site.url, '', vivid(site.color) ? site.color : '#5b7a86')] : []),
+        ...tabs.filter(starts), ...orders.filter(starts), ...sites.filter((s) => s.first)];
+      const words = hints.filter((h) => h.toLowerCase() !== q).map((h) => ({ name: h, icon: 'lens', run: () => send('go', h) }));
+      rows = [...top, go, ...[...sites, ...tabs, ...pages, ...words, ...orders].filter((r) => !top.includes(r) && !(r.first))].slice(0, 12);
+    }
+    // Late answers must not move the choice made with the arrows.
+    chosen = kept ? rows.findIndex((r) => r.name === kept.name && r.more === kept.more) : -1;
+    draw();
+  }
+
+  function draw() {
+    const main = chosen >= 0 ? chosen : typed.trim() ? 0 : -1;
+    const old = new Set([...box.querySelectorAll('.name')].map((n) => n.textContent));
+    const buttons = rows.map((r, i) => {
+      const button = document.createElement('button');
+      html(button, r.dot ? '<i class="dot"></i>' : '<svg><use/></svg>');
+      if (r.dot) button.firstChild.style.setProperty('--dot', r.dot);
+      else $('use', button).setAttribute('href', '#' + r.icon);
+      const name = document.createElement('span'), more = document.createElement('span');
+      name.className = 'name';
+      name.textContent = r.name;
+      more.textContent = r.note || r.more || '';
+      button.append(name, more);
+      button.tabIndex = -1;
+      button.classList.toggle('chosen', i === main);
+      button.onclick = r.run;
+      if (!old.has(r.name)) play(button, 300, (k) => { const w = 1 - (1 - k) ** 3; button.style.opacity = w; button.style.translate = k < 1 ? `0 ${(fromBelow() ? 10 : -10) * (1 - w)}px` : ''; }, null, Math.min(i, 8) * 22);
+      return button;
+    });
+    resize($('.palette'), () => {
+      box.hidden = !rows.length;
+      box.replaceChildren(...buttons);
+    });
+    flow(box, $('.chosen', box));
+    $('.chosen', box)?.scrollIntoView({ block: 'nearest' });
+  }
+
+  const asked = (text) => popup?.kind === 'palette' && text === typed;
+
+  window.velm.on('found', (next) => {
+    if (!asked(next.text)) return;
+    found = next.items;
+    // A visited site is completed right in the field; deleting letters must not bring it back.
+    const q = typed.toLowerCase();
+    site = next.site && window.VelmAddress.parseAddress(typed || 'x').kind === 'search' ? next.site : null;
+    if (site && !erasing && !spoken && input.value === typed && input.selectionStart === typed.length && site.host.startsWith(q)) {
+      input.value = typed + site.host.slice(typed.length);
+      input.setSelectionRange(typed.length, input.value.length);
+    }
+    if (erasing) site = null;
+    search();
+  });
+  window.velm.on('hints', (next) => {
+    if (!asked(next.text)) return;
+    hints = next.items;
+    search();
+  });
+
+  input.oninput = (event) => {
+    typed = input.value;
+    spoken = event?.type === 'compositionend';
+    untouched = false;
+    erasing = !!event?.inputType?.startsWith('delete') || !!event?.isComposing;
+    chosen = -1;
+    rows = [];
+    site = null;
+    found = [];
+    // The old words stay until new ones come, so the list does not blink.
+    hints = typed.trim() ? hints.filter((h) => h.toLowerCase().includes(typed.trim().toLowerCase())) : [];
+    search();
+    send('find', typed);
+  };
+  // Velm itself listens (VelmVoice): the words appear while they are being said.
+  window.velm.on('spoken', ({ state: step, text, last }) => {
+    mic.classList.toggle('listening', step === 'on');
+    input.placeholder = step === 'on' ? say('Говорите…') : step === 'failed' ? say('Не получилось услышать. Проверьте микрофон.') : say('Поиск или адрес');
+    if (!text || popup?.kind !== 'palette') return;
+    input.value = text;
+    input.oninput({ type: 'compositionend' });
+    if (last) input.focus();
+  });
+  // Dictated words come as one piece that keeps changing; when it is ready, it is searched like typed text.
+  input.addEventListener('compositionend', (event) => { if (input.value) input.oninput(event); });
+  input.onkeydown = (event) => {
+    if (event.isComposing) return;
+    if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
+      event.preventDefault();
+      if (!rows.length) return;
+      const away = event.key === (fromBelow() ? 'ArrowUp' : 'ArrowDown');
+      const at = chosen >= 0 ? chosen : typed.trim() ? 0 : -1;
+      chosen = away ? (at + 1) % rows.length : at <= 0 ? rows.length - 1 : at - 1;
+      draw();
+    } else if (event.key === 'Enter') {
+      event.preventDefault();
+      const text = input.value.trim();
+      if (event.ctrlKey && text) send('goNew', text);
+      else if (chosen >= 0) rows[chosen]?.run();
+      else if (untouched) { if (text) send('go', text); }
+      else rows[0]?.run();
+    }
+  };
+
+  // ---- library: bookmarks, history, downloads, settings
+
+  const list = $('#list'), find = $('#find'), wipe = $('#wipe');
+  const EMPTY = { bookmarks: 'Закладок пока нет. Откройте сайт и нажмите Ctrl + D.', history: 'История пуста.', downloads: 'Скачанные файлы появятся здесь.' };
+  let section = '';
+
+  // Who gets what, and whose work Velm is made of.
+  const paragraphs = (...texts) => texts.map((text) => { const p = document.createElement('p'); p.className = 'note'; p.textContent = say(text); return p; });
+  // The same as `shortcuts` in main.js.
+  const KEYS = [
+    ['Поиск', ['Поиск и команды', 'Ctrl', 'K'], ['Адрес страницы', 'Ctrl', 'L'], ['Голосовой ввод', 'Ctrl', 'Shift', 'Пробел'], ['Найти на странице', 'Ctrl', 'F'], ['Следующее', 'F3'], ['Предыдущее', 'Shift', 'F3']],
+    ['Вкладки', ['Новая вкладка', 'Ctrl', 'T'], ['Закрыть вкладку', 'Ctrl', 'W'], ['Вернуть закрытую вкладку', 'Ctrl', 'Shift', 'T'], ['Следующая вкладка', 'Ctrl', 'Tab'], ['Предыдущая вкладка', 'Ctrl', 'Shift', 'Tab'], ['Вкладка по номеру', 'Ctrl', '1–9'], ['Приватное окно', 'Ctrl', 'Shift', 'N']],
+    ['Страница', ['Назад', 'Alt', '←'], ['Вперёд', 'Alt', '→'], ['Обновить', 'Ctrl', 'R'], ['Добавить в закладки', 'Ctrl', 'D'], ['Крупнее', 'Ctrl', '+'], ['Мельче', 'Ctrl', '−'], ['Обычный размер', 'Ctrl', '0'], ['Видео поверх окон', 'Ctrl', 'Shift', 'P']],
+    ['Окно', ['Без панелей', 'F10'], ['Во весь экран', 'F11'], ['Два экрана', 'Ctrl', '\\'], ['Закладки', 'Ctrl', 'Shift', 'O'], ['История', 'Ctrl', 'H'], ['Загрузки', 'Ctrl', 'J'], ['Настройки', 'Ctrl', ','], ['Горячие клавиши', 'F1'], ['Инструменты разработчика', 'F12']]
+  ];
+  const ABOUT = {
+    import: () => send('imports'),
+    keys: () => {
+      const box = document.createElement('div');
+      box.className = 'keys';
+      for (const [title, ...rows] of KEYS) {
+        box.append(Object.assign(document.createElement('h3'), { textContent: say(title) }));
+        for (const [name, ...keys] of rows) {
+          if (keys.includes('Пробел') && !state.voice) continue;
+          const line = document.createElement('div');
+          line.append(Object.assign(document.createElement('span'), { textContent: say(name) }), ...keys.map((k) => Object.assign(document.createElement('kbd'), { textContent: say(k) })));
+          box.append(line);
+        }
+      }
+      list.replaceChildren(box);
+    },
+    privacy: () => {
+      const wipeSites = document.createElement('button');
+      wipeSites.className = 'plain';
+      wipeSites.textContent = say('Удалить данные сайтов');
+      wipeSites.onclick = () => send('clearSites');
+      list.replaceChildren(...paragraphs('У Velm нет своих серверов, аккаунтов и сбора статистики. Те, кто делает Velm, не получают данных о вас.', 'История, закладки, вкладки, список загрузок и настройки хранятся только на этом компьютере.', 'Сайты, которые вы открываете, видят ваш IP-адрес и могут сохранять cookie, как в любом браузере. У них свои правила.',
+        'Поисковые запросы получает выбранный поисковик. Если подсказки включены, он получает и буквы по мере ввода, но без cookie.', 'Списки трекеров, отозванных сертификатов и расширений обновляются с серверов Mozilla. Эти серверы видят ваш IP-адрес.', 'Фильтры рекламы тоже приходят с серверов Mozilla, а русский и украинский список — с сервера Adblock Plus.', 'Страницы переводит этот компьютер. С серверов Mozilla скачиваются только словари, текст страницы туда не попадает.', 'Когда вы нажимаете на микрофон в поиске, вас слушает Windows, а речь распознаёт Microsoft. Velm получает только готовый текст.'), wipeSites);
+    },
+    licences: () => {
+      const rows = [['Mozilla Gecko', 'MPL-2.0…', 'engine'], ['Onest', 'OFL-1.1', 'velm'], ['Lobe Icons, Simple Icons, Logos', 'MIT, CC0', 'velm']].map(([name, licence, file]) => {
+        const el = row(name, licence);
+        $('.go', el).onclick = () => send('licence', file);
+        return el;
+      });
+      list.replaceChildren(...paragraphs('Velm собран из свободных компонентов. Нажмите, чтобы прочитать лицензии целиком.'), ...rows, ...paragraphs('Названия и логотипы сервисов принадлежат их владельцам. Velm с ними не связан и ими не одобрен.'));
+    }
+  };
+  $('#languages').append(...Object.entries({ auto: 'Как в системе', ...window.VelmLang.LANGUAGES }).map(([code, name]) => {
+    const b = document.createElement('button');
+    Object.assign(b.dataset, { set: 'language', value: code });
+    b.setAttribute('role', 'option');
+    html(b, '<span></span><svg><use href="#done"/></svg>');
+    b.firstChild.textContent = name;
+    if (code === 'auto') fixed.push(() => { b.firstChild.textContent = say(name); });
+    return b;
+  }));
+
+  $('.tongue').append(...Object.entries({ auto: 'Как в системе', ...window.VelmLang.LANGUAGES }).map(([code, name]) => {
+    const b = document.createElement('button');
+    Object.assign(b.dataset, { set: 'language', value: code });
+    b.setAttribute('role', 'radio');
+    b.textContent = name;
+    if (code === 'auto') fixed.push(() => { b.textContent = say(name); });
+    return b;
+  }));
+  // The language opens as a list from its button.
+  const language = $('#language'), languages = $('#languages');
+  function openLanguages(on, focus = true) {
+    if (languages.hidden === !on) return false;
+    language.setAttribute('aria-expanded', String(on));
+    languages.getAnimations().forEach((a) => a.cancel());
+    if (on) {
+      const card = $('.library').getBoundingClientRect(), at = language.getBoundingClientRect(), scale = card.width / $('.library').offsetWidth || 1;
+      languages.style.top = (at.bottom - card.top) / scale + 6 + 'px';
+      languages.style.right = (card.right - at.right) / scale + 'px';
+      languages.hidden = false;
+      move(languages, [{ opacity: 0, scale: '.9 .6' }, { opacity: 1, scale: '1 1' }], { duration: 380, easing: spring() });
+      $('[aria-checked=true]', languages)?.focus();
+    } else {
+      const gone = move(languages, [{ opacity: 1, scale: '1 1' }, { opacity: 0, scale: '.95 .8' }], { duration: 130, easing: 'ease-in' });
+      if (gone) gone.onfinish = () => { languages.hidden = true; }; else languages.hidden = true;
+      if (focus) language.focus({ focusVisible: false });
+    }
+    return true;
+  }
+  language.onclick = () => openLanguages(languages.hidden);
+  languages.onclick = () => openLanguages(false);
+  $('#settings').onscroll = () => openLanguages(false, false);
+  document.addEventListener('mousedown', (event) => { if (!event.target.closest('#languages, #language')) openLanguages(false, false); });
+  languages.onkeydown = (event) => {
+    const by = { ArrowDown: 1, ArrowUp: -1 }[event.key], all = [...languages.children];
+    if (!by) return;
+    event.preventDefault();
+    all[(all.indexOf(document.activeElement) + by + all.length) % all.length].focus();
+  };
+  window.velmEscape = () => openLanguages(false) || openTongues('');
+
+  for (const id of ['from', 'to']) $('#' + id).onclick = () => openTongues(tongueList === id ? '' : id);
+  window.velm.on('tongues', (next) => { tongues = next; });
+  // Arrows walk through the languages, a letter goes to the next one which starts with it.
+  $('#tongues').onkeydown = (event) => {
+    const by = { ArrowDown: 1, ArrowUp: -1 }[event.key], all = [...$('#tongues').children], at = all.indexOf(document.activeElement);
+    const next = by ? all[(at + by + all.length) % all.length]
+      : event.key.length === 1 && event.key !== ' ' && [...all.slice(at + 1), ...all].find((b) => b.textContent.toLowerCase().startsWith(event.key.toLowerCase()));
+    if (!next) return;
+    event.preventDefault();
+    next.focus();
+  };
+
+  function openSection(name) {
+    section = name;
+    languages.hidden = true;
+    document.querySelectorAll('[data-section]').forEach((b) => b.classList.toggle('on', b.dataset.section === (name === 'import' ? 'bookmarks' : ABOUT[name] ? 'settings' : name)));
+    flow($('.library nav'), $('.library nav .on'));
+    move($(name === 'settings' ? '#settings' : '#list'), [{ opacity: 0, translate: '0 10px' }, { opacity: 1, translate: '0 0' }], { duration: 260, easing: 'ease-out' });
+    find.hidden = !['bookmarks', 'history'].includes(name);
+    find.value = '';
+    find.placeholder = name === 'history' ? say('Найти в истории') : say('Найти в закладках');
+    list.hidden = name === 'settings';
+    $('#settings').hidden = name !== 'settings';
+    if (name === 'settings') document.querySelectorAll('#settings .seg').forEach((s) => flow(s, $('[aria-checked=true]', s))); // while the section was hidden there was nowhere to put the highlight
+    $('.library footer').hidden = !['history', 'bookmarks'].includes(name);
+    wipe.hidden = name !== 'history';
+    $('#bring-marks').hidden = name !== 'bookmarks';
+    calm();
+    list.replaceChildren();
+    if (ABOUT[name]) ABOUT[name]();
+    else if (name !== 'settings') ask();
+    if (!find.hidden) find.focus();
+  }
+
+  const ask = () => send('library', { section, q: find.value });
+  const calm = () => { wipe.classList.remove('sure'); wipe.textContent = say('Очистить историю'); };
+  find.oninput = ask;
+  document.querySelectorAll('[data-section]').forEach((b) => { b.onclick = () => openSection(b.dataset.section); });
+  wipe.onclick = () => {
+    if (!wipe.classList.contains('sure')) {
+      wipe.classList.add('sure');
+      wipe.textContent = say('Удалить всю историю?');
+      return;
+    }
+    send('clearHistory');
+    calm();
+    ask();
+  };
+  wipe.onblur = calm;
+  $('#bring-marks').onclick = () => openSection('import');
+
+  // What to bring is chosen once for all browsers; in the list and in the greeting it is the same.
+  const KINDS = [['marks', 'Закладки'], ['history', 'История'], ['passwords', 'Пароли'], ['signed', 'Вход на сайтах']], bring = new Set(KINDS.map(([k]) => k));
+  const few = new Intl.NumberFormat('ru');
+  const counted = (count) => KINDS.filter(([k]) => count[k]).map(([k, name]) => say(name) + ' ' + few.format(count[k])).join(' · ');
+  function kindChips(browsers) {
+    const box = document.createElement('div');
+    box.className = 'tongue kinds';
+    box.append(...KINDS.filter(([k]) => browsers.some((b) => b.count[k])).map(([k, name]) => {
+      const b = document.createElement('button');
+      b.setAttribute('role', 'checkbox');
+      b.setAttribute('aria-checked', String(bring.has(k)));
+      b.textContent = say(name);
+      b.onclick = () => { if (bring.has(k)) bring.delete(k); else bring.add(k); b.setAttribute('aria-checked', String(bring.has(k))); };
+      return b;
+    }));
+    return box;
+  }
+  window.velm.on('imports', (browsers) => {
+    const greeting = popup?.kind === 'welcome', box = greeting ? $('#welcome-marks') : list;
+    if (!greeting && section !== 'import') return;
+    if (!browsers.length) return box.replaceChildren(...paragraphs('Других браузеров не нашлось.'));
+    box.replaceChildren(...(greeting ? [] : paragraphs('Velm скопирует выбранное к себе. В другом браузере ничего не изменится.')), kindChips(browsers), ...browsers.map(({ name, count }, at) => {
+      const el = row(name, counted(count)), go = $('.go', el), act = Object.assign(document.createElement('span'), { className: 'bring', textContent: say('Перенести') });
+      el.dataset.at = at;
+      el.classList.add('source');
+      go.append(act);
+      go.onclick = () => {
+        if (!bring.size) return;
+        go.disabled = true;
+        act.remove();
+        $('.meta', el).textContent = say('Переношу…');
+        send('import', { at, what: [...bring] });
+      };
+      return el;
+    }));
+  });
+  window.velm.on('imported', ({ at, added, wrong }) => {
+    const el = $('[data-at="' + at + '"]', popup?.kind === 'welcome' ? $('#welcome-marks') : list);
+    if (!el) return;
+    const got = counted(added), lost = wrong.length ? say('Не удалось: {what}', { what: KINDS.filter(([k]) => wrong.includes(k)).map(([, name]) => say(name)).join(', ') }) : '';
+    $('.meta', el).textContent = [got ? say('Перенесено: {what}', { what: got }) : lost ? '' : say('Все уже есть в Velm'), lost].filter(Boolean).join('. ');
+    move($('.meta', el), [{ opacity: 0, translate: '0 6px' }, { opacity: 1, translate: '0 0' }], { duration: 420, easing: spring() });
+  });
+
+  window.velm.on('library', (next) => {
+    if (next.section !== section || next.q !== (find.hidden ? '' : find.value.trim().toLowerCase())) return;
+    if (!next.items.length) {
+      const p = document.createElement('p');
+      p.className = 'empty';
+      p.textContent = next.q ? say('Ничего не нашлось.') : say(EMPTY[section]);
+      list.replaceChildren(p);
+    } else if (section === 'downloads') drawDownloads(next.items);
+    else drawPages(next.items);
+  });
+
+  function row(title, meta) {
+    const el = document.createElement('div');
+    el.className = 'row';
+    html(el, '<button class="go"><span class="title"></span><span class="meta"></span></button>');
+    $('.title', el).textContent = title;
+    $('.meta', el).textContent = meta;
+    return el;
+  }
+
+  function tool(el, icon, label, run) {
+    const button = document.createElement('button');
+    button.className = 'ic ' + icon;
+    button.title = label;
+    button.setAttribute('aria-label', label);
+    html(button, '<svg><use/></svg>');
+    $('use', button).setAttribute('href', '#' + icon);
+    button.onclick = run;
+    el.append(button);
+  }
+
+  function dayName(time) {
+    const days = Math.round((new Date().setHours(0, 0, 0, 0) - new Date(time).setHours(0, 0, 0, 0)) / 864e5);
+    return days === 0 ? say('Сегодня') : days === 1 ? say('Вчера') : new Date(time).toLocaleDateString(state.lang, { day: 'numeric', month: 'long', ...(days > 300 ? { year: 'numeric' } : {}) });
+  }
+
+  let closing = false; // a row was just removed: the rest slide into its place
+
+  function drawPages(items) {
+    let day = '';
+    const before = closing && new Map([...list.children].map((el) => [el.dataset.key, el.offsetTop]));
+    closing = false;
+    const out = [];
+    for (const item of items) {
+      if (item.time && dayName(item.time) !== day) {
+        day = dayName(item.time);
+        const h = document.createElement('h3');
+        h.textContent = h.dataset.key = day;
+        out.push(h);
+      }
+      const clock = item.time ? new Date(item.time).toLocaleTimeString(state.lang, { hour: '2-digit', minute: '2-digit' }) + '  ' : '';
+      const el = row(item.title || item.host, clock + (item.folder ? item.folder + '  ' : '') + item.host);
+      el.dataset.key = item.url + (item.time || '');
+      const dot = document.createElement('i');
+      dot.className = 'dot';
+      dot.style.setProperty('--dot', vivid(item.color) ? item.color : '#5b7a86');
+      $('.go', el).prepend(dot);
+      $('.go', el).title = item.url;
+      $('.go', el).onclick = (event) => send('visit', { url: item.url, fresh: event.ctrlKey });
+      $('.go', el).onauxclick = (event) => { if (event.button === 1) send('visit', { url: item.url, fresh: true }); };
+      tool(el, 'x', section === 'history' ? say('Удалить из истории') : say('Убрать из закладок'), () => {
+        if (section === 'history') send('forget', { url: item.url, time: item.time });
+        else send('unstar', item.url);
+        closing = true;
+        ask();
+      });
+      out.push(el);
+    }
+    list.replaceChildren(...out);
+    if (before) for (const el of out) {
+      if (el.offsetTop > list.scrollTop + list.offsetTop + list.clientHeight) break;
+      const by = before.get(el.dataset.key) - el.offsetTop;
+      if (by) move(el, [{ translate: `0 ${by}px` }, { translate: '0 0' }], { duration: 380, easing: spring() });
+    }
+  }
+
+  const number = (n, digits) => n.toLocaleString(state.lang, { minimumFractionDigits: digits, maximumFractionDigits: digits });
+  const size = (bytes) => (bytes < 1e6 ? number(Math.max(1, bytes / 1024), 0) + ' ' + say('КБ') : bytes < 1e9 ? number(bytes / 1048576, 1) + ' ' + say('МБ') : number(bytes / 1073741824, 2) + ' ' + say('ГБ'));
+  const about = (d) => ({
+    done: `${size(d.got)}  ${d.host}`, cancelled: say('Отменено'), failed: say('Не скачалось'),
+    going: (d.paused ? say('На паузе') + ', ' : '') + (d.total ? say('{got} из {total}', { got: size(d.got), total: size(d.total) }) : size(d.got))
+  })[d.state];
+
+  // A row is rebuilt only when its buttons change, so a click is not lost while numbers run.
+  function drawDownloads(items) {
+    const known = new Map([...list.children].map((el) => [el.dataset.key, el]));
+    list.replaceChildren(...items.map((d) => {
+      const key = [d.id, d.state, d.paused].join();
+      let el = known.get(key);
+      if (!el) {
+        const act = (name) => () => send('download', { id: d.id, act: name });
+        el = row(d.name, '');
+        el.dataset.key = key;
+        el.classList.toggle('gone', d.state === 'cancelled' || d.state === 'failed');
+        $('.go', el).onclick = act('open');
+        if (d.state === 'going') {
+          tool(el, d.paused ? 'play' : 'pause', d.paused ? say('Продолжить') : say('Пауза'), act('pause'));
+          tool(el, 'x', say('Отменить'), act('cancel'));
+        } else {
+          if (d.state === 'done') tool(el, 'folder', say('Показать в папке'), act('folder'));
+          tool(el, 'x', say('Убрать из списка'), act('remove'));
+        }
+      }
+      $('.title', el).textContent = d.name;
+      $('.meta', el).textContent = about(d);
+      return el;
+    }));
+  }
+}

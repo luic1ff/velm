@@ -1,0 +1,57 @@
+// Makes the program for people out of a build: thousands of loose files go into two archives, as in a released browser, and what is only for tests stays behind.
+//   node firefox/pack.js C:\mozilla-source\velm\obj-velm\dist\bin C:\somewhere\program
+const fs = require('node:fs'), path = require('node:path'), zlib = require('node:zlib');
+const [from, to] = process.argv.slice(2).map((p) => path.resolve(p));
+if (!to || !fs.existsSync(path.join(from, 'firefox.exe'))) throw new Error('node firefox/pack.js <folder with firefox.exe> <new folder>');
+if (fs.existsSync(to) && fs.readdirSync(to).length) throw new Error('Not empty: ' + to);
+
+// Parts of the engine which live in the archives.
+const INSIDE = {
+  '': ['actors', 'chrome', 'chrome.manifest', 'components', 'contentaccessible', 'greprefs.js', 'hyphenation', 'localization', 'modules', 'moz-src', 'default.locale', 'res'],
+  browser: ['actors', 'blank.pdf', 'chrome', 'chrome.manifest', 'components', 'confused_fox.pdf', 'defaults', 'localization', 'modules', 'moz-src'],
+};
+// Servers and tools of Mozilla's tests, the reports, the updater service and the agent, which Velm does not have.
+const LEFT = /^(.*Server(?=\.exe)|GenerateOCSPResponse|certutil|pk12util|content_analysis_sdk_agent|crashreporter|crashhelper|minidumpwriter|pingsender|default-browser-agent|maintenanceservice.*|http3server|xpcshell|ssltunnel|screentopng|screenshot|.*-test|test_.*|Test.*)\.(exe|ini|com|dll)$|^(gmp-fake.*|fix_stacks\.py|jogfile\.json|.*ArtifactDefinitions\.json|installation_dir_layout|desktop-launcher|.*\.pdb|\.purgecaches|_tests)$/i;
+
+const table = Array.from({ length: 256 }, (_, n) => { for (let k = 0; k < 8; k++) n = n & 1 ? 0xedb88320 ^ (n >>> 1) : n >>> 1; return n >>> 0; });
+const crc = zlib.crc32 || ((data) => { let c = ~0; for (const b of data) c = table[(c ^ b) & 255] ^ (c >>> 8); return ~c >>> 0; });
+function archive(root, names, file) {
+  const parts = [], index = []; let at = 0, count = 0;
+  const add = (name) => {
+    const full = path.join(root, name);
+    if (fs.statSync(full).isDirectory()) { for (const n of fs.readdirSync(full).sort()) add(name + '/' + n); return; }
+    const data = fs.readFileSync(full), small = zlib.deflateRawSync(data, { level: 9 }), packed = small.length < data.length * 0.9, body = packed ? small : data, title = Buffer.from(name);
+    const head = Buffer.alloc(26);
+    head.writeUInt16LE(20, 0); head.writeUInt16LE(0, 2); head.writeUInt16LE(packed ? 8 : 0, 4); head.writeUInt16LE(0, 6); head.writeUInt16LE(0x5a21, 8); // one date for all: the same files give the same archive
+    head.writeUInt32LE(crc(data), 10); head.writeUInt32LE(body.length, 14); head.writeUInt32LE(data.length, 18); head.writeUInt16LE(title.length, 22);
+    const entry = Buffer.alloc(14); entry.writeUInt32LE(at, 10);
+    index.push(Buffer.from([0x50, 0x4b, 1, 2, 20, 0]), head, entry, title);
+    parts.push(Buffer.from([0x50, 0x4b, 3, 4]), head, title, body);
+    at += 30 + title.length + body.length; count++;
+  };
+  for (const name of names) if (fs.existsSync(path.join(root, name))) add(name);
+  const list = Buffer.concat(index), end = Buffer.alloc(22);
+  end.writeUInt32LE(0x06054b50, 0); end.writeUInt16LE(count, 8); end.writeUInt16LE(count, 10); end.writeUInt32LE(list.length, 12); end.writeUInt32LE(at, 16);
+  fs.writeFileSync(file, Buffer.concat([...parts, list, end]));
+  return count;
+}
+
+fs.mkdirSync(path.join(to, 'browser'), { recursive: true });
+const gone = [];
+for (const dir of ['', 'browser']) {
+  for (const name of fs.readdirSync(path.join(from, dir))) {
+    if (INSIDE[dir].includes(name) || (!dir && name === 'browser')) continue;
+    if (LEFT.test(name) || name.startsWith("private_browsing.")) { // that one looks for firefox.exe
+      gone.push(name); continue; }
+    // The program is called Velm in the folder and in the task manager too. The engine starts its other processes by the name it was started with.
+    fs.cpSync(path.join(from, dir, name), path.join(to, dir, dir ? name : name.replace(/^firefox(?=\.(exe|VisualElementsManifest\.xml)$)/, 'velm')), { recursive: true, dereference: true });
+  }
+  console.log(path.join(dir, 'omni.ja') + ':', archive(path.join(from, dir), INSIDE[dir], path.join(to, dir, 'omni.ja')), 'files');
+}
+console.log('left behind:', gone.join(', '));
+
+// What VelmUpdate compares: a later package is a newer one, even with the same engine.
+const version = /^Version=(.+)$/m.exec(fs.readFileSync(path.join(to, 'application.ini'), 'utf8'))[1].trim();
+fs.writeFileSync(path.join(to, 'velm.json'), JSON.stringify({ version, build: Number(new Date().toISOString().replace(/\D/g, '').slice(0, 14)) }));
+const opener = path.join(to, '..', 'Velm.cmd');
+if (path.basename(to) === 'program' && !fs.existsSync(opener)) fs.writeFileSync(opener, '@echo off\r\nif not exist "%~dp0profile" mkdir "%~dp0profile"\r\nstart "" "%~dp0program\\velm.exe" -profile "%~dp0profile"\r\n');

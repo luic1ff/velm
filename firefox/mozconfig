@@ -1,0 +1,9 @@
+# The compiled engine is downloaded from Mozilla, only the interface is built here.
+ac_add_options --enable-artifact-builds
+# The build fetches its own tools (off by default for releases):
+ac_add_options --enable-bootstrap
+ac_add_options --with-branding=browser/branding/velm
+ac_add_options --with-app-basename=Velm
+ac_add_options --disable-crashreporter
+ac_add_options --disable-updater
+mk_add_options MOZ_OBJDIR=@TOPSRCDIR@/obj-velm

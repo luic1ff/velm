@@ -1,0 +1,20 @@
+name: Bug
+description: Something does not work or looks wrong
+labels: [bug]
+body:
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened?
+      description: What you did, what you expected, what you saw. Pictures help.
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: Version
+      description: It is shown at the bottom of the feedback card in Velm
+  - type: input
+    id: windows
+    attributes:
+      label: Windows version

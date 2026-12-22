@@ -1,0 +1,264 @@
+<!DOCTYPE html>
+<!-- This Source Code Form is subject to the terms of the Mozilla Public
+License, v. 2.0. If a copy of the MPL was not distributed with this
+file, You can obtain one at http://mozilla.org/MPL/2.0/. -->
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src chrome:; style-src chrome: 'unsafe-inline'; img-src chrome: data: page-icon: moz-remote-image: blob:; object-src 'none'">
+<meta name="color-scheme" content="light dark">
+<title>Velm</title>
+<link rel="stylesheet" href="ui.css">
+</head>
+<body>
+<svg hidden>
+  <symbol id="back" viewBox="0 0 18 18"><path d="M11 4 6 9l5 5"/></symbol>
+  <symbol id="side" viewBox="0 0 18 18"><rect x="2" y="3" width="14" height="12" rx="3"/><path d="M7 3v12"/></symbol>
+  <symbol id="top" viewBox="0 0 18 18"><rect x="2" y="3" width="14" height="12" rx="3"/><path d="M2 7h14"/></symbol>
+  <symbol id="none" viewBox="0 0 18 18"><rect x="2" y="3" width="14" height="12" rx="3"/></symbol>
+  <symbol id="shield" viewBox="0 0 18 18"><path d="M9 2 3 4v5c0 4 3 6 6 7 3-1 6-3 6-7V4Z"/></symbol>
+  <symbol id="split" viewBox="0 0 18 18"><rect x="2" y="3" width="5.5" height="12" rx="2"/><rect x="10.5" y="3" width="5.5" height="12" rx="2"/></symbol>
+  <symbol id="plus" viewBox="0 0 18 18"><path d="M9 4v10M4 9h10"/></symbol>
+  <symbol id="moon" viewBox="0 0 18 18"><path d="M15 11A6.5 6.5 0 0 1 7 3a6.5 6.5 0 1 0 8 8Z"/></symbol>
+  <symbol id="more" viewBox="0 0 18 18"><path d="M4 9h.01M9 9h.01M14 9h.01" stroke-width="2.4"/></symbol>
+  <symbol id="star" viewBox="0 0 18 18"><path d="m9 2.5 2 4.2 4.6.6-3.4 3.2.9 4.6L9 12.8l-4.1 2.3.9-4.6L2.400 7.300 7 6.700Z"/></symbol>
+  <symbol id="clock" viewBox="0 0 18 18"><circle cx="9" cy="9" r="6.500"/><path d="M9 5.500V9l2.500 1.500"/></symbol>
+  <symbol id="down" viewBox="0 0 18 18"><path d="M9 3v8.500M5.500 8 9 11.500 12.500 8M3.500 15h11"/></symbol>
+  <symbol id="gear" viewBox="0 0 18 18"><path d="M3 6h6M13 6h2M3 12h2M9 12h6"/><circle cx="11" cy="6" r="2"/><circle cx="7" cy="12" r="2"/></symbol>
+  <symbol id="folder" viewBox="0 0 18 18"><path d="M2.500 5.500a1.500 1.500 0 0 1 1.500-1.500h3l1.500 2H14a1.500 1.500 0 0 1 1.500 1.500v5A1.500 1.500 0 0 1 14 14H4a1.500 1.500 0 0 1-1.500-1.500Z"/></symbol>
+  <symbol id="pause" viewBox="0 0 18 18"><path d="M6.500 5v8M11.500 5v8"/></symbol>
+  <symbol id="play" viewBox="0 0 18 18"><path d="m6.500 4.500 6.500 4.500-6.500 4.500Z"/></symbol>
+  <symbol id="lens" viewBox="0 0 18 18"><circle cx="8" cy="8" r="4.5"/><path d="m11.500 11.500 3.500 3.500"/></symbol>
+  <symbol id="globe" viewBox="0 0 18 18"><circle cx="9" cy="9" r="6.500"/><path d="M2.500 9h13M9 2.500c4.500 4 4.500 9 0 13M9 2.500c-4.500 4-4.500 9 0 13"/></symbol>
+  <symbol id="go" viewBox="0 0 18 18"><path d="M4 9h10M10 5l4 4-4 4"/></symbol>
+  <symbol id="spark" viewBox="0 0 18 18"><path d="M8 3c.700 4 2 5.300 6 6-4 .7-5.300 2-6 6-.7-4-2-5.300-6-6 4-.7 5.300-2 6-6Z"/><path d="M14.500 2.500v3M13 4h3"/></symbol>
+  <symbol id="pen" viewBox="0 0 18 18"><path d="m3.500 14.500.7-3.200 7.600-7.600a1.400 1.400 0 0 1 2 0l.5.5a1.400 1.400 0 0 1 0 2l-7.600 7.600Z"/></symbol>
+  <symbol id="done" viewBox="0 0 18 18"><path d="m4 9.500 3.500 3.500L14 5.500"/></symbol>
+  <symbol id="google" viewBox="-23.04 -23.04 302.08 308.08"><g stroke="none"><path fill="#4285f4" d="M255.878 133.451c0-10.734-.871-18.567-2.756-26.69H130.55v48.448h71.947c-1.45 12.04-9.283 30.172-26.69 42.356l-.244 1.622l38.755 30.023l2.685.268c24.659-22.774 38.875-56.282 38.875-96.027"/><path fill="#34a853" d="M130.55 261.1c35.248 0 64.839-11.605 86.453-31.622l-41.196-31.913c-11.024 7.688-25.82 13.055-45.257 13.055c-34.523 0-63.824-22.773-74.269-54.25l-1.531.13l-40.298 31.187l-.527 1.465C35.393 231.798 79.49 261.1 130.55 261.1"/><path fill="#fbbc05" d="M56.281 156.37c-2.756-8.123-4.351-16.827-4.351-25.82c0-8.994 1.595-17.697 4.206-25.82l-.073-1.73L15.26 71.312l-1.335.635C5.077 89.644 0 109.517 0 130.55s5.077 40.905 13.925 58.602z"/><path fill="#eb4335" d="M130.55 50.479c24.514 0 41.05 10.589 50.479 19.438l36.844-35.974C195.245 12.91 165.798 0 130.55 0C79.49 0 35.393 29.301 13.925 71.947l42.211 32.783c10.59-31.477 39.891-54.251 74.414-54.251"/></g></symbol>
+  <symbol id="mic" viewBox="0 0 18 18"><rect x="6.500" y="2" width="5" height="8.500" rx="2.500"/><path d="M3.800 8.500a5.200 5.200 0 0 0 10.400 0M9 13.700V16"/></symbol>
+  <symbol id="up" viewBox="0 0 18 18"><path d="m4.500 11 4.500-4.500L13.500 11"/></symbol>
+  <symbol id="dn" viewBox="0 0 18 18"><path d="M4.500 7 9 11.500 13.500 7"/></symbol>
+  <symbol id="pip" viewBox="0 0 18 18"><path d="M15.500 7V6A2.500 2.500 0 0 0 13 3.500H5A2.500 2.500 0 0 0 2.500 6v6A2.500 2.500 0 0 0 5 14.500h1.500"/><rect x="9" y="9.500" width="7" height="5.500" rx="1.500"/></symbol>
+  <symbol id="veil" viewBox="0 0 18 18"><path d="M3.500 14.500V8.500a5.500 5.500 0 0 1 11 0v6l-1.850-1.300-1.800 1.300L9 13.200l-1.850 1.300-1.800-1.300Z"/><path d="M7 8.200h.01M11 8.200h.01" stroke-width="2.200"/></symbol>
+  <symbol id="bring" viewBox="0 0 18 18"><path d="M8 3.500H5.500A2.500 2.500 0 0 0 3 6v6a2.500 2.500 0 0 0 2.500 2.500H8M15 9H7.500M10 6 7 9l3 3"/></symbol>
+  <symbol id="puzzle" viewBox="0 0 18 18"><path d="M3 6.500h3.200a1.900 1.900 0 1 1 3.600 0H13v3.200a1.900 1.900 0 1 1 0 3.600V15H3Z"/></symbol>
+  <symbol id="lock" viewBox="0 0 18 18"><rect x="4" y="8" width="10" height="7" rx="2.200"/><path d="M6 8V6a3 3 0 0 1 6 0v2"/></symbol>
+  <symbol id="unlock" viewBox="0 0 18 18"><rect x="4" y="8" width="10" height="7" rx="2.200"/><path d="M6 8V6a3 3 0 0 1 5.700-1.300"/></symbol>
+  <symbol id="info" viewBox="0 0 18 18"><circle cx="9" cy="9" r="6.500"/><path d="M9 8.500v3.500M9 6h.01"/></symbol>
+  <symbol id="words" viewBox="0 0 18 18"><path d="M2.500 4.500h8M6.500 2.500v2M9 4.500c-.7 3.200-3 5.800-6 7M4.500 7c.9 1.900 2.500 3.300 4.500 4.200M8.500 15.500l3.500-8 3.500 8M9.700 13h4.600"/></symbol>
+  <symbol id="code" viewBox="0 0 18 18"><path d="m6 5-4 4 4 4M12 5l4 4-4 4"/></symbol>
+  <symbol id="talk" viewBox="0 0 18 18"><path d="M5 3.500h8A2.500 2.500 0 0 1 15.500 6v4.500A2.500 2.500 0 0 1 13 13H9.500L6 15.800V13H5a2.500 2.500 0 0 1-2.500-2.500V6A2.500 2.500 0 0 1 5 3.500Z"/></symbol>
+  <symbol id="min" viewBox="0 0 12 12"><path d="M1 6h10"/></symbol>
+  <symbol id="max" viewBox="0 0 12 12"><rect x="1.5" y="1.5" width="9" height="9" rx="1.5"/></symbol>
+  <symbol id="unmax" viewBox="0 0 12 12"><rect x="1.5" y="3.5" width="7" height="7" rx="1.5"/><path d="M4 1.5h5a1.5 1.5 0 0 1 1.5 1.5v5"/></symbol>
+  <symbol id="x" viewBox="0 0 12 12"><path d="m2 2 8 8M10 2l-8 8"/></symbol>
+</svg>
+
+<template id="t-main">
+  <div class="glass">
+    <header>
+      <button class="ic" data-cmd="back" aria-label="Назад" title="Назад (Alt + ←)"><svg><use href="#back"/></svg></button>
+      <button class="ic" data-cmd="popup" data-value="menu" aria-label="Меню" title="Меню"><svg><use href="#more"/></svg></button>
+      <span class="veil"><svg><use href="#veil"/></svg>Приватное окно</span>
+      <div class="middle">
+        <button class="address" id="address" data-cmd="address" title="Адрес, поиск и команды (Ctrl + K)"></button>
+        <nav class="tabs-top" aria-label="Вкладки"></nav>
+        <button class="ic new-top" data-cmd="new" aria-label="Новая вкладка" title="Новая вкладка (Ctrl + T)"><svg><use href="#plus"/></svg></button>
+      </div>
+      <button class="ic loads" data-cmd="popup" data-value="library:downloads" aria-label="Загрузки" title="Загрузки (Ctrl + J)" hidden><svg><use href="#down"/></svg><i></i></button>
+      <button class="ic" id="translate" data-cmd="popup" data-value="translate" aria-label="Перевод страницы" title="Перевод страницы" hidden><svg><use href="#words"/></svg></button>
+      <button class="ic" data-cmd="popup" data-value="google" aria-label="Сервисы Google" title="Сервисы Google"><svg><use href="#google"/></svg></button>
+      <button class="ic" data-cmd="popup" data-value="ai" aria-label="ИИ-помощники" title="ИИ-помощники"><svg><use href="#spark"/></svg></button>
+      <button class="ic" id="guard" data-cmd="popup" data-value="guard" aria-label="Защита" title="Защита"><svg><use href="#shield"/></svg></button>
+      <button class="ic" id="extensions" data-cmd="extensions" aria-label="Расширения" title="Расширения" hidden><svg><use href="#puzzle"/></svg></button>
+      <button class="ic" id="split-button" data-cmd="split" aria-label="Два экрана" title="Два экрана"><svg><use href="#split"/></svg></button>
+      <div class="controls">
+        <button data-cmd="minimize" aria-label="Свернуть"><svg><use href="#min"/></svg></button>
+        <button data-cmd="maximize" aria-label="Развернуть"><svg><use class="max-icon" href="#max"/></svg></button>
+        <button class="quit" data-cmd="quit" aria-label="Закрыть Velm"><svg><use href="#x"/></svg></button>
+      </div>
+    </header>
+    <div class="body">
+      <aside>
+        <nav class="tabs-side" aria-label="Вкладки"></nav>
+        <button class="new-side" data-cmd="new" title="Ctrl + T"><svg><use href="#plus"/></svg>Новая</button>
+      </aside>
+      <main id="panes"></main>
+    </div>
+  </div>
+</template>
+
+<template id="t-start">
+  <h1><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M2 3c5 1 7 6 8 14C5 15 2 10 2 3Z"/><path d="M18 3c-1 6-3 10-6.5 13C11.5 10 13 5 18 3Z" opacity=".5"/></svg>Velm</h1>
+  <div class="ask"><button class="search">Поиск или адрес</button><button class="ic mic" aria-label="Голосовой ввод" title="Голосовой ввод (Ctrl + Shift + Пробел)"><svg><use href="#mic"/></svg></button></div>
+  <p class="only-private">История, cookie и набранный текст исчезнут, когда вы закроете это окно. Скачанные файлы останутся. Сайты и провайдер по-прежнему видят, что вы открываете.</p>
+  <nav class="marks" aria-label="Закладки"></nav>
+</template>
+
+<template id="t-error">
+  <h2></h2>
+  <p></p>
+  <button class="retry">Попробовать ещё раз</button>
+</template>
+
+<template id="t-island">
+  <svg class="fluid"><g><path/><path/><path/><path/><path/></g><path/><path/></svg>
+  <div class="isle">
+  <div class="find" role="search" hidden>
+    <svg><use href="#lens"/></svg>
+    <input id="seek" spellcheck="false" autocomplete="off" aria-label="Найти на странице" placeholder="Найти на странице">
+    <span id="hits" aria-live="polite"></span>
+    <button class="ic" data-by="-1" aria-label="Предыдущее" title="Предыдущее (Shift + Enter)"><svg><use href="#up"/></svg></button>
+    <button class="ic" data-by="1" aria-label="Следующее" title="Следующее (Enter)"><svg><use href="#dn"/></svg></button>
+    <button class="ic shut" data-cmd="closeFind" aria-label="Закрыть" title="Закрыть (Esc)"><svg><use href="#x"/></svg></button>
+  </div>
+  <div class="island" hidden>
+    <button class="ic" data-cmd="back" aria-label="Назад" title="Назад"><svg><use href="#back"/></svg></button>
+    <button class="address" id="address" title="Адрес, поиск и команды (Ctrl + K). Колёсико листает вкладки."><i class="dot"></i><span></span></button>
+    <button class="ic" data-cmd="popup" data-value="tabs" aria-label="Вкладки" title="Вкладки"><b id="count"></b></button>
+    <button class="ic" data-cmd="popup" data-value="menu" aria-label="Меню" title="Меню"><svg><use href="#more"/></svg></button>
+  </div>
+  </div>
+</template>
+
+<template id="t-corner">
+  <div class="controls">
+    <button data-cmd="minimize" aria-label="Свернуть"><svg><use href="#min"/></svg></button>
+    <button data-cmd="maximize" aria-label="Развернуть"><svg><use class="max-icon" href="#max"/></svg></button>
+    <button class="quit" data-cmd="quit" aria-label="Закрыть Velm"><svg><use href="#x"/></svg></button>
+  </div>
+</template>
+
+<template id="t-overlay">
+  <div class="backdrop"></div>
+  <div class="card palette" role="dialog" aria-label="Поиск и команды" hidden>
+    <div class="ask"><input id="query" spellcheck="false" autocomplete="off" aria-label="Адрес, поиск или команда" placeholder="Поиск или адрес"><button class="ic mic" aria-label="Голосовой ввод" title="Голосовой ввод (Ctrl + Shift + Пробел)"><svg><use href="#mic"/></svg></button></div>
+    <div id="results"></div>
+  </div>
+  <div class="card menu" role="dialog" aria-label="Меню" hidden>
+    <div class="seg" role="radiogroup" aria-label="Расположение вкладок">
+      <button role="radio" data-set="layout" data-value="side" aria-label="Вкладки сбоку" title="Вкладки сбоку"><svg><use href="#side"/></svg></button>
+      <button role="radio" data-set="layout" data-value="top" aria-label="Вкладки сверху" title="Вкладки сверху"><svg><use href="#top"/></svg></button>
+      <button role="radio" data-set="layout" data-value="none" aria-label="Без панелей" title="Без панелей"><svg><use href="#none"/></svg></button>
+    </div>
+    <button id="renew-button" data-cmd="renew" hidden><svg><use href="#down"/></svg><span>Обновить и перезапустить</span></button>
+    <button id="star-button" data-cmd="star"><svg><use href="#star"/></svg><span></span><kbd>Ctrl D</kbd></button>
+    <button class="only-none" data-cmd="split"><svg><use href="#split"/></svg><span id="split-text"></span></button>
+    <button id="pip-button" data-cmd="pip"><svg><use href="#pip"/></svg><span>Видео поверх окон</span></button>
+    <button id="find-button" data-cmd="openFind"><svg><use href="#lens"/></svg><span>Найти на странице</span><kbd>Ctrl F</kbd></button>
+    <button id="translate-button" data-cmd="popup" data-value="translate"><svg><use href="#words"/></svg><span>Перевести страницу</span></button>
+    <button data-cmd="sleepOthers"><svg><use href="#moon"/></svg><span>Усыпить остальные</span></button>
+    <button data-cmd="private"><svg><use href="#veil"/></svg><span>Приватное окно</span><kbd>Ctrl ⇧ N</kbd></button>
+    <button data-cmd="extensions"><svg><use href="#puzzle"/></svg><span>Расширения</span></button>
+    <button class="only-none" data-cmd="popup" data-value="google"><svg><use href="#google"/></svg><span>Сервисы Google</span></button>
+    <button class="only-none" data-cmd="popup" data-value="ai"><svg><use href="#spark"/></svg><span>ИИ-помощники</span></button>
+    <button class="only-none" data-cmd="popup" data-value="guard"><svg><use href="#shield"/></svg><span>Защита</span></button>
+    <hr>
+    <button data-cmd="popup" data-value="library:bookmarks"><svg><use href="#star"/></svg><span>Закладки</span></button>
+    <button data-cmd="popup" data-value="library:history"><svg><use href="#clock"/></svg><span>История</span><kbd>Ctrl H</kbd></button>
+    <button data-cmd="popup" data-value="library:downloads"><svg><use href="#down"/></svg><span>Загрузки</span><kbd>Ctrl J</kbd></button>
+    <button data-cmd="popup" data-value="library:settings"><svg><use href="#gear"/></svg><span>Настройки</span></button>
+    <button class="talk" data-cmd="popup" data-value="feedback"><svg><use href="#talk"/></svg><span>Оставить отзыв</span></button>
+  </div>
+  <div class="card tabs" role="dialog" aria-label="Вкладки" hidden>
+    <nav class="tabs-side"></nav>
+    <button class="new-side" data-cmd="new"><svg><use href="#plus"/></svg>Новая</button>
+  </div>
+  <div class="card library" role="dialog" aria-label="Библиотека" hidden>
+    <nav>
+      <button data-section="bookmarks">Закладки</button><button data-section="history">История</button><button data-section="downloads">Загрузки</button><button data-section="settings">Настройки</button>
+      <button class="ic close" data-cmd="closePopup" aria-label="Закрыть" title="Закрыть (Esc)"><svg><use href="#x"/></svg></button>
+    </nav>
+    <input id="find" spellcheck="false" autocomplete="off">
+    <div id="list"></div>
+    <div id="settings">
+      <div class="line"><span>Язык</span><button id="language" aria-label="Язык" aria-haspopup="listbox" aria-expanded="false"><span></span><svg><use href="#dn"/></svg></button></div>
+      <div class="line"><span>Тема</span><div class="seg" role="radiogroup" aria-label="Тема"><button role="radio" data-set="theme" data-value="system">Как в системе</button><button role="radio" data-set="theme" data-value="light">Светлая</button><button role="radio" data-set="theme" data-value="dark">Тёмная</button></div></div>
+      <div class="line only-light"><span>Цвет светлой темы</span><div class="swatches" role="radiogroup" aria-label="Цвет светлой темы"><button role="radio" class="sw-auto" data-set="accentLight" data-value="auto" aria-label="Под цвет сайта" title="Под цвет сайта"></button><button role="radio" class="sw-mint" data-set="accentLight" data-value="mint" aria-label="Мята" title="Мята"></button><button role="radio" class="sw-sea" data-set="accentLight" data-value="sea" aria-label="Море" title="Море"></button><button role="radio" class="sw-sky" data-set="accentLight" data-value="sky" aria-label="Небо" title="Небо"></button><button role="radio" class="sw-lavender" data-set="accentLight" data-value="lavender" aria-label="Лаванда" title="Лаванда"></button><button role="radio" class="sw-rose" data-set="accentLight" data-value="rose" aria-label="Роза" title="Роза"></button><button role="radio" class="sw-peach" data-set="accentLight" data-value="peach" aria-label="Персик" title="Персик"></button><button role="radio" class="sw-sand" data-set="accentLight" data-value="sand" aria-label="Песок" title="Песок"></button><button role="radio" class="sw-graphite" data-set="accentLight" data-value="graphite" aria-label="Графит" title="Графит"></button></div></div>
+      <div class="line only-dark"><span>Цвет тёмной темы</span><div class="swatches" role="radiogroup" aria-label="Цвет тёмной темы"><button role="radio" class="sw-auto" data-set="accentDark" data-value="auto" aria-label="Под цвет сайта" title="Под цвет сайта"></button><button role="radio" class="sw-mint" data-set="accentDark" data-value="mint" aria-label="Мята" title="Мята"></button><button role="radio" class="sw-sea" data-set="accentDark" data-value="sea" aria-label="Море" title="Море"></button><button role="radio" class="sw-sky" data-set="accentDark" data-value="sky" aria-label="Небо" title="Небо"></button><button role="radio" class="sw-lavender" data-set="accentDark" data-value="lavender" aria-label="Лаванда" title="Лаванда"></button><button role="radio" class="sw-rose" data-set="accentDark" data-value="rose" aria-label="Роза" title="Роза"></button><button role="radio" class="sw-peach" data-set="accentDark" data-value="peach" aria-label="Персик" title="Персик"></button><button role="radio" class="sw-sand" data-set="accentDark" data-value="sand" aria-label="Песок" title="Песок"></button><button role="radio" class="sw-graphite" data-set="accentDark" data-value="graphite" aria-label="Графит" title="Графит"></button></div></div>
+      <div class="line"><span>Поисковик</span><div class="seg" role="radiogroup" aria-label="Поисковик"><button role="radio" data-set="engine" data-value="duckduckgo">DuckDuckGo</button><button role="radio" data-set="engine" data-value="google">Google</button></div></div>
+      <div class="line"><span>Вкладки</span><div class="seg" role="radiogroup" aria-label="Вкладки"><button role="radio" data-set="layout" data-value="side">Сбоку</button><button role="radio" data-set="layout" data-value="top">Сверху</button><button role="radio" data-set="layout" data-value="none">Без панелей</button></div></div>
+      <button class="line" role="switch" data-set="motion"><span>Анимации<small>Без них всё открывается мгновенно</small></span><span class="switch"><i></i></span></button>
+      <button class="line" role="switch" data-set="pass"><span>Плавный переход между страницами<small>Пока медленная страница загружается, старая мягко размывается</small></span><span class="switch"><i></i></span></button>
+      <button class="line" role="switch" data-set="live"><span>Живой островок<small>Музыка из других вкладок и загрузки внизу окна</small></span><span class="switch"><i></i></span></button>
+      <button class="line" role="switch" data-set="google"><span>Сервисы Google<small>Кнопка вверху: Почта, Диск и другие</small></span><span class="switch"><i></i></span></button>
+      <button class="line" role="switch" data-set="ai"><span>ИИ-помощники<small>Кнопка вверху: ChatGPT, Claude и другие</small></span><span class="switch"><i></i></span></button>
+      <button class="line" role="switch" data-set="hints"><span>Подсказки поисковика<small>Он получает буквы, которые вы вводите в поиск</small></span><span class="switch"><i></i></span></button>
+      <button class="line" role="switch" data-set="shield"><span>Защита<small>Прячет рекламу и трекеры</small></span><span class="switch"><i></i></span></button>
+      <button class="line" role="switch" data-set="dark"><span>Затемнять сайты<small>Для сайтов, у которых нет своей тёмной темы</small></span><span class="switch"><i></i></span></button>
+      <button class="line" role="switch" data-set="ask"><span>Спрашивать, куда сохранять файл<small>Иначе всё попадает в папку «Загрузки»</small></span><span class="switch"><i></i></span></button>
+      <button class="line" role="switch" id="own-voice" data-cmd="ownVoice"><span>Распознавать голос на этом компьютере<small></small></span><span class="switch"><i></i></span></button>
+      <button class="line" data-cmd="visit-settings"><span>Дополнительные настройки<small>Пароли, разрешения сайтов, прокси</small></span></button>
+      <button class="line" data-cmd="popup" data-value="welcome"><span>Экран приветствия<small>Быстрая настройка и перенос из других браузеров</small></span></button>
+      <button class="line talk" data-cmd="popup" data-value="feedback"><span>Оставить отзыв<small>Что понравилось, что сломалось, чего не хватает</small></span></button>
+      <button class="line" data-section="keys"><span>Горячие клавиши</span><kbd>F1</kbd></button>
+      <button class="line" id="renew-auto" role="switch" data-set="renew" hidden><span>Обновлять Velm автоматически<small>Новая версия ставится, когда Velm закрыт</small></span><span class="switch"><i></i></span></button>
+      <div class="line"><span>О Velm<small id="version"></small></span><span class="links"><button class="plain" id="renew-now" data-cmd="renew" hidden></button><button class="plain" data-section="privacy">Приватность</button><button class="plain" data-section="licences">Лицензии</button></span></div>
+    </div>
+    <div id="languages" role="listbox" aria-label="Язык" hidden></div>
+    <footer><button id="wipe">Очистить историю</button><button id="bring-marks">Перенести из другого браузера</button></footer>
+  </div>
+  <div class="card welcome" role="dialog" aria-label="Экран приветствия" hidden>
+    <section>
+      <header><svg class="leaf" viewBox="0 0 20 20" aria-hidden="true"><path d="M2 3c5 1 7 6 8 14C5 15 2 10 2 3Z"/><path d="M18 3c-1 6-3 10-6.5 13C11.5 10 13 5 18 3Z" opacity=".5"/></svg><h2>Добро пожаловать в Velm</h2><p>Настройте его под себя за минуту. Всё можно изменить потом.</p></header>
+      <div class="tongue" role="radiogroup" aria-label="Язык"></div>
+      <div class="tiles" role="radiogroup" aria-label="Тема"><button class="tile" role="radio" data-set="theme" data-value="system"><i class="mini both"><b></b><i class="mini dark"><b></b></i></i><span>Как в системе</span></button><button class="tile" role="radio" data-set="theme" data-value="light"><i class="mini light"><b></b></i><span>Светлая</span></button><button class="tile" role="radio" data-set="theme" data-value="dark"><i class="mini dark"><b></b></i><span>Тёмная</span></button></div>
+      <div class="tones"></div>
+    </section>
+    <section hidden>
+      <header><h2>Как вам удобнее?</h2><p>Окно за этой карточкой сразу покажет, что получится.</p></header>
+      <div class="tiles" role="radiogroup" aria-label="Вкладки"><button class="tile" role="radio" data-set="layout" data-value="side"><i class="mini at-side"><b></b></i><span>Вкладки сбоку</span></button><button class="tile" role="radio" data-set="layout" data-value="top"><i class="mini at-top"><b></b></i><span>Вкладки сверху</span></button><button class="tile" role="radio" data-set="layout" data-value="none"><i class="mini at-none"><b></b></i><span>Без панелей</span></button></div>
+      <div class="line"><span>Поисковик</span><div class="seg" role="radiogroup" aria-label="Поисковик"><button role="radio" data-set="engine" data-value="duckduckgo">DuckDuckGo</button><button role="radio" data-set="engine" data-value="google">Google</button></div></div>
+      <button class="line" role="switch" data-set="shield"><span>Защита<small>Прячет рекламу и трекеры</small></span><span class="switch"><i></i></span></button>
+    </section>
+    <section hidden>
+      <header><h2>Возьмите всё с собой</h2><p>Velm скопирует выбранное к себе. В другом браузере ничего не изменится.</p></header>
+      <div id="welcome-marks" aria-live="polite"></div>
+    </section>
+    <footer><button id="skip-steps" data-cmd="closePopup">Пропустить</button><span class="dots" aria-hidden="true"><i></i><i></i><i></i></span><button id="prev-step" hidden>Назад</button><button id="next-step"><span class="go-on">Далее</span><span class="begin" hidden>Начать</span></button></footer>
+  </div>
+  <div class="card feedback" role="dialog" aria-label="Оставить отзыв" hidden>
+    <form>
+      <h2>Как вам Velm?</h2>
+      <div class="tongue" role="radiogroup" aria-label="О чём отзыв"><button type="button" role="radio" data-kind="Нравится" aria-checked="true">Нравится</button><button type="button" role="radio" data-kind="Ошибка" aria-checked="false">Ошибка</button><button type="button" role="radio" data-kind="Идея" aria-checked="false">Идея</button></div>
+      <textarea id="say" maxlength="5000" rows="6" aria-label="Ваш отзыв" placeholder="Расскажите своими словами"></textarea>
+      <input id="contact" maxlength="200" autocomplete="off" spellcheck="false" aria-label="Как с вами связаться" placeholder="Как с вами связаться, если хотите ответ">
+      <p id="goes"></p>
+      <footer><button type="button" data-cmd="closePopup">Отмена</button><button id="send-say">Отправить</button></footer>
+    </form>
+    <div class="thanks" hidden><svg><use href="#done"/></svg><h2>Спасибо!</h2><p>Отзыв отправлен.</p></div>
+  </div>
+  <div class="card apps google" role="dialog" aria-label="Сервисы Google" hidden>
+    <section class="fav"><h3>Избранное<button class="ic" id="edit" aria-label="Изменить избранное" title="Изменить избранное"><svg><use href="#pen"/></svg></button></h3><div></div><p>Нажмите на сервис ниже, и он окажется здесь.</p></section>
+    <div class="rest"></div>
+  </div>
+  <div class="card apps ai" role="dialog" aria-label="ИИ-помощники" hidden><div></div></div>
+  <div class="card translate" role="dialog" aria-label="Перевод страницы" hidden>
+    <div class="pair">
+      <button id="from" aria-haspopup="listbox" aria-expanded="false"><small>Язык страницы</small><span></span><svg><use href="#dn"/></svg></button>
+      <button id="to" aria-haspopup="listbox" aria-expanded="false"><small>Язык перевода</small><span></span><svg><use href="#dn"/></svg></button>
+    </div>
+    <div id="tongues" role="listbox" hidden></div>
+    <p id="translate-text" aria-live="polite"></p>
+    <div id="translate-result" aria-live="polite" hidden></div>
+    <button id="translate-go" data-cmd="translate"></button>
+    <button id="translate-always" role="switch" data-cmd="translateAlways"><span></span><span class="switch"><i></i></span></button>
+  </div>
+  <div class="card guard" role="dialog" aria-label="Защита" hidden>
+    <button role="switch" id="switch" data-cmd="shield">Защита<span class="switch"><i></i></span></button>
+    <button role="switch" id="switch-here" data-cmd="shieldHere">На этом сайте<span class="switch"><i></i></span></button>
+    <p id="guard-text"></p>
+    <div id="site"><hr><div id="safe"><svg><use/></svg><span></span></div><div id="rights"></div><button id="forget-site"></button></div>
+  </div>
+</template>
+
+<script src="bridge.js"></script>
+<script src="lang.js"></script>
+<script src="words.js"></script>
+<script src="address.js"></script>
+<script src="sites.js"></script>
+<script src="apps.js"></script>
+<script src="motion.js"></script>
+<script src="ui.js"></script>
+</body>
+</html>
