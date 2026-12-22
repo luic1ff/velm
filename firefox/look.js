@@ -23,6 +23,7 @@ const site = http.createServer((ask, reply) => {
   else if (ask.url === '/long') page('Длинная', '<h1>Длинная страница</h1>' + '<p>слово и ещё слово</p>'.repeat(200));
   else if (ask.url === '/english') page('Bread', '<p>' + 'Bread is a baked food made from water, flour and often yeast. People all over the world have eaten it for thousands of years. '.repeat(6) + '</p>');
   else if (ask.url.startsWith('/slow')) setTimeout(() => page('Медленная', '<h1>Наконец-то</h1>'), 900);
+  else if (ask.url === '/pop') page('Окно', '<h1>Окно</h1><script>setTimeout(()=>open("/one","x","width=300,height=200"),300)</script>');
   else if (ask.url === '/menu') page('Меню', '<h1>Текст</h1><p><a id=l href=/one>ссылка</a></p>');
   else page('Страница ' + ask.url.slice(1), '<h1>Привет</h1><script>window.keys=[];addEventListener("keydown",(e)=>keys.push(e.code))</script>');
 });
@@ -110,6 +111,23 @@ const site = http.createServer((ask, reply) => {
       await run(`cmd('closePopup'); await wait(300)`);
       const seen = await page('return window.wrappedJSObject ? window.wrappedJSObject.keys : window.keys');
       assert.ok(seen.includes('KeyA'), 'буквы не дошли: ' + seen); assert.ok(!seen.includes('KeyK'), 'сайт увидел Ctrl+K');
+    });
+    await step('сочетания движка ведут в Velm, а не в скрытую панель', async () => {
+      await open(home + '/keys');
+      const press = (code, k, mods) => run(`gBrowser.selectedBrowser.focus(); await wait(200); const tip = Cc['@mozilla.org/text-input-processor;1'].createInstance(Ci.nsITextInputProcessor); tip.beginInputTransactionForTests(window);
+        const K = (code, key) => new KeyboardEvent('', { code, key }); for (const m of args[2]) tip.keydown(K(m + 'Left', m)); tip.keydown(K(args[0], args[1])); tip.keyup(K(args[0], args[1])); for (const m of args[2]) tip.keyup(K(m + 'Left', m)); await wait(400);
+        const kind = velm.popup?.kind || ''; if (kind) cmd('closePopup'); await wait(250); return kind + (window.SidebarController.isOpen ? ' + панель' : '') + ([...Services.wm.getEnumerator(null)].length > 1 ? ' + окно' : '')`, [code, k, mods]);
+      const C = 'Control', S = 'Shift', got = [];
+      for (const [c, k, m] of [['KeyB', 'b', [C]], ['KeyH', 'H', [C, S]], ['KeyI', 'i', [C]], ['KeyE', 'e', [C]], ['KeyA', 'A', [C, S]], ['KeyU', 'u', [C, 'Alt']]]) got.push(await press(c, k, m));
+      assert.deepEqual(got, ['library', 'library', 'guard', 'palette', 'tabs', '']);
+    });
+    await step('полоса движка видна, адрес известен до ответа сайта', async () => {
+      const r = await run(`Services.prefs.setBoolPref('dom.disable_open_during_load', true); cmd('goNew', args[0]); await until(() => gBrowser.getNotificationBox().allNotifications.length, 'полоса'); await wait(700);
+        const n = gBrowser.getNotificationBox().allNotifications[0], b = n.getBoundingClientRect(), hit = document.elementFromPoint(b.x + b.width / 2, b.y + b.height / 2); return [n.checkVisibility({ visibilityProperty: true }), n.contains(hit), n.messageText.textContent]`, [home + '/pop']);
+      shot('shell-bar');
+      const sent = await run(`gBrowser.getNotificationBox().removeAllNotifications(true); Services.prefs.clearUserPref('dom.disable_open_during_load'); cmd('goNew', args[0]); await wait(450); return $('main', '#address').textContent`, [home + '/slow?bar']);
+      await run(`await wait(900); while (gBrowser.tabs.length > 2) gBrowser.removeTab(gBrowser.tabs[gBrowser.tabs.length - 1], { animate: false }); await wait(300)`);
+      assert.deepEqual(r.slice(0, 2), [true, true]); assert.match(r[2], /[а-яё]{4}/i); assert.match(sent, /127\.0\.0\.1/);
     });
     await step('медленная страница размывает старую, быстрая нет', async () => {
       const r = await run(`const seen = async (to, ms) => { let n = 0; const clock = setInterval(() => { if (document.getElementById(gBrowser.selectedTab.linkedPanel).hasAttribute('velm-passing')) n++; }, 10); cmd('visit', { url: '${home}' + to }); await wait(ms); clearInterval(clock); return n; };
@@ -341,6 +359,14 @@ const site = http.createServer((ask, reply) => {
       assert.deepEqual(s, [0, 'Это завершит вход на сайте. Удалить?', false]);
       await run(`await wait(600); cmd('extensions'); await until(() => /^about:addons/.test(url())); await wait(1500);`); shot('shell-addons'); await run(`cmd('visit-settings'); await wait(2500); const nav = [...gBrowser.selectedBrowser.contentDocument.querySelectorAll('#categories > moz-page-nav-button')].filter((e) => e.getClientRects().length).map((e) => e.id.replace('category-', '')).join(); if (nav !== 'privacy,passwords-autofill,accessibility,permissions-data') throw new Error('разделы настроек: ' + nav);`); shot('shell-preferences'); await run('gBrowser.removeCurrentTab({ animate: false }); gBrowser.removeCurrentTab({ animate: false });');
       return r[0];
+    });
+    await step('кнопка расширения попадает в список, а не на скрытую панель', async () => {
+      const r = await run(`const { AddonManager } = ChromeUtils.importESModule('resource://gre/modules/AddonManager.sys.mjs'), dir = PathUtils.join(PathUtils.tempDir, 'velm-probe-' + Date.now());
+        await IOUtils.makeDirectory(dir); await IOUtils.writeJSON(PathUtils.join(dir, 'manifest.json'), { manifest_version: 2, name: 'Проба', version: '1', browser_specific_settings: { gecko: { id: 'probe@velm' } }, browser_action: { default_area: 'navbar', default_title: 'Проба' } });
+        const file = Cc['@mozilla.org/file/local;1'].createInstance(Ci.nsIFile); file.initWithPath(dir); const addon = await AddonManager.installTemporaryAddon(file);
+        try { await until(() => CustomizableUI.getPlacementOfWidget('probe_velm-browser-action')?.area === CustomizableUI.AREA_ADDONS, 'кнопка в списке'); await until(() => !$('main', '#extensions').hidden, 'кнопка в шапке'); cmd('extensions'); await wait(700); return document.querySelector('#unified-extensions-panel, #unified-extensions-view')?.textContent.includes('Проба') || [...document.querySelectorAll('.unified-extensions-item')].some((e) => e.checkVisibility()); }
+        finally { for (const p of document.querySelectorAll('panel')) p.hidePopup?.(); await addon.uninstall(); await IOUtils.remove(dir, { recursive: true }); }`);
+      assert.ok(r, 'в панели расширений пусто');
     });
     await step('инструменты разработчика по F12', async () => {
       // The key is sent to the window the way Windows does it.

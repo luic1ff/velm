@@ -71,7 +71,7 @@ const PREFS = {
   'browser.privateWindowSeparation.enabled': false,
   // Services of Mozilla that Velm does not have.
   'identity.fxaccounts.enabled': false, 'signon.firefoxRelay.feature': 'disabled', 'browser.ml.chat.enabled': false, 'browser.ml.chat.menu': false, 'browser.preferences.moreFromMozilla': false, 'browser.vpn_promo.enabled': false,
-  'browser.promo.focus.enabled': false, 'extensions.getAddons.showPane': false, 'extensions.htmlaboutaddons.recommendations.enabled': false, 'intl.multilingual.liveReload': true, 'browser.netError.illustration.enabled': false,
+  'browser.promo.focus.enabled': false, 'extensions.getAddons.showPane': false, 'extensions.htmlaboutaddons.recommendations.enabled': false, 'intl.multilingual.liveReload': true, 'intl.locale.requested': '', 'pdfjs.featuresNotificationImpressionCount': 99, 'pdfjs.enableNewBadge': false, 'browser.netError.illustration.enabled': false,
   // Nothing of Mozilla works in the background without a need: experiments, messages, its new tab, copies of the profile, models, counting.
   // Lists for safety (certificates, dangerous extensions, trackers), site fixes and notifications of sites stay.
   'nimbus.rollouts.enabled': false, 'messaging-system.rsexperimentloader.enabled': false, 'browser.newtabpage.activity-stream.asrouter.providers.cfr': 'null',

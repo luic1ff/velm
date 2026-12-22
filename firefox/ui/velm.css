@@ -105,6 +105,18 @@ panel :is(description, label, button, toolbarbutton, checkbox, div, span, p, h1,
 :root#main-window:not([customizing]) {
   #navigator-toolbox { position: fixed; inset: 0 0 auto 0; height: 0; overflow: visible; visibility: hidden; pointer-events: none; }
   #navigator-toolbox * { -moz-window-dragging: default !important; }
+  /* The bars of the engine (a blocked popup, a slow page) lie over the top of the page: without them one could not answer. */
+  #navigator-toolbox { z-index: 2; }
+  #notifications-toolbar {
+    position: fixed; inset: calc(var(--velm-top) + 8px) 16px auto calc(var(--velm-left) + 8px); width: auto; min-height: 0; margin: 0; padding: 0; border: 0; background: none;
+    visibility: visible; pointer-events: none;
+    > * { pointer-events: auto; }
+    notification-message {
+      margin: 0 0 6px !important; border: 1px solid var(--velm-rule) !important; border-radius: 14px; background: var(--velm-sheet); color: var(--velm-ink); box-shadow: 0 10px 30px rgba(10,24,32,.16);
+      font: 13.5px "Velm Onest", "Segoe UI", sans-serif;
+      button { font: inherit; }
+    }
+  }
   #sidebar-container, #sidebar-launcher-splitter { display: none !important; }
 
   /* Questions of sites, the lock and the panel of extensions hang on these. They are there for the engine, but not for the eye. */

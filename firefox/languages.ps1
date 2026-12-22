@@ -21,8 +21,9 @@ foreach ($pack in Get-ChildItem "$PSScriptRoot\langpacks" -Filter *.xpi) {
   foreach ($root in '', 'browser/') {
     $lines = foreach ($p in $res.PSObject.Properties) {
       $place = if ($p.Value -is [string]) { $p.Value } else { $p.Value.win }
-      if ($root -eq '' -and $place.StartsWith('chrome/') -or $root -and $place.StartsWith('browser/')) { "locale $($p.Name) $code $($place.Substring(($root + 'chrome/').Length))" }
+      if ($place.StartsWith($root + 'chrome/')) { "locale $($p.Name) $code $($place.Substring(($root + 'chrome/').Length))" }
     }
+    if (-not $lines) { throw "No strings of $code in '$root'" } # an empty list left half of the engine in English once
     $dir = Join-Path $bin $root
     [IO.File]::WriteAllText("$dir\chrome\$code.manifest", ($lines -join "`n") + "`n", $utf8)
     $main = "$dir\chrome.manifest"; $text = [IO.File]::ReadAllText($main); $line = "manifest chrome/$code.manifest"

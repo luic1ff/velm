@@ -192,7 +192,7 @@ Object.assign(velm, (() => {
   function describe(tab) {
     const start = isStart(tab), url = start ? null : urlOf(tab);
     return {
-      id: idOf(tab), url, host: url ? showHost(url) : "", title: start ? "" : tab.label, color: url ? colors.get(hostOf(url)) || null : null, theme: url && more(tab).theme?.host == hostOf(url) ? more(tab).theme.color : null,
+      id: idOf(tab), url, host: url == "about:blank" && tab.hasAttribute("busy") ? showHost(more(tab).going || "") : url ? showHost(url) : "", title: start ? "" : tab.label, color: url ? colors.get(hostOf(url)) || null : null, theme: url && more(tab).theme?.host == hostOf(url) ? more(tab).theme.color : null,
       asleep: !tab.linkedPanel || tab.hasAttribute("pending"), loading: tab.hasAttribute("busy") && !start, error: null, blocked: 0,
     };
   }
@@ -201,6 +201,7 @@ Object.assign(velm, (() => {
   function openTab(url = velm.START, { background = false } = {}) {
     const tab = gBrowser.addTrustedTab(url, { relatedToCurrent: false });
     more(tab).fresh = url == velm.START;
+    more(tab).going = url; // shown until the first answer of the site
     if (!background) gBrowser.selectedTab = tab;
     if (more(tab).fresh) {
       markStart(); // before the next frame
@@ -212,7 +213,7 @@ Object.assign(velm, (() => {
   }
   function load(browser, url, schemeless = false) {
     const options = { triggeringPrincipal: Services.scriptSecurityManager.getSystemPrincipal() }, tab = gBrowser.getTabForBrowser(browser);
-    if (tab) more(tab).fresh = false;
+    if (tab) { more(tab).fresh = false; more(tab).going = url; }
     // The engine tries https first and comes back to http by itself only if it knows that nobody typed "https".
     if (schemeless) { url = url.replace(/^https:/, "http:"); options.schemelessInput = Ci.nsILoadInfo.SchemelessInputTypeSchemeless; }
     browser.loadURI(Services.io.newURI(url), options);
@@ -953,6 +954,38 @@ Object.assign(velm, (() => {
     plain: { F1: () => { popup = null; openPopup("library", "keys"); }, F3: () => { if (finding) seek({ text: finding.text }); else openFind(); }, F6: editAddress, F10: togglePanels, F12: tools },
     shift: { F3: () => { if (finding) seek({ text: finding.text, by: -1 }); else openFind(); } },
   };
+  // Shortcuts of the engine which lead to its hidden sidebar or its own windows. A site still gets them first: Ctrl+B and Ctrl+I are bold and italic in editors.
+  const ENGINE_KEYS = {
+    viewBookmarksSidebarKb: () => openPopup("library", "bookmarks"), viewBookmarksToolbarKb: () => openPopup("library", "bookmarks"), showAllHistoryKb: () => openPopup("library", "history"),
+    key_viewInfo: () => openPopup("guard"), key_search: () => openPopup("palette"), key_search2: () => openPopup("palette"), key_searchTabs: () => openPopup("tabs"),
+    viewGenaiChatSidebarKb: () => {}, viewOpenTabsSidebarKb: () => {}, toggleSidebarKb: () => {},
+  };
+  function engineKeys() {
+    for (const [id, run] of Object.entries(ENGINE_KEYS)) {
+      const key = document.getElementById(id);
+      if (!key) continue;
+      key.removeAttribute("command");
+      key.addEventListener("command", (event) => { event.preventDefault(); event.stopImmediatePropagation(); run(); }, true);
+    }
+  }
+  // Many extensions (uBlock Origin, Bitwarden) ask for a place on the toolbar of Firefox, which nobody sees here: all of them go into the panel of extensions.
+  function gatherExtensions() {
+    const ui = window.CustomizableUI, moved = new Set();
+    const gather = (id) => {
+      if (!ui.isWebExtensionWidget(id) || moved.has(id)) return;
+      moved.add(id);
+      setTimeout(() => { // the engine is still busy with it
+        moved.delete(id);
+        const area = ui.getPlacementOfWidget(id)?.area;
+        if (area && area != ui.AREA_ADDONS) ui.addWidgetToArea(id, ui.AREA_ADDONS);
+        push();
+      });
+    };
+    const listener = { onWidgetAdded: gather, onWidgetAfterCreation: gather, onWidgetDestroyed: () => setTimeout(push, 300) };
+    ui.addListener(listener);
+    window.addEventListener("unload", () => ui.removeListener(listener), { once: true });
+    for (const area of ui.areas) if (area != ui.AREA_ADDONS) for (const id of ui.getWidgetIdsInArea(area)) gather(id);
+  }
   function onKey(event) {
     if (event.defaultPrevented || event.isReplyEventFromRemoteContent || event.getModifierState("AltGraph") || event.metaKey || document.fullscreenElement) return;
     const { ctrlKey: ctrl, shiftKey: shift, altKey: alt, code } = event;
@@ -1173,12 +1206,14 @@ Object.assign(velm, (() => {
     velm.started = true;
 
     window.addEventListener("keydown", onKey, true);
+    engineKeys();
     window.addEventListener("mousemove", (event) => onMove(event.clientX, event.clientY), { capture: true, passive: true });
     window.addEventListener("resize", () => { placed = ""; push(); });
     window.addEventListener("sizemodechange", () => { ownButtons(); push(); });
     ownButtons();
     window.addEventListener("load", ownButtons, { once: true });
     delayedStartupPromise.then(ownButtons);
+    delayedStartupPromise.then(gatherExtensions).catch((e) => console.error("velm: extensions", e));
     window.addEventListener("mousedown", (event) => { if (popup && event.target.ownerDocument == document) closePopup(); }, true);
     const { tabContainer } = gBrowser;
     for (const name of ["TabOpen", "TabClose", "TabMove", "TabShow", "TabHide", "TabPinned", "TabUnpinned", "TabBrowserDiscarded", "TabSplitViewActivate", "TabSplitViewDeactivate", "SplitViewRemoved"]) tabContainer.addEventListener(name, push);
