@@ -241,9 +241,29 @@ const site = http.createServer((ask, reply) => {
     });
     await step('загрузка', async () => {
       await open(home + '/files');
-      const r = await run(`load = gBrowser.selectedBrowser; cmd('go', args[0]); await until(() => $$('island', '.drip').some((d) => d.dataset.kind === 'download' && d.classList.contains('ready')), 'капля готового файла'); await wait(600); return [$('island', '.drip .text span').textContent, !$('main', '.loads').hidden, url()]`, [home + '/file.bin']);
+      const r = await run(`load = gBrowser.selectedBrowser; cmd('go', args[0]); await until(() => $$('island', '.drip').some((d) => d.dataset.kind === 'download' && d.classList.contains('ready')), 'капля готового файла'); await wait(600); return [$('island', '.drip .text span').textContent, $('main', '.loads').hidden && !!$('main', '.quick-side [data-quick=downloads]'), url()]`, [home + '/file.bin']);
       shot('shell-download-light'); assert.equal(r[0], 'проба.bin'); assert.ok(r[1]); assert.match(r[2], /files$/); assert.deepEqual(fs.readdirSync(loads), ['проба.bin']);
       await run(`cmd('popup', 'library:downloads'); await until(() => $$('overlay', '#list .row').length === 1); const id = 1; $('overlay', '#list .ic.x').click(); await until(() => !$$('overlay', '#list .row').length); cmd('closePopup'); await wait(500);`);
+    });
+    await step('сжатая капля загрузки под курсором целая', async () => {
+      await open(home + '/long');
+      const r = await run(`cmd('go', args[0]); await until(() => $$('island', '.drip.ready').length); await wait(900); velm.heard(gBrowser.selectedBrowser, 'scroll', true); await wait(900);
+        const f = velm.parts.island.el, d = $('island', '.drip.ready'), small = d.offsetHeight, tops = [];
+        const move = async (over) => { const r = d.getBoundingClientRect(), b = f.getBoundingClientRect(); for (const k of [2, 0]) { window.synthesizeMouseEvent('mousemove', k + (over ? b.x + r.x + r.width / 2 : 500), over ? b.y + r.y + r.height / 2 : 200, { button: 0, buttons: 0, clickCount: 0, pressure: 0, inputSource: 1 }, { ignoreRootScrollFrame: true }); await wait(50); } };
+        await move(true); for (let i = 0; i < 30; i++) { tops.push(d.getBoundingClientRect().y); await wait(40); }
+        const tip = document.getElementById('velm-tip').state, big = d.offsetHeight, panel = document.getElementById('downloadsPanel')?.state ?? 'closed'; await move(false); await wait(700); velm.heard(gBrowser.selectedBrowser, 'scroll', false); await wait(400); $('island', '.drip.ready [data-act=hide]').click(); await until(() => !$('island', '.drip')); await wait(300);
+        return { small, big, top: Math.min(...tops), tip, panel }`, [home + '/file.bin']);
+      assert.ok(r.small < 32 && r.big === 42, 'не сжалась или не выросла: ' + JSON.stringify(r)); assert.ok(r.top >= 0, 'обрезана сверху на ' + r.top); assert.equal(r.tip, 'open'); assert.equal(r.panel, 'closed', 'открылась панель Firefox');
+    });
+    await step('обновить, быстрые кнопки, свой фон', async () => {
+      await open(home + '/one');
+      const r = await run(`let n = 0; const l = { onStateChange(b, p, q, f) { if (f & 1 && f & 0x40000 && p.isTopLevel) n++; } }; gBrowser.addTabsProgressListener(l); $('main', '#reload').click(); await wait(800); gBrowser.removeTabsProgressListener(l);
+        const names = () => $$('main', '.quick-side .ic').map((b) => b.dataset.quick), was = names(); cmd('quick', 'dark'); cmd('quick', 'history'); await wait(200); const now = names(); Services.prefs.clearUserPref('velm.quick');
+        const canvas = new OffscreenCanvas(900, 600), g = canvas.getContext('2d'); g.fillStyle = '#123'; g.fillRect(0, 0, 900, 600); const file = PathUtils.join(PathUtils.profileDir, 'мой фон.png'); await IOUtils.write(file, new Uint8Array(await (await canvas.convertToBlob()).arrayBuffer()));
+        cmd('new'); await cmd('wallpaper', file); const body = part('main').body; await until(() => body.classList.contains('wall')); await wait(500); const wall = [body.classList.contains('wall-dark'), getComputedStyle($('main', '.pane.start')).backgroundImage.startsWith('url("blob:')];
+        cmd('wallpaperOff'); await until(() => !body.classList.contains('wall')); await wait(300); const left = await IOUtils.exists(PathUtils.join(PathUtils.profileDir, 'velm-background.jpg')); gBrowser.removeCurrentTab({ animate: false }); await wait(300);
+        return { n, was, now, wall, left }`);
+      assert.equal(r.n, 1); assert.deepEqual(r.was, ['bookmarks', 'history', 'downloads', 'settings']); assert.deepEqual(r.now, ['bookmarks', 'downloads', 'settings', 'dark']); assert.deepEqual(r.wall, [true, true]); assert.equal(r.left, false);
     });
     await step('музыка в другой вкладке', async () => {
       await open(home + '/music');

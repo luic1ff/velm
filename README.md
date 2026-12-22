@@ -39,7 +39,7 @@ Velm is a browser with an interface of its own on top of the Firefox engine: gla
     <td width="50%"><img src="./docs/assets/island.png" alt="A page without panels and a small island below"><br><b>No panels.</b> The page takes the whole window, and a small island stays below. It also shows music, downloads and a timer.</td>
   </tr>
   <tr>
-    <td><img src="./docs/assets/settings.png" alt="Settings in the dark theme"><br><b>Yours in a minute.</b> Light and dark themes, colours, tabs at the side or on top. The window takes the colour of the site.</td>
+    <td><img src="./docs/assets/settings.png" alt="Settings in the dark theme"><br><b>Yours in a minute.</b> Your own background and quick buttons, light and dark themes, colours, tabs at the side or on top. The window takes the colour of the site.</td>
     <td><img src="./docs/assets/welcome.png" alt="The welcome screen"><br><b>An easy move.</b> Bookmarks, history, passwords and sign-ins from Firefox; bookmarks and history from Chrome and its relatives.</td>
   </tr>
 </table>

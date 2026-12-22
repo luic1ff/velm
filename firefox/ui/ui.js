@@ -27,6 +27,11 @@ function textsOf(root) {
 const localized = (root) => { textsOf(root).forEach((show) => show()); return root; };
 const fixed = textsOf(document.body);
 document.documentElement.classList.add('in-' + part);
+// The words under the cursor are shown by velm.js (sign). With "title" left in place the engine puts a second sign of its own beside them.
+const takeTips = (root) => { for (const el of root.querySelectorAll('[title]')) takeTip(el); };
+function takeTip(el) { if (el.hasAttribute('title')) { el.dataset.tip = el.title; el.removeAttribute('title'); } }
+takeTips(document);
+new MutationObserver((list) => list.forEach((m) => { if (m.type === 'attributes') takeTip(m.target); else m.addedNodes.forEach((n) => { if (n.nodeType === Node.ELEMENT_NODE) { takeTip(n); takeTips(n); } }); })).observe(document.body, { subtree: true, childList: true, attributeFilter: ['title'] });
 
 document.addEventListener('pointerover', (event) => { if (event.target.closest('.mic')) send('voiceSoon'); });
 document.addEventListener('click', (event) => {
@@ -61,8 +66,61 @@ window.velm.on('state', (next) => {
 
 const nameOf = (t) => t.title || t.host || say('Новая вкладка');
 
+// Reload, and while the page is loading, stop.
+function drawReload(current) {
+  const el = $('#reload'), going = !!current?.loading;
+  el.disabled = !current?.url;
+  el.classList.toggle('going', going);
+  el.dataset.cmd = going ? 'stop' : 'reload';
+  icon(el, going ? 'x' : 'reload-sign', going ? say('Остановить загрузку') : say('Обновить страницу (Ctrl + R)'));
+}
+
+// Buttons of one's own choice under the tabs.
+const QUICK = {
+  bookmarks: ['star', 'Закладки', 'popup', 'library:bookmarks'], history: ['clock', 'История', 'popup', 'library:history'], downloads: ['down', 'Загрузки', 'popup', 'library:downloads'], settings: ['gear', 'Настройки', 'popup', 'library:settings'],
+  private: ['veil', 'Приватное окно', 'private'], extensions: ['puzzle', 'Расширения', 'extensions'], reopen: ['bring', 'Вернуть закрытую вкладку', 'reopen'], dark: ['moon', 'Затемнять сайты', 'dark']
+};
+function quickButton(name) {
+  const [sign, text] = QUICK[name], el = document.createElement('button');
+  el.className = 'ic';
+  el.dataset.quick = name;
+  html(el, '<svg><use href="#' + sign + '"/></svg><i></i>');
+  label(el, say(text));
+  return el;
+}
+function drawQuick() {
+  const key = state.quick.join() + state.lang;
+  for (const box of document.querySelectorAll('.quick')) {
+    if (box.key === key) continue;
+    box.key = key;
+    box.replaceChildren(...state.quick.map((name) => {
+      const el = quickButton(name), [, , cmd, value] = QUICK[name];
+      el.dataset.cmd = cmd;
+      if (value) el.dataset.value = value;
+      return el;
+    }));
+  }
+}
+function drawPicks() {
+  const box = $('.picks');
+  if (box.key !== state.lang) {
+    box.key = state.lang;
+    box.replaceChildren(...Object.keys(QUICK).map((name) => {
+      const el = quickButton(name);
+      el.setAttribute('role', 'switch');
+      el.onclick = () => send('quick', name);
+      return el;
+    }));
+  }
+  for (const el of box.children) el.setAttribute('aria-checked', String(state.quick.includes(el.dataset.quick)));
+}
+
 function drawLoads() {
-  const { shown, progress } = state.downloads, button = $('.loads');
+  const { progress } = state.downloads, button = $('.loads'), own = state.layout !== 'none' && state.quick.includes('downloads'), shown = state.downloads.shown && !own; // one button for them is enough
+  document.querySelectorAll('.quick [data-quick=downloads]').forEach((el) => {
+    el.classList.toggle('going', progress !== null);
+    el.style.setProperty('--done', Math.round((progress || 0) * 100) + '%');
+  });
   if (shown && button.hidden) {
     button.hidden = false;
     move($('svg', button), [{ translate: '0 -22px', scale: '.7 1.3', opacity: 0 }, { translate: '0 0', scale: '1 1', opacity: 1 }], { duration: 560, easing: spring() });
@@ -82,6 +140,7 @@ function drawIsland(current) {
   $('.dot').style.setProperty('--dot', (current && colorOf(current)) || '#5b7a86');
   $('.dot').hidden = !current?.url;
   $('[data-cmd=back]').disabled = !state.canBack;
+  drawReload(current);
   $('#count').textContent = state.tabs.length > 99 ? '99' : state.tabs.length;
   if (island.classList.contains('compact') !== state.compact) {
     island.classList.toggle('compact', state.compact);
@@ -105,7 +164,8 @@ function drawIsland(current) {
 // Tells the size, so that the view does not take clicks meant for the page.
 function fit(after, room = 0) {
   clearTimeout(settle);
-  settle = setTimeout(() => send('island', { key: islandKey, width: $('.isle').offsetWidth + room, height: Math.max(28, $('.isle').offsetHeight) }), after);
+  // A drop made small by scrolling grows to its full height under the cursor: without room above, its top is cut off.
+  settle = setTimeout(() => send('island', { key: islandKey, width: $('.isle').offsetWidth + room, height: Math.max(room ? 46 : 28, $('.isle').offsetHeight) }), after);
 }
 
 // The bodies of the drops are drawn under them and follow while anything moves: one shape for all, its shadow under it.
@@ -246,7 +306,7 @@ const DRIPS = {
     $('.text span', el).textContent = item.title;
     $('small', el).textContent = item.state === 'failed' ? say('Не скачалось') : going ? Math.round(item.progress * 100) + '%' + (item.more ? '  +' + item.more : '') : '';
     $('.text', el).dataset.act = done ? 'open' : 'list';
-    label($('.text', el), done ? say('Открыть. Файл можно перетащить отсюда.') : say('Загрузки'));
+    label($('.text', el), done ? item.title + '. ' + say('Открыть. Файл можно перетащить отсюда.') : say('Загрузки'));
     icon($('[data-act=pause]', el), item.paused ? 'play' : 'pause', item.paused ? say('Продолжить') : say('Пауза'));
     $('[data-act=pause]', el).hidden = !going;
     $('[data-act=folder]', el).hidden = !done;
@@ -257,7 +317,7 @@ const DRIPS = {
   } }
 };
 
-function label(el, text) { if (el.title !== text) { el.title = text; el.setAttribute('aria-label', text); } }
+function label(el, text) { if (el.dataset.tip !== text) { el.title = text; el.setAttribute('aria-label', text); } }
 function icon(el, name, text) { $('use', el).setAttribute('href', '#' + name); label(el, text); }
 
 function tick(el, item) {
@@ -374,6 +434,8 @@ let lastLayout = '';
 function drawChrome(current) {
   $('#address').textContent = current?.host || '';
   $('[data-cmd=back]').disabled = !state.canBack;
+  drawReload(current);
+  drawQuick();
   $('.max-icon').setAttribute('href', state.maximized ? '#unmax' : '#max');
   drawLoads();
   $('#extensions').hidden = !state.extensions;
@@ -610,6 +672,23 @@ function explain({ error, host }) {
   return say('{host} не отвечает. Код: {code}.', { host, code: error.description || code });
 }
 
+// ---- a picture of one's own instead of the usual background: sharp on the new tab, soft under the tabs
+
+if (part === 'main') {
+  let shown = [], turn = 0;
+  window.velm.on('wall', async (wall) => {
+    const mine = ++turn, urls = wall ? [wall.sharp, wall.soft].map((bytes) => URL.createObjectURL(new Blob([bytes], { type: 'image/jpeg' }))) : [];
+    try { await Promise.all(urls.map((src) => Object.assign(new Image(), { src }).decode())); } catch { wall = null; }
+    if (mine !== turn) { urls.forEach((u) => URL.revokeObjectURL(u)); return; }
+    const old = shown, { style, classList } = document.body;
+    shown = urls;
+    if (wall) { style.setProperty('--wall', 'url("' + urls[0] + '")'); style.setProperty('--wall-soft', 'url("' + urls[1] + '")'); }
+    classList.toggle('wall', !!wall);
+    classList.toggle('wall-dark', !!wall?.dark);
+    setTimeout(() => old.forEach((u) => URL.revokeObjectURL(u)), 1000);
+  });
+}
+
 // ---- colour of the glass
 
 function rgbToHsl(hex) {
@@ -684,6 +763,8 @@ function drawOverlay(current) {
   if (state.starred && !document.body.classList.contains('starred')) move($('#star-button svg'), { scale: [1, 1.45, 1] }, { duration: 420, easing: spring() });
   document.body.classList.toggle('starred', state.starred);
   document.querySelectorAll('.seg').forEach((s) => flow(s, $('[aria-checked=true]', s)));
+  drawPicks();
+  $('#wall-off').hidden = !state.wall;
   $('#language span').textContent = state.language === 'auto' ? say('Как в системе') : window.VelmLang.LANGUAGES[state.language];
   drawSite();
   drawTranslate();
@@ -1080,6 +1161,7 @@ if (part === 'overlay') {
     [say('Вернуть закрытую вкладку'), 'reopen', undefined, 'back'],
     darkMedia.matches ? [say('Светлая тема'), 'set', { key: 'theme', value: 'light' }, 'gear'] : [say('Тёмная тема'), 'set', { key: 'theme', value: 'dark' }, 'moon'],
     [state.dark ? say('Не затемнять сайты') : say('Затемнять сайты'), 'dark', undefined, 'moon'],
+    [say('Свой фон'), 'wallpaper', undefined, 'plus'], ...(state.wall ? [[say('Убрать фон'), 'wallpaperOff', undefined, 'x']] : []),
     [say('Дополнительные настройки'), 'visit-settings', undefined, 'gear'], [say('Инструменты разработчика'), 'tools', undefined, 'code'],
     ...[['side', say('Вкладки сбоку')], ['top', say('Вкладки сверху')], ['none', say('Без панелей')]].filter(([id]) => id !== state.layout).map(([id, name]) => [name, 'layout', id, id])
   ].map(([name, cmd, value, icon]) => ({ name, icon, run: () => { send(cmd, value); if (cmd === 'set') send('closePopup'); } }));

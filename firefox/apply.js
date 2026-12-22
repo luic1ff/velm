@@ -55,7 +55,8 @@ const PREFS = {
   'browser.urlbar.suggest.quicksuggest.sponsored': false, 'browser.urlbar.suggest.quicksuggest.nonsponsored': false,
   'browser.newtabpage.activity-stream.asrouter.userprefs.cfr.addons': false, 'browser.newtabpage.activity-stream.asrouter.userprefs.cfr.features': false,
   // The tabs and panels are Velm's own (ui/velm.js); glass, sleeping tabs.
-  'sidebar.revamp': false, 'sidebar.verticalTabs': false, 'browser.tabs.splitView.enabled': true, 'browser.tabs.closeWindowWithLastTab': false, 'browser.newtab.preload': false, 'browser.download.alwaysOpenPanel': false,
+  'sidebar.revamp': false, 'sidebar.verticalTabs': false, 'browser.tabs.splitView.enabled': true, 'browser.tabs.closeWindowWithLastTab': false, 'browser.newtab.preload': false, 'browser.download.alwaysOpenPanel': false, 'browser.download.panel.shown': true, // otherwise the first download of a profile brings out the panel of Firefox
+  'velm.quick': 'bookmarks,history,downloads,settings', 'velm.background': '',
   'browser.tabs.hoverPreview.enabled': false, 'browser.toolbars.bookmarks.visibility': 'never', 'privacy.trackingprotection.enabled': true,
   'velm.layout': 'side', 'velm.language': 'auto', 'velm.engine': 'google', 'velm.motion': true, 'velm.pass': true, 'velm.live': true, 'velm.google': true, 'velm.ai': true, 'velm.hints': true, 'velm.dark': false,
   // The page is translated by the engine, the card for it is Velm's own.

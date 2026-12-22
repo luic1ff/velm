@@ -48,6 +48,7 @@ file, You can obtain one at http://mozilla.org/MPL/2.0/. -->
   <symbol id="words" viewBox="0 0 18 18"><path d="M2.500 4.500h8M6.500 2.500v2M9 4.500c-.7 3.200-3 5.800-6 7M4.500 7c.9 1.900 2.500 3.300 4.500 4.200M8.500 15.500l3.500-8 3.500 8M9.700 13h4.600"/></symbol>
   <symbol id="code" viewBox="0 0 18 18"><path d="m6 5-4 4 4 4M12 5l4 4-4 4"/></symbol>
   <symbol id="talk" viewBox="0 0 18 18"><path d="M5 3.500h8A2.500 2.500 0 0 1 15.500 6v4.500A2.500 2.500 0 0 1 13 13H9.500L6 15.800V13H5a2.500 2.500 0 0 1-2.500-2.500V6A2.500 2.500 0 0 1 5 3.500Z"/></symbol>
+  <symbol id="reload-sign" viewBox="0 0 18 18"><path d="M14.500 9a5.500 5.500 0 1 1-1.700-4M14.800 2.800v3h-3"/></symbol>
   <symbol id="min" viewBox="0 0 12 12"><path d="M1 6h10"/></symbol>
   <symbol id="max" viewBox="0 0 12 12"><rect x="1.5" y="1.5" width="9" height="9" rx="1.5"/></symbol>
   <symbol id="unmax" viewBox="0 0 12 12"><rect x="1.5" y="3.5" width="7" height="7" rx="1.5"/><path d="M4 1.5h5a1.5 1.5 0 0 1 1.5 1.5v5"/></symbol>
@@ -58,6 +59,7 @@ file, You can obtain one at http://mozilla.org/MPL/2.0/. -->
   <div class="glass">
     <header>
       <button class="ic" data-cmd="back" aria-label="Назад" title="Назад (Alt + ←)"><svg><use href="#back"/></svg></button>
+      <button class="ic" id="reload" data-cmd="reload" aria-label="Обновить страницу" title="Обновить страницу (Ctrl + R)"><svg><use href="#reload-sign"/></svg></button>
       <button class="ic" data-cmd="popup" data-value="menu" aria-label="Меню" title="Меню"><svg><use href="#more"/></svg></button>
       <span class="veil"><svg><use href="#veil"/></svg>Приватное окно</span>
       <div class="middle">
@@ -65,6 +67,7 @@ file, You can obtain one at http://mozilla.org/MPL/2.0/. -->
         <nav class="tabs-top" aria-label="Вкладки"></nav>
         <button class="ic new-top" data-cmd="new" aria-label="Новая вкладка" title="Новая вкладка (Ctrl + T)"><svg><use href="#plus"/></svg></button>
       </div>
+      <nav class="quick quick-top" aria-label="Быстрые кнопки"></nav>
       <button class="ic loads" data-cmd="popup" data-value="library:downloads" aria-label="Загрузки" title="Загрузки (Ctrl + J)" hidden><svg><use href="#down"/></svg><i></i></button>
       <button class="ic" id="translate" data-cmd="popup" data-value="translate" aria-label="Перевод страницы" title="Перевод страницы" hidden><svg><use href="#words"/></svg></button>
       <button class="ic" data-cmd="popup" data-value="google" aria-label="Сервисы Google" title="Сервисы Google"><svg><use href="#google"/></svg></button>
@@ -82,6 +85,7 @@ file, You can obtain one at http://mozilla.org/MPL/2.0/. -->
       <aside>
         <nav class="tabs-side" aria-label="Вкладки"></nav>
         <button class="new-side" data-cmd="new" title="Ctrl + T"><svg><use href="#plus"/></svg>Новая</button>
+        <nav class="quick quick-side" aria-label="Быстрые кнопки"></nav>
       </aside>
       <main id="panes"></main>
     </div>
@@ -93,6 +97,7 @@ file, You can obtain one at http://mozilla.org/MPL/2.0/. -->
   <div class="ask"><button class="search">Поиск или адрес</button><button class="ic mic" aria-label="Голосовой ввод" title="Голосовой ввод (Ctrl + Shift + Пробел)"><svg><use href="#mic"/></svg></button></div>
   <p class="only-private">История, cookie и набранный текст исчезнут, когда вы закроете это окно. Скачанные файлы останутся. Сайты и провайдер по-прежнему видят, что вы открываете.</p>
   <nav class="marks" aria-label="Закладки"></nav>
+  <div class="wall-tools"><button class="add" data-cmd="wallpaper"><svg><use href="#plus"/></svg><span>Свой фон</span></button><button class="ic change" data-cmd="wallpaper" aria-label="Сменить фон" title="Сменить фон"><svg><use href="#pen"/></svg></button><button class="ic off" data-cmd="wallpaperOff" aria-label="Убрать фон" title="Убрать фон"><svg><use href="#x"/></svg></button></div>
 </template>
 
 <template id="t-error">
@@ -114,6 +119,7 @@ file, You can obtain one at http://mozilla.org/MPL/2.0/. -->
   </div>
   <div class="island" hidden>
     <button class="ic" data-cmd="back" aria-label="Назад" title="Назад"><svg><use href="#back"/></svg></button>
+    <button class="ic" id="reload" data-cmd="reload" aria-label="Обновить страницу" title="Обновить страницу (Ctrl + R)"><svg><use href="#reload-sign"/></svg></button>
     <button class="address" id="address" title="Адрес, поиск и команды (Ctrl + K). Колёсико листает вкладки."><i class="dot"></i><span></span></button>
     <button class="ic" data-cmd="popup" data-value="tabs" aria-label="Вкладки" title="Вкладки"><b id="count"></b></button>
     <button class="ic" data-cmd="popup" data-value="menu" aria-label="Меню" title="Меню"><svg><use href="#more"/></svg></button>
@@ -178,6 +184,8 @@ file, You can obtain one at http://mozilla.org/MPL/2.0/. -->
       <div class="line only-dark"><span>Цвет тёмной темы</span><div class="swatches" role="radiogroup" aria-label="Цвет тёмной темы"><button role="radio" class="sw-auto" data-set="accentDark" data-value="auto" aria-label="Под цвет сайта" title="Под цвет сайта"></button><button role="radio" class="sw-mint" data-set="accentDark" data-value="mint" aria-label="Мята" title="Мята"></button><button role="radio" class="sw-sea" data-set="accentDark" data-value="sea" aria-label="Море" title="Море"></button><button role="radio" class="sw-sky" data-set="accentDark" data-value="sky" aria-label="Небо" title="Небо"></button><button role="radio" class="sw-lavender" data-set="accentDark" data-value="lavender" aria-label="Лаванда" title="Лаванда"></button><button role="radio" class="sw-rose" data-set="accentDark" data-value="rose" aria-label="Роза" title="Роза"></button><button role="radio" class="sw-peach" data-set="accentDark" data-value="peach" aria-label="Персик" title="Персик"></button><button role="radio" class="sw-sand" data-set="accentDark" data-value="sand" aria-label="Песок" title="Песок"></button><button role="radio" class="sw-graphite" data-set="accentDark" data-value="graphite" aria-label="Графит" title="Графит"></button></div></div>
       <div class="line"><span>Поисковик</span><div class="seg" role="radiogroup" aria-label="Поисковик"><button role="radio" data-set="engine" data-value="duckduckgo">DuckDuckGo</button><button role="radio" data-set="engine" data-value="google">Google</button></div></div>
       <div class="line"><span>Вкладки</span><div class="seg" role="radiogroup" aria-label="Вкладки"><button role="radio" data-set="layout" data-value="side">Сбоку</button><button role="radio" data-set="layout" data-value="top">Сверху</button><button role="radio" data-set="layout" data-value="none">Без панелей</button></div></div>
+      <div class="line"><span>Фон<small>Картинка остаётся на этом компьютере</small></span><span class="links"><button class="plain" id="wall-off" data-cmd="wallpaperOff">Убрать фон</button><button class="plain" data-cmd="wallpaper">Выбрать картинку</button></span></div>
+      <div class="line"><span>Быстрые кнопки<small>Внизу под вкладками, а если вкладки сверху — рядом с ними</small></span><div class="picks" role="group" aria-label="Быстрые кнопки"></div></div>
       <button class="line" role="switch" data-set="motion"><span>Анимации<small>Без них всё открывается мгновенно</small></span><span class="switch"><i></i></span></button>
       <button class="line" role="switch" data-set="pass"><span>Плавный переход между страницами<small>Пока медленная страница загружается, старая мягко размывается</small></span><span class="switch"><i></i></span></button>
       <button class="line" role="switch" data-set="live"><span>Живой островок<small>Музыка из других вкладок и загрузки внизу окна</small></span><span class="switch"><i></i></span></button>

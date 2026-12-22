@@ -116,6 +116,8 @@ Object.assign(velm, (() => {
     return values.includes(value) ? value : values[0];
   };
   const theme = () => (Services.prefs.prefHasUserValue(THEME) ? (Services.prefs.getIntPref(THEME) ? "dark" : "light") : "system");
+  const QUICK = ["bookmarks", "history", "downloads", "settings", "private", "extensions", "reopen", "dark"];
+  const quick = () => { const on = Services.prefs.getStringPref("velm.quick", "bookmarks,history,downloads,settings").split(","); return QUICK.filter((name) => on.includes(name)); };
   const favourites = () => Services.prefs.getStringPref("velm.favourites", "").split(",").filter(Boolean);
 
   function set({ key, value }) {
@@ -550,6 +552,48 @@ Object.assign(velm, (() => {
     require("devtools/client/framework/devtools-browser").gDevToolsBrowser.toggleToolboxCommand(gBrowser, ChromeUtils.now());
   }
 
+  // ---- a background of one's own. The picture is copied into the profile in two sizes: as it is, and small and blurred for under the tabs.
+  const WALL = "velm.background", wallFile = (soft) => PathUtils.join(PathUtils.profileDir, soft ? "velm-background-soft.jpg" : "velm-background.jpg");
+  let wallSeen;
+  async function showWall() {
+    const look = secret ? "" : Services.prefs.getStringPref(WALL, "");
+    if (!parts.main.ready || look === wallSeen) return;
+    wallSeen = look;
+    let wall = null;
+    if (look) try { const [sharp, soft] = await Promise.all([IOUtils.read(wallFile(false)), IOUtils.read(wallFile(true))]); wall = { sharp, soft, dark: look.startsWith("dark") }; } catch (e) { console.error("velm: background", e); }
+    if (wallSeen === look) velm.emit("main", "wall", wall);
+  }
+  async function takeWall(path) {
+    const image = await createImageBitmap(new Blob([await IOUtils.read(path)]));
+    const draw = (width, blur) => {
+      const k = Math.min(1, width / Math.max(image.width, image.height)), w = Math.max(1, Math.round(image.width * k)), h = Math.max(1, Math.round(image.height * k)), c = new OffscreenCanvas(w, h), g = c.getContext("2d");
+      g.fillStyle = "#dbe8ea";
+      g.fillRect(0, 0, w, h);
+      if (blur) g.filter = `blur(${blur}px)`;
+      g.imageSmoothingQuality = "high";
+      g.drawImage(image, -2 * blur, -2 * blur, w + 4 * blur, h + 4 * blur);
+      return c;
+    };
+    const sharp = draw(2560, 0), soft = draw(360, 9), { width: w, height: h } = soft;
+    image.close();
+    // Light or dark in the middle, where the name of Velm stands: its colour depends on it.
+    const x = Math.floor(w * 0.25), y = Math.floor(h * 0.25), { data } = soft.getContext("2d").getImageData(x, y, Math.max(1, Math.floor(w / 2)), Math.max(1, Math.floor(h / 2)));
+    let light = 0;
+    for (let i = 0; i < data.length; i += 4) light += (0.2126 * data[i] + 0.7152 * data[i + 1] + 0.0722 * data[i + 2]) / 255;
+    light /= data.length / 4;
+    for (const [canvas, blurred, quality] of [[sharp, false, 0.92], [soft, true, 0.9]]) {
+      const bytes = new Uint8Array(await (await canvas.convertToBlob({ type: "image/jpeg", quality })).arrayBuffer());
+      await IOUtils.write(wallFile(blurred), bytes, { tmpPath: wallFile(blurred) + ".tmp" });
+    }
+    Services.prefs.setStringPref(WALL, (light < 0.58 ? "dark:" : "light:") + Date.now()); // every window hears it
+  }
+  function pickPicture() {
+    const picker = Cc["@mozilla.org/filepicker;1"].createInstance(Ci.nsIFilePicker);
+    picker.init(window.browsingContext, say("Выбрать картинку"), Ci.nsIFilePicker.modeOpen);
+    picker.appendFilter("JPG, PNG, WebP, AVIF, GIF, BMP", "*.jpg; *.jpeg; *.jfif; *.png; *.webp; *.avif; *.gif; *.bmp");
+    return new Promise((done) => picker.open((result) => done(result == Ci.nsIFilePicker.returnOK ? picker.file.path : "")));
+  }
+
   // ---- popups
   let popup = null, field = null, section = "", secret = false, showTimer = 0, hideTimer = 0, stopped = 0;
   const { parts } = velm;
@@ -773,6 +817,12 @@ Object.assign(velm, (() => {
       from.busy = false;
       velm.emit("overlay", "imported", { at, added, wrong });
     },
+    wallpaper: async (path) => {
+      path ||= await pickPicture();
+      if (path) try { await takeWall(path); } catch (e) { console.error("velm: background", e); Services.prompt.alert(window, "Velm", say("Не получилось открыть картинку. Попробуйте другую.")); }
+    },
+    wallpaperOff: () => { Services.prefs.clearUserPref(WALL); for (const soft of [false, true]) IOUtils.remove(wallFile(soft), { ignoreAbsent: true }).catch(console.error); },
+    quick: (name) => { const on = quick(); Services.prefs.setStringPref("velm.quick", QUICK.filter((n) => (n == name) != on.includes(n)).join(",")); },
     dark: () => { closePopup(); set({ key: "dark", value: !get("dark") }); },
     extensions: () => { closePopup(); if (window.gUnifiedExtensions.getActivePolicies().length) window.gUnifiedExtensions.togglePanel(); else commands.visit({ url: "about:addons", fresh: true }); },
     unallow: (id) => {
@@ -806,6 +856,7 @@ Object.assign(velm, (() => {
     goNew: (text) => { closePopup(); go(text, openTab()); focusPage(); },
     back: () => { if (gBrowser.canGoBack) gBrowser.goBack(); },
     reload: () => { closePopup(); gBrowser.selectedBrowser.reload(); },
+    stop: () => { gBrowser.selectedBrowser.stop(); push(); },
     // Outside the list the carried tab hangs on the cursor, also over other windows.
     ghost: (what) => {
       if (!what) { ghost?.hidePopup(); return; }
@@ -1034,7 +1085,7 @@ Object.assign(velm, (() => {
       translate: translation(tab), phrase: phrase && { from: phrase.from, to: phrase.to, state: phrase.state, result: phrase.result },
       shield: get("shield"), spared: spared(), shieldReady: true, feedback: fixedPref("url") ? aboutHere() : "", shieldFailed: false, stopped, site: popup?.kind == "guard" ? siteNow() : null, extensions: !!window.gUnifiedExtensions?.getActivePolicies?.().length,
       active: idOf(tab), panes: panesOf(tab).map(idOf), canBack: gBrowser.canGoBack, popup: popup?.kind || null,
-      accentLight: secret ? "lavender" : get("accentLight"), accentDark: secret ? "lavender" : get("accentDark"), theme: theme(), engine: get("engine"), ask: !Services.prefs.getBoolPref(PLACE, true), hints: get("hints"), dark: get("dark"), motion: get("motion"), pass: get("pass"), passing: !!more(tab).passing, google: get("google"), ai: get("ai"), favourites: favourites(),
+      accentLight: secret ? "lavender" : get("accentLight"), accentDark: secret ? "lavender" : get("accentDark"), theme: theme(), engine: get("engine"), ask: !Services.prefs.getBoolPref(PLACE, true), hints: get("hints"), dark: get("dark"), motion: get("motion"), pass: get("pass"), passing: !!more(tab).passing, google: get("google"), ai: get("ai"), favourites: favourites(), quick: quick(), wall: !!Services.prefs.getStringPref(WALL, ""),
       corner: cornerOn, field: isStart(tab) ? field : null, compact: isCompact(), islandKey, starred: starred.has(url), marks: marks.slice(0, 8).map((m) => ({ url: m.url, title: m.title, color: colors.get(hostOf(m.url)) || null })),
       downloads: { shown: loads.fresh, progress: progress() }, tabs: all().map(describe),
     };
@@ -1054,8 +1105,14 @@ Object.assign(velm, (() => {
   function sign(event) {
     clearTimeout(tipTimer);
     tip.hidePopup();
-    const el = event.type == "mouseover" && event.target.closest?.("[title]"), { screenX: x, screenY: y } = event;
-    if (el?.title) tipTimer = setTimeout(() => { if (!el.isConnected) return; tip.setAttribute("label", el.title); tip.openPopupAtScreen(x + 4, y + 20, false); }, 650);
+    const el = event.type == "mouseover" && event.target.closest?.("[data-tip]"), { screenX: x, screenY: y } = event;
+    if (el?.dataset?.tip) tipTimer = setTimeout(() => {
+      if (!el.isConnected) return;
+      tip.setAttribute("label", el.dataset.tip);
+      // At the bottom of the window it stands above, so as not to cover what it tells about.
+      const low = window.mozInnerScreenY + window.innerHeight - y < 110, top = el.ownerDocument.defaultView.mozInnerScreenY + el.getBoundingClientRect().top;
+      tip.openPopupAtScreen(x + 4, low ? top - 40 : y + 20, false);
+    }, 650);
   }
 
   // Every page of the interface: keys, cursor and focus are shared with the window.
@@ -1069,7 +1126,7 @@ Object.assign(velm, (() => {
     }));
   }
   // The buttons a page draws itself have loaded.
-  function arrived(part) { parts[part].sent = ""; pushNow(); if (part == "overlay" && popup) velm.emit(part, "popup", popup); }
+  function arrived(part) { parts[part].sent = ""; pushNow(); if (part == "main") { wallSeen = undefined; showWall(); } if (part == "overlay" && popup) velm.emit(part, "popup", popup); }
 
   function favicon(tab) {
     const host = hostOf(urlOf(tab)), data = gBrowser.getIcon(tab);
@@ -1138,7 +1195,7 @@ Object.assign(velm, (() => {
       if (tab) translateItself(tab);
       push();
     }, true);
-    const prefs = { observe: (s, t, name) => { if (name == "velm.language") speak(); if (name == "velm.engine") sameEngine().catch(console.error); push(); } }, watched = ["velm.", THEME, PLACE, SETTINGS.shield[0]];
+    const prefs = { observe: (s, t, name) => { if (name == "velm.language") speak(); if (name == "velm.engine") sameEngine().catch(console.error); if (name == WALL) showWall(); push(); } }, watched = ["velm.", THEME, PLACE, SETTINGS.shield[0]];
     for (const name of watched) Services.prefs.addObserver(name, prefs);
     const renewed = () => push();
     Services.obs.addObserver(renewed, VelmUpdate.TOPIC);

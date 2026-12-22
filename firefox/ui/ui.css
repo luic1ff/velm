@@ -122,10 +122,45 @@ aside .tabs-side{margin:-8px;padding:8px}
 .marks button:hover{background:var(--hover)}
 .marks span{overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
 
+/* buttons of one's own choice */
+.quick{display:flex;flex-wrap:wrap;gap:2px;flex:none}
+.quick:empty{display:none}
+.quick-side{margin-top:auto;padding-top:6px}
+.quick .ic{position:relative;color:var(--quiet)}
+.quick .ic:hover{color:var(--ink)}
+.quick svg{width:17px;height:17px}
+.layout-side .quick-top,.layout-none .quick-top,.single .quick{display:none}
+#reload.going svg{width:11px;height:11px}
+.picks{display:flex;gap:2px;flex:none}
+.picks .ic{color:var(--off)}
+.picks .ic i{display:none}
+.picks .ic[aria-checked=true]{color:var(--accent);background:var(--mark)}
+
+/* A picture of one's own. The frame has it soft and tinted, so that words on it stay readable in both themes. */
+.pane.start{position:relative}
+body.wall .glass{--veil:.84;background:linear-gradient(hsla(var(--h),var(--gs,var(--s)),var(--l),var(--veil)) 0 0),var(--wall-soft) 50%/cover}
+@media (prefers-color-scheme:dark){body.wall .glass{--veil:.66}}
+body.wall .pane.start{background:var(--wall) 50%/cover;--on:#10242b;--halo:rgba(255,255,255,.55)}
+body.wall.wall-dark .pane.start{--on:#fff;--halo:rgba(0,0,0,.45)}
+body.wall .pane.start>:is(h1,p,.marks){color:var(--on);text-shadow:0 1px 14px var(--halo)}
+body.wall .pane.start h1 svg{fill:currentColor}
+body.wall .pane.start .search{background:light-dark(rgba(255,255,255,.88),rgba(22,32,38,.8));border-color:light-dark(#fff,rgba(255,255,255,.16))}
+body.wall .marks button{color:inherit}
+body.wall .marks button:hover{background:color-mix(in srgb,var(--on) 14%,transparent)}
+.wall-tools{position:absolute;right:12px;bottom:12px;display:flex;gap:4px;color:var(--quiet)}
+.wall-tools .add{display:flex;align-items:center;gap:7px;height:34px;padding:0 13px 0 10px;border-radius:10px;font-size:13.5px}
+.wall-tools .add svg{width:15px;height:15px}
+.wall-tools .off svg{width:11px;height:11px}
+.wall-tools .add:hover{background:var(--hover)}
+body:not(.wall) .wall-tools .ic,body.wall .wall-tools .add,.private .wall-tools{display:none}
+.wall .wall-tools .ic{color:var(--ink);background:light-dark(rgba(255,255,255,.72),rgba(22,32,38,.66));opacity:.55;transition:opacity .2s}
+.wall .wall-tools .ic:is(:hover,:focus-visible){opacity:1}
+
 .loads{position:relative}
-.loads i{position:absolute;left:8px;right:8px;bottom:3px;height:2px;border-radius:1px;background:linear-gradient(var(--ink),var(--ink)) 0/var(--done,0) 100% no-repeat,var(--rule);opacity:0}
-.loads i{transition:background-size .3s,opacity .3s}
-.loads.going i{opacity:1}
+.quick .ic:not([data-quick=downloads]) i{display:none}
+:is(.loads,.quick .ic) i{position:absolute;left:8px;right:8px;bottom:3px;height:2px;border-radius:1px;background:linear-gradient(var(--ink),var(--ink)) 0/var(--done,0) 100% no-repeat,var(--rule);opacity:0}
+:is(.loads,.quick .ic) i{transition:background-size .3s,opacity .3s}
+:is(.loads,.quick .ic).going i{opacity:1}
 
 /* The island: everything shrinks by its children, so the capsule follows smoothly. */
 .isle{position:fixed;left:0;right:0;bottom:20px;margin:auto;width:max-content;max-width:calc(100vw - 32px);display:flex;align-items:center;gap:10px}
@@ -215,7 +250,7 @@ aside .tabs-side{margin:-8px;padding:8px}
 .card kbd{margin-left:auto;font:inherit;font-size:12px;color:var(--quiet)}
 .layout-none .menu,.layout-none .guard,.layout-none .translate,.layout-none .tabs{left:50%;right:auto;top:auto;bottom:78px;translate:-50% 0;transform-origin:50% calc(100% + 30px)}
 
-.menu{transform-origin:17px -26px;left:44px;top:50px;width:272px;white-space:nowrap}
+.menu{transform-origin:17px -26px;left:80px;top:50px;width:272px;white-space:nowrap}
 .menu>button{display:flex;align-items:center;gap:12px;width:100%;height:38px;padding:0 12px;text-align:left}
 .menu hr{margin:6px 12px;border:0;border-top:1px solid var(--rule)}
 .menu>.seg{margin-bottom:6px}
