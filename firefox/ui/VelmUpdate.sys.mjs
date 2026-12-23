@@ -118,6 +118,7 @@ export const VelmUpdate = {
   restart() {
     if (now.state != "ready") return;
     again = true;
+    Services.prefs.setBoolPref("browser.sessionstore.resume_session_once", true); // after an update the tabs come back even for those who always start afresh
     Services.startup.quit(Ci.nsIAppStartup.eAttemptQuit);
   },
 };

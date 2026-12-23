@@ -64,5 +64,6 @@ console.log('left behind:', gone.join(', '));
 // What VelmUpdate compares: a later package is a newer one, even with the same engine.
 const version = /^Version=(.+)$/m.exec(fs.readFileSync(path.join(to, 'application.ini'), 'utf8'))[1].trim();
 fs.writeFileSync(path.join(to, 'velm.json'), JSON.stringify({ version, name: require('./release.json').name, build: Number(new Date().toISOString().replace(/\D/g, '').slice(0, 14)) }));
+fs.writeFileSync(path.join(to, 'velm-fixed.txt'), require('./prefs.js').FIXED.join('\n') + '\n'); // for setup/Tidy.cs
 const opener = path.join(to, '..', 'Velm.cmd');
 if (path.basename(to) === 'program' && !fs.existsSync(opener)) fs.writeFileSync(opener, '@echo off\r\nif not exist "%~dp0profile" mkdir "%~dp0profile"\r\nstart "" "%~dp0program\\velm.exe" -profile "%~dp0profile"\r\n');

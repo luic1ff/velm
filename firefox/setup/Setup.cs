@@ -1,7 +1,7 @@
 // The installer of Velm, and with UNINSTALL its remover. For one person, without administrator rights:
 //   <root>\program     the browser          <root>\Velm.exe   opens it
 //   <root>\profile     the person's data    <root>\Velm.cmd   the updater opens it with this
-// /S  no window    /D=path  another folder (last in the line)    /N  no shortcuts and no entry in Windows (for checks)
+// /S  no window    /D=path  another folder (last in the line)    /N  no shortcuts and no entry in Windows (for checks)    /C  with /S: closes an open Velm
 using System;
 using System.Collections.Generic;
 using System.Diagnostics;
@@ -35,7 +35,10 @@ static class Words
         { "Устанавливаю…", new[] { "Встановлюю…", "Installing…" } },
         { "Готово", new[] { "Готово", "Done" } },
         { "Открыть Velm", new[] { "Відкрити Velm", "Open Velm" } },
-        { "Velm сейчас открыт. Закройте все его окна и нажмите «Повторить».", new[] { "Velm зараз відкрито. Закрийте всі його вікна й натисніть «Повторити».", "Velm is open. Close all its windows and press Retry." } },
+        { "Velm сейчас открыт. Закрыть его и продолжить? Вкладки сохранятся.", new[] { "Velm зараз відкрито. Закрити його й продовжити? Вкладки збережуться.", "Velm is open. Close it and go on? Your tabs will be kept." } },
+        { "Velm сейчас открыт. Закрыть его и продолжить?", new[] { "Velm зараз відкрито. Закрити його й продовжити?", "Velm is open. Close it and go on?" } },
+        { "Velm не закрывается. Перезагрузите компьютер и запустите установку ещё раз.", new[] { "Velm не закривається. Перезавантажте комп’ютер і запустіть встановлення ще раз.", "Velm does not close. Restart the computer and run this again." } },
+        { "Закрываю Velm…", new[] { "Закриваю Velm…", "Closing Velm…" } },
         { "Не получилось: ", new[] { "Не вийшло: ", "It did not work: " } },
         { "Для установки нужно около 700 МБ свободного места.", new[] { "Для встановлення потрібно близько 700 МБ вільного місця.", "About 700 MB of free space is needed." } },
         { "Нужна 64-битная Windows 10 или новее.", new[] { "Потрібна 64-бітна Windows 10 або новіша.", "64-bit Windows 10 or newer is needed." } },
@@ -59,17 +62,62 @@ static class Work
     public const string ID = "Velm.Browser"; // the windows of Velm carry the same name, so Windows keeps them together with the shortcut
     const string ENTRY = @"Software\Microsoft\Windows\CurrentVersion\Uninstall\Velm";
     public static string Root = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Velm");
-    public static bool Quiet, Bare;
+    public static bool Quiet, Bare, Shut;
+    static readonly Stopwatch since = Stopwatch.StartNew();
 
     static string Link(Environment.SpecialFolder where) { return Path.Combine(Environment.GetFolderPath(where), "Velm.lnk"); }
 
-    public static bool Running()
+    // The programs of this Velm, also one that hangs without a window. The first builds were called firefox.exe; the Firefox of the person lies elsewhere and is not meant.
+    static List<Process> Open()
     {
-        string inside = Path.Combine(Root, "program") + "\\";
-        foreach (Process p in Process.GetProcessesByName("velm"))
-            using (p) try { if (p.MainModule.FileName.StartsWith(inside, StringComparison.OrdinalIgnoreCase)) return true; } catch { /* belongs to somebody else */ }
-        return false;
+        var found = new List<Process>();
+        string inside = Path.Combine(Root, "program");
+        foreach (string name in new[] { "velm", "firefox" })
+            foreach (Process p in Process.GetProcessesByName(name))
+                try { if (p.MainModule.FileName.StartsWith(inside, StringComparison.OrdinalIgnoreCase)) found.Add(p); } catch { /* belongs to somebody else, or has just gone */ }
+        return found;
     }
+    public static void Begin() { since.Start(); }
+    public static bool Running() { return Open().Count > 0; }
+
+    // As Windows itself does before an update: the program is asked to save everything and leave, all windows at once. One that hangs is ended; its tabs come back as after a power cut.
+    public static void Close()
+    {
+        // Windows would wait half a minute for a program that hangs, and it has nothing more to save.
+        if (Hangs()) foreach (Process p in Open()) try { p.Kill(); } catch { }
+        // The engine writes down new tabs every 15 seconds. Closed earlier, it would lose those opened just before the installer.
+        while (since.ElapsedMilliseconds < 17000 && Running()) Thread.Sleep(200);
+        var files = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        foreach (Process p in Open()) try { files.Add(p.MainModule.FileName); } catch { }
+        uint session;
+        if (files.Count > 0 && RmStartSession(out session, 0, new StringBuilder(Guid.NewGuid().ToString("N"), 64)) == 0)
+            try { var list = new string[files.Count]; files.CopyTo(list); if (RmRegisterResources(session, (uint)list.Length, list, 0, null, 0, null) == 0) RmShutdown(session, 1, null); } finally { RmEndSession(session); }
+        for (int i = 0; i < 40; i++)
+        {
+            List<Process> left = Open();
+            if (left.Count == 0) return;
+            if (i > 8) foreach (Process p in left) try { p.Kill(); } catch { }
+            Thread.Sleep(250);
+        }
+        throw new Exception(Words.Say("Velm не закрывается. Перезагрузите компьютер и запустите установку ещё раз."));
+    }
+    static bool Hangs()
+    {
+        var ours = new HashSet<uint>();
+        foreach (Process p in Open()) ours.Add((uint)p.Id);
+        IntPtr window = IntPtr.Zero, answer;
+        EnumWindows((h, x) => { uint id; GetWindowThreadProcessId(h, out id); if (!ours.Contains(id) || !IsWindowVisible(h)) return true; window = h; return false; }, IntPtr.Zero);
+        return window != IntPtr.Zero && SendMessageTimeout(window, 0, IntPtr.Zero, IntPtr.Zero, 0, 8000, out answer) == IntPtr.Zero;
+    }
+    delegate bool Each(IntPtr window, IntPtr x);
+    [DllImport("user32.dll")] static extern bool EnumWindows(Each each, IntPtr x);
+    [DllImport("user32.dll")] static extern bool IsWindowVisible(IntPtr window);
+    [DllImport("user32.dll")] static extern uint GetWindowThreadProcessId(IntPtr window, out uint id);
+    [DllImport("user32.dll")] static extern IntPtr SendMessageTimeout(IntPtr window, uint message, IntPtr a, IntPtr b, uint how, uint wait, out IntPtr answer);
+    [DllImport("rstrtmgr.dll", CharSet = CharSet.Unicode)] static extern int RmStartSession(out uint session, int flags, StringBuilder key);
+    [DllImport("rstrtmgr.dll", CharSet = CharSet.Unicode)] static extern int RmRegisterResources(uint session, uint files, string[] names, uint programs, IntPtr[] list, uint services, string[] others);
+    [DllImport("rstrtmgr.dll")] static extern int RmShutdown(uint session, uint flags, IntPtr[] status);
+    [DllImport("rstrtmgr.dll")] static extern int RmEndSession(uint session);
 
     static void Gone(string folder)
     {
@@ -92,7 +140,10 @@ static class Work
         if (new DriveInfo(Path.GetPathRoot(Path.GetFullPath(Root))).AvailableFreeSpace < 700L << 20) throw new Exception(Words.Say("Для установки нужно около 700 МБ свободного места."));
         string program = Path.Combine(Root, "program"), fresh = Path.Combine(Root, "program-fresh"), old = Path.Combine(Root, "program-old");
         Gone(fresh);
-        Gone(Path.Combine(Root, "program-next")); // an update that was waiting: it is older than this
+        // An update that was waiting is older than this. Its helper goes first, or it would still change the folders.
+        File.Delete(Path.Combine(Root, "velm-update.cmd"));
+        Gone(Path.Combine(Root, "program-next"));
+        Gone(Path.Combine(Root, "program-part"));
         try
         {
             using (Stream box = Assembly.GetExecutingAssembly().GetManifestResourceStream("program.zip"))
@@ -123,9 +174,8 @@ static class Work
         foreach (string name in new[] { "Velm.exe", "Uninstall.exe" })
             using (Stream from = Assembly.GetExecutingAssembly().GetManifestResourceStream(name))
             using (FileStream file = File.Create(Path.Combine(Root, name))) from.CopyTo(file);
-        // The ready copy of the old interface which the engine keeps must not meet the new files, whichever way Velm is opened next. The engine makes it again.
-        string ready = Path.Combine(Root, "profile", "startupCache");
-        try { if (Directory.Exists(ready)) Directory.Delete(ready, true); } catch (Exception) { } // Velm.exe takes care of it too
+        // Whichever way Velm is opened next. Velm.exe looks once more, and it notes down that it is done.
+        Tidy.Profile(Root, false);
         File.WriteAllText(Path.Combine(Root, "Velm.cmd"), "@echo off\r\nstart \"\" \"%~dp0Velm.exe\"\r\n");
         if (Bare) return;
         Shortcut(Link(Environment.SpecialFolder.Programs));
@@ -143,6 +193,16 @@ static class Work
             key.SetValue("EstimatedSize", 300 * 1024, RegistryValueKind.DWord);
             key.SetValue("NoModify", 1, RegistryValueKind.DWord);
             key.SetValue("NoRepair", 1, RegistryValueKind.DWord);
+        }
+    }
+
+    // Velm stays where it was: two of them side by side would each have their own bookmarks.
+    public static void Find()
+    {
+        using (RegistryKey key = Registry.CurrentUser.OpenSubKey(ENTRY))
+        {
+            string was = key == null ? null : key.GetValue("InstallLocation") as string;
+            if (!string.IsNullOrEmpty(was) && Directory.Exists(Path.Combine(was, "program"))) Root = was.TrimEnd('\\');
         }
     }
 
@@ -207,7 +267,7 @@ static class Work
     // Only what the installer and the updater have put here, by name. The folder itself goes when nothing else is in it.
     public static void Remove(bool data)
     {
-        if (!File.Exists(Path.Combine(Root, "program", "velm.json"))) throw new Exception(Root);
+        if (!File.Exists(Path.Combine(Root, "program", "velm.json")) && !File.Exists(Path.Combine(Root, "program", "velm.exe")) && !File.Exists(Path.Combine(Root, "program", "firefox.exe"))) throw new Exception(Root);
         foreach (string name in new[] { "program", "program-old", "program-next", "program-part", "program-fresh" }) Gone(Path.Combine(Root, name));
         if (data) Gone(Path.Combine(Root, "profile"));
         foreach (string name in new[] { "Velm.exe", "Velm.cmd", "velm-update.cmd", "Uninstall.exe" }) File.Delete(Path.Combine(Root, name));
@@ -321,8 +381,13 @@ class Window : Form
             Close();
             return;
         }
-        while (Work.Running())
-            if (MessageBox.Show(this, Words.Say("Velm сейчас открыт. Закройте все его окна и нажмите «Повторить»."), "Velm", MessageBoxButtons.RetryCancel) != DialogResult.Retry) return;
+        bool open = Work.Running();
+#if UNINSTALL
+        string ask = Words.Say("Velm сейчас открыт. Закрыть его и продолжить?");
+#else
+        string ask = Words.Say("Velm сейчас открыт. Закрыть его и продолжить? Вкладки сохранятся.");
+#endif
+        if (open && MessageBox.Show(this, ask, "Velm", MessageBoxButtons.OKCancel) != DialogResult.OK) return;
         working = true;
         bool ticked = tick.Checked;
         go.Visible = tick.Visible = false;
@@ -330,15 +395,19 @@ class Window : Form
         bar.Visible = true;
 #if UNINSTALL
         bar.Visible = false;
-        line.Text = Words.Say("Удаляю…");
-#else
-        line.Text = Words.Say("Устанавливаю…");
 #endif
+#if UNINSTALL
+        string doing = Words.Say("Удаляю…");
+#else
+        string doing = Words.Say("Устанавливаю…");
+#endif
+        line.Text = open ? Words.Say("Закрываю Velm…") : doing;
         var thread = new Thread(() =>
         {
             Exception wrong = null;
             try
             {
+                if (open) { Work.Close(); BeginInvoke((Action)(() => line.Text = doing)); }
 #if UNINSTALL
                 Work.Remove(ticked);
 #else
@@ -377,13 +446,15 @@ static class Start
     [STAThread]
     static int Main(string[] args)
     {
-        bool moved = false;
+        Work.Begin();
+        bool moved = false, place = false;
         foreach (string arg in args)
         {
             if (arg == "/S") Work.Quiet = true;
             else if (arg == "/N") Work.Bare = true;
+            else if (arg == "/C") Work.Shut = true;
             else if (arg == "/moved") moved = true;
-            else if (arg.StartsWith("/D=")) Work.Root = Path.GetFullPath(arg.Substring(3)).TrimEnd('\\');
+            else if (arg.StartsWith("/D=")) { Work.Root = Path.GetFullPath(arg.Substring(3)).TrimEnd('\\'); place = true; }
         }
 #if UNINSTALL
         if (!moved)
@@ -395,12 +466,15 @@ static class Start
             return 0;
         }
         Thread.Sleep(300);
+#else
+        if (!place && !Work.Bare) try { Work.Find(); } catch { } // the usual place then
 #endif
         if (Work.Quiet)
         {
-            if (Work.Running()) return 2;
+            if (!Work.Shut && Work.Running()) return 2;
             try
             {
+                if (Work.Shut) Work.Close();
 #if UNINSTALL
                 Work.Remove(false);
 #else

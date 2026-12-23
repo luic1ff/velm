@@ -143,6 +143,20 @@ const site = http.createServer((ask, reply) => {
         out.end = [+$('main', '.pet [data-p=spark]').getAttribute('opacity'), $('main', '.pet-lights').className, pet.busy]; pet.dress(null); return out`);
       assert.deepEqual(r, { plain: [false, false], feast: [true, true], spark: 1, star: true, end: [0, 'pet-lights', false] });
     });
+    await step('вкладку из пары тянут мышью: обмен экранов, своё окно, повторный рывок', async () => {
+      await open(home + '/one');
+      const r = await run(`const windows = () => [...Services.wm.getEnumerator('navigator:browser')], names = (w) => w.gBrowser.tabs.map((t) => t.label.slice(-3)).join('+'), out = {}, before = new Set(windows());
+        const one = gBrowser.selectedTab, two = gBrowser.addTrustedTab(args[0] + '/two'); await until(() => two.label === 'Страница two'); await wait(300);
+        const rows = () => $$('main', '.tabs-side .tab'), row = (t) => rows().find((el) => $('main', '.tabs-side') && el.querySelector('.name').textContent === t.label); await until(() => row(two)); cmd('pair', { id: Number(row(two).dataset.id), first: false }); await wait(1300); const { splitview } = one;
+        const w = velm.parts.main.win, drag = async (t, share) => { const el = row(t).querySelector('.open'), a = el.getBoundingClientRect(), b = $('main', '#panes').getBoundingClientRect(), x0 = a.x + 30, y0 = a.y + 12, x1 = share > 1 ? w.innerWidth + 250 : b.x + b.width * share, y1 = b.y + 200;
+          const fire = (kind, x, y, buttons) => el.dispatchEvent(new w.PointerEvent(kind, { bubbles: true, cancelable: true, clientX: x, clientY: y, screenX: x + w.mozInnerScreenX, screenY: y + w.mozInnerScreenY, buttons, button: 0, pointerId: 1 }));
+          fire('pointerdown', x0, y0, 1); for (let i = 1; i <= 12; i++) { fire('pointermove', x0 + (x1 - x0) * i / 12, y0 + (y1 - y0) * i / 12, 1); await wait(12); } const id = Number(row(t).dataset.id); fire('pointerup', x1, y1, 0); return { id, index: 0, away: true, x: x1 + w.mozInnerScreenX, y: y1 + w.mozInnerScreenY }; };
+        await drag(two, .85); await wait(700); out.own = [splitview.tabs[1] === two, windows().length - before.size];
+        await drag(two, .15); await wait(900); out.swap = [splitview.tabs[0] === two, windows().length - before.size];
+        const what = await drag(two, 2); for (let i = 0; i < 3; i++) { cmd('moveTab', what); await wait(80); } await until(() => windows().some((x) => !before.has(x) && x.velm?.started && names(x) === 'two')); await wait(1500);
+        const fresh = windows().filter((x) => !before.has(x)); out.pulled = [fresh.length, names(fresh[0]), one.splitview === null, gBrowser.selectedTab === one, gBrowser.tabs.some((t) => t.label === 'Страница two')]; for (const x of fresh) x.close(); await wait(600); return out`, [home]);
+      assert.deepEqual(r, { own: [true, 0], swap: [true, 0], pulled: [1, 'two', true, true, false] });
+    });
     await step('адрес, Назад, вкладки', async () => {
       await run(`cmd('go', args[0]); await until(() => url() === 'http://' + args[0], url());`, [home.slice(7) + '/zero']);
       await open(home + '/one'); await open(home + '/two');
@@ -333,7 +347,7 @@ const site = http.createServer((ask, reply) => {
     });
     await step('обновить, быстрые кнопки, свой фон', async () => {
       await open(home + '/one');
-      const r = await run(`let n = 0; const l = { onStateChange(b, p, q, f) { if (f & 1 && f & 0x40000 && p.isTopLevel) n++; } }; gBrowser.addTabsProgressListener(l); $('main', '#reload').click(); await wait(800); gBrowser.removeTabsProgressListener(l);
+      const r = await run(`let n = 0; const l = { onStateChange(b, p, q, f) { if (f & 1 && f & 0x40000 && p.isTopLevel) n++; } }; gBrowser.addTabsProgressListener(l); await until(() => $('main', '#reload').dataset.cmd === 'reload'); $('main', '#reload').click(); await wait(800); gBrowser.removeTabsProgressListener(l);
         const names = () => $$('main', '.quick-side .ic').map((b) => b.dataset.quick), was = names(); cmd('quick', 'dark'); cmd('quick', 'history'); await wait(200); const now = names(); Services.prefs.clearUserPref('velm.quick');
         const canvas = new OffscreenCanvas(900, 600), g = canvas.getContext('2d'); g.fillStyle = '#123'; g.fillRect(0, 0, 900, 600); const file = PathUtils.join(PathUtils.profileDir, 'мой фон.png'); await IOUtils.write(file, new Uint8Array(await (await canvas.convertToBlob()).arrayBuffer()));
         cmd('new'); await cmd('wallpaper', file); const body = part('main').body; await until(() => body.classList.contains('wall')); await wait(500); const wall = [body.classList.contains('wall-dark'), getComputedStyle($('main', '.pane.start')).backgroundImage.startsWith('url("blob:')];
@@ -559,6 +573,7 @@ const site = http.createServer((ask, reply) => {
     await step('видео на весь экран и обратно', async () => {
       await open(home + '/full');
       const rect = `const b = gBrowser.selectedBrowser.getBoundingClientRect(); return [b.x, b.y, b.width - innerWidth, b.height - innerHeight].map(Math.round)`;
+      await run('window.focus(); Services.focus.activeWindow = window; await wait(300)'); // on a hidden desktop Windows gives nobody the focus back
       const before = await run(rect);
       await run(`gBrowser.selectedBrowser.messageManager.loadFrameScript('data:,' + encodeURIComponent('content.document.notifyUserGestureActivation(); content.document.body.requestFullscreen()'), false); await until(() => document.fullscreenElement && window.fullScreen); await wait(1500);`);
       const full = await run(rect); shot('shell-full');

@@ -662,7 +662,7 @@ function carry(list, top) {
     held = null;
     cancelAnimationFrame(h.scrolling);
     if (!h.on) return;
-    const pairs = dropped && h.aim !== undefined && h.aim !== null, gone = dropped && h.away && !pairs, tail = list.nextElementSibling;
+    const pairs = dropped && h.aim !== undefined && h.aim !== null, gone = dropped && h.away && !pairs && !h.turn, tail = list.nextElementSibling;
     // Everything goes from where it is seen to its place with one spring, the highlight painted on the tab itself.
     const rest = () => {
       const seen = new Map([...h.all, tail].map((el) => [el, seenAt(el)]));
@@ -682,6 +682,7 @@ function carry(list, top) {
     h.el.addEventListener('click', (e) => e.stopPropagation(), { capture: true, once: true });
     setTimeout(() => h.el.dispatchEvent(new Event('click')), 0); // the listener must not outlive this very click
     if (!gone) send('ghost', null);
+    if (dropped && h.turn) { if (h.turn === 'swap') send('swap'); return home(); }
     if (pairs) { send('pair', { id: Number(h.el.dataset.id), first: h.aim === 0 }); return home(); }
     if (part === 'main') lureTo(null);
     if (!dropped || (h.to === h.from && !h.away)) return home();
@@ -709,6 +710,8 @@ function carry(list, top) {
     if (part !== 'main') return;
     const id = Number(h.el.dataset.id), r2 = $('#panes').getBoundingClientRect(), part_ = (event.clientX - r2.x) / r2.width, inside = event.clientY > r2.y && event.clientY < r2.bottom && part_ > 0 && part_ < 1;
     h.aim = !h.away || !inside || state.panes.length > 1 || id === state.active || !state.tabs.some((t) => t.id === id) ? null : part_ < .25 ? 0 : part_ > .75 ? 1 : null;
+    // One of the two screens let go over the other one: they change places. Over itself nothing happens.
+    h.turn = h.away && inside && state.panes.length > 1 && state.panes.includes(id) ? (state.panes.indexOf(id) === (part_ < state.seam ? 0 : 1) ? 'stay' : 'swap') : null;
     lureTo(h.aim, state.tabs.find((t) => t.id === id));
   };
   list.addEventListener('pointerdown', (event) => {

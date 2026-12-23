@@ -120,7 +120,7 @@ Object.assign(velm, (() => {
     motion: ["velm.motion", YES], pass: ["velm.pass", YES], pet: ["velm.pet", YES], live: ["velm.live", YES], google: ["velm.google", YES], ai: ["velm.ai", YES], hints: ["velm.hints", YES],
     shield: ["privacy.trackingprotection.enabled", YES], dark: ["velm.dark", YES], renew: ["velm.update.auto", YES],
   };
-  const THEME = "ui.systemUsesDarkTheme", PLACE = "browser.download.useDownloadDir";
+  const THEME = "ui.systemUsesDarkTheme", PLACE = "browser.download.useDownloadDir", KEEP = "browser.startup.page"; // 3: the tabs of the last time, 1: a new tab
   const get = (key) => {
     const [name, values] = SETTINGS[key];
     const value = values == YES ? Services.prefs.getBoolPref(name, !["dark", "narrow", "peek"].includes(key)) : Services.prefs.getStringPref(name, values[0]);
@@ -136,6 +136,7 @@ Object.assign(velm, (() => {
       if (value == "system") Services.prefs.clearUserPref(THEME);
       else Services.prefs.setIntPref(THEME, value == "dark" ? 1 : 0);
     } else if (key == "ask") Services.prefs.setBoolPref(PLACE, !value);
+    else if (key == "keep") Services.prefs.setIntPref(KEEP, value ? 3 : 1);
     else if (SETTINGS[key]?.[1].includes(value)) {
       const [name, values] = SETTINGS[key];
       if (values == YES) Services.prefs.setBoolPref(name, value);
@@ -269,7 +270,28 @@ Object.assign(velm, (() => {
   // The empty screen on which a tab for the pair is being chosen. It is not in the list of tabs until something opens on it.
   const isChoosing = (tab) => !!more(tab).choosing && !!tab.splitview && isStart(tab);
   const choosing = () => panesOf(gBrowser.selectedTab).find(isChoosing);
-  const canJoin = (tab) => !!tab && !tab.splitview && !tab.pinned && !tab.closing;
+  const canJoin = (tab) => !!tab && !tab.splitview && !tab.pinned && !tab.closing && !isLeaving(tab);
+  // A tab on its way into a window of its own. The new window takes it only when it is drawn itself, on a slow computer seconds later. Until then nothing else
+  // may be done with the tab: asked twice, the engine makes two windows, and the second one stays empty.
+  const isLeaving = (tab) => Date.now() - (more(tab).leaves || 0) < 15000;
+  function pullOut(tab, x, y) {
+    flush();
+    const { splitview } = tab, stays = splitview?.tabs.find((t) => t != tab);
+    if (stays && isChoosing(stays)) { if (all().length > 2) gBrowser.removeTab(stays, { animate: false }); else return; } // it is alone here: there is nothing to pull it out of
+    else if (stays) {
+      // Of a pair the engine would take both. Only the one in the hand goes, the other gets the whole page.
+      const seen = splitview.hasActiveTab;
+      calm();
+      if (seen) gBrowser.selectedTab = stays;
+      splitview.unsplitTabs();
+      if (seen) showLaid(stays);
+    }
+    if (all().filter((t) => !isLeaving(t)).length < 2) return; // the last one stays, also when the others are still on their way
+    more(tab).leaves = Date.now();
+    pushNow();
+    // A step later: the engine puts the pair away only after this one.
+    setTimeout(() => { if (tab.isConnected && !tab.closing && !tab.splitview && all().length > 1) gBrowser.replaceTabWithWindow(tab, { screenX: Math.round(x - 120), screenY: Math.round(y - 24) }); else more(tab).leaves = 0; });
+  }
   let seaming = 0, seamRun = 0, parting = null;
   const SEAMS = ["velm-seam", "velm-wide", "velm-soft", "velm-wait", "velm-quick"];
   // Until a page is drawn with its new width it stays under the blur (velm-soft) or is not shown yet (velm-wait): nobody sees its lines jump.
@@ -1063,7 +1085,7 @@ Object.assign(velm, (() => {
       Promise.all(panesOf(gBrowser.selectedTab).map(laid)).then(() => { if (run == seamRun) calm(); });
       if (share) pushNow();
     },
-    close: (id) => { const tab = tabOf(id); if (tab) shut(tab); },
+    close: (id) => { const tab = tabOf(id); if (tab && !isLeaving(tab)) shut(tab); },
     // One empty tab is enough: if there is one already, it is shown, and in front of it the search opens.
     new: () => {
       const tab = gBrowser.selectedTab, empty = isStart(tab) ? tab : all().find((t) => isStart(t) && !t.splitview && !t.pinned);
@@ -1096,7 +1118,7 @@ Object.assign(velm, (() => {
     // A tab was carried: to another place in the list, into another window of Velm or into a new one.
     moveTab: ({ id, index, away, x, y }) => {
       const tab = tabOf(id), what = tab?.splitview || tab;
-      if (!tab) return;
+      if (!tab || isLeaving(tab)) return;
       if (!away) {
         const list = all().filter((t) => !isChoosing(t)), target = list[index];
         if (!target || target == tab || (tab.splitview && target.splitview == tab.splitview)) return;
@@ -1107,7 +1129,7 @@ Object.assign(velm, (() => {
       setTimeout(() => ghost?.hidePopup(), 450); // the new window is coming up under it
       const under = [...Services.wm.getEnumerator("navigator:browser")].find((w) => w != window && w.velm?.started && !w.velm.single && w.windowState != w.STATE_MINIMIZED && x >= w.screenX && x < w.screenX + w.outerWidth && y >= w.screenY && y < w.screenY + w.outerHeight);
       if (under && lazy.PrivateBrowsingUtils.isWindowPrivate(under) == secret && !tab.splitview) { under.gBrowser.adoptTab(tab, { tabIndex: under.velm.placeAt(x, y), selectTab: true }); under.focus(); return; }
-      if (all().length > 1) gBrowser.replaceTabWithWindow(tab, { screenX: Math.round(x - 120), screenY: Math.round(y - 24) });
+      pullOut(tab, x, y);
     },
     split: () => { closePopup(); split(); },
     sleepOthers: () => { closePopup(); for (const tab of all()) if (tab.linkedPanel && !busy(tab)) gBrowser.discardBrowser(tab, { forceDiscard: true }); push(); },
@@ -1422,7 +1444,7 @@ Object.assign(velm, (() => {
       translate: translation(tab), phrase: phrase && { from: phrase.from, to: phrase.to, state: phrase.state, result: phrase.result },
       shield: get("shield"), spared: spared(), shieldReady: true, feedback: fixedPref("url") ? aboutHere() : "", shieldFailed: false, stopped, site: popup?.kind == "guard" ? siteNow() : null, extensions: !!window.gUnifiedExtensions?.getActivePolicies?.().length,
       active: idOf(tab), panes: panesOf(tab).map(idOf), seam: seamNow(), choice: choosing() && all().filter((t) => canJoin(t) && !isStart(t)).sort((a, b) => b.lastAccessed - a.lastAccessed).map(idOf), canBack: gBrowser.canGoBack, popup: popup?.kind || null,
-      accentLight: secret ? "lavender" : get("accentLight"), accentDark: secret ? "lavender" : get("accentDark"), theme: theme(), engine: get("engine"), ask: !Services.prefs.getBoolPref(PLACE, true), folder, ownFolder: ownFolder(), hints: get("hints"), dark: get("dark"), motion: get("motion"), pass: get("pass"), pet: get("pet"), passing: !!more(tab).passing, google: get("google"), ai: get("ai"), favourites: favourites(), quick: quick(), wall: !!Services.prefs.getStringPref(WALL, ""),
+      accentLight: secret ? "lavender" : get("accentLight"), accentDark: secret ? "lavender" : get("accentDark"), theme: theme(), engine: get("engine"), ask: !Services.prefs.getBoolPref(PLACE, true), keep: Services.prefs.getIntPref(KEEP, 3) == 3, folder, ownFolder: ownFolder(), hints: get("hints"), dark: get("dark"), motion: get("motion"), pass: get("pass"), pet: get("pet"), passing: !!more(tab).passing, google: get("google"), ai: get("ai"), favourites: favourites(), quick: quick(), wall: !!Services.prefs.getStringPref(WALL, ""),
       corner: cornerOn, field: isStart(tab) ? field : null, compact: isCompact(), islandKey, starred: starred.has(url), marks: marks.slice(0, 8).map((m) => ({ url: m.url, title: m.title, color: colors.get(hostOf(m.url)) || null })),
       downloads: { shown: loads.fresh, progress: progress() }, tabs: all().map(describe),
     };

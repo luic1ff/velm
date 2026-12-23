@@ -45,7 +45,7 @@ fs.writeFileSync(manifest, `<?xml version="1.0" encoding="utf-8"?>
 function compile(source, result, ...more) {
   try {
     execFileSync(path.join(net, 'csc.exe'), ['/nologo', '/target:winexe', '/platform:x64', '/optimize+', '/codepage:65001', '/win32icon:' + icon, '/win32manifest:' + manifest, '/out:' + result,
-      '/r:System.Windows.Forms.dll', '/r:System.Drawing.dll', '/r:System.IO.Compression.dll', ...more, path.join(here, source), numbers], { cwd: net, encoding: 'utf8' });
+      '/r:System.Windows.Forms.dll', '/r:System.Drawing.dll', '/r:System.IO.Compression.dll', ...more, path.join(here, source), path.join(here, 'Tidy.cs'), numbers], { cwd: net, encoding: 'utf8' });
   } catch (error) { throw new Error(source + ':\n' + error.stdout); }
 }
 const logo = '/resource:' + path.join(__dirname, 'icons', '256.png') + ',logo.png', velm = path.join(work, 'Velm.exe'), remover = path.join(work, 'Uninstall.exe');
