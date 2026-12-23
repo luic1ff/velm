@@ -5,7 +5,7 @@ const NOT_STARTED = ['Normandy', 'AboutHomeStartupCache', 'AccountsGlue', 'LinkP
   'CaptchaDetectionPingUtils', 'IPProtectionActivator', 'SearchWidgetTracker', 'WidgetManager', 'TabGroupsToolbarButton', 'GenAI', 'QuickSuggest', 'QuickActionsLoaderMessaging', 'UrlbarSearchTermsPersistence',
   'SERPCategorization', 'ContentRelevancyManager', 'WebPushTargeting', 'DefaultAgentScheduler', 'DefaultLaunchOnLogin', 'StartupTelemetry', 'ASRouterNewTabHook', 'Interactions', 'PageDataService',
   'UrlbarProviderSearchTips', 'ActionsProviderContextualSearch',
-  'AboutNewTab', 'AboutNewTabResourceMapping', 'AIWindow', 'MonitorAgent', 'FxaSignedInWatcher', 'TabNotesController', 'ProfileMetrics', 'SearchSERPTelemetry'];
+  'AboutNewTab', 'AboutNewTabResourceMapping', 'AIWindow', 'MonitorAgent', 'FxaSignedInWatcher', 'TabNotesController', 'ProfileMetrics', 'SearchSERPTelemetry', 'NewTabUtils'];
 
 // *.manifest: lines "category <when> <file> <Name.method>".
 exports.manifest = (text) => {
@@ -35,14 +35,24 @@ exports.listener = (text) => {
 const cut = (text, from, to, why) => {
   if (text.includes('// Velm: ' + why)) return text;
   const at = text.indexOf(from), end = at < 0 ? -1 : text.indexOf(to, at);
-  if (end < 0) throw new Error('has changed: ' + why);
+  if (at < 0 || end < 0) throw new Error('has changed: ' + why);
   return text.slice(0, at) + '// Velm: ' + why + text.slice(end + to.length);
 };
 const FILES = {
   // The messages and advice of Mozilla: loads forty modules to find that every source of them is switched off.
   // And the list of other programs' libraries inside the browser, which was made for the same reports.
-  'BrowserGlue.sys.mjs': (text) => cut(cut(text, '{\n        name: "ASRouterNewTabHook.createInstance",', '\n      },', 'no messages from Mozilla'),
-    '{\n        name: "unblock-untrusted-modules-thread",', '\n      },', 'no list of libraries for reports'),
+  // Its offer to become the default browser and the button of its greeting bring the same messages in again, with the experiments of Mozilla.
+  'BrowserGlue.sys.mjs': (text) => [['ASRouterNewTabHook.createInstance', 'no messages from Mozilla'], ['unblock-untrusted-modules-thread', 'no list of libraries for reports'],
+    ['BrowserGlue._maybeShowDefaultBrowserPrompt', 'no offer to become the default browser'], ['AWToolbarButton.SetupButton', 'no button of the greeting of Firefox'], ['_addBreachAlertsPrefObserver', 'no alerts about leaks, they are switched off']]
+    .reduce((all, [name, why]) => cut(all, '{\n        name: "' + name + '",', '\n      },', why), cut(cut(text, 'lazy.SearchSERPTelemetry.', 'init();', 'nobody counts searches'), 'lazy.Interactions.init();', 'lazy.PageDataService.init();', 'nobody studies how pages are read')),
+  'PageActions.sys.mjs': (text) => cut(text, 'lazy.setTimeout(async () => {\n      await lazy.ASRouter.waitForInitialized;', 'sendTriggerMessage(trigger);\n    }, 500);', 'no advice about the buttons of the address bar'),
+  // The profiles of Firefox bring its whole backup service with them, to copy a profile. Velm has neither.
+  'SelectableProfile.sys.mjs': (text) => {
+    const line = 'import { BackupService } from "moz-src:///browser/components/backup/BackupService.sys.mjs";\n';
+    if (text.includes('// Velm: backups only when asked for')) return text;
+    if (!text.includes(line) || !text.includes('new BackupService()')) throw new Error('has changed: SelectableProfile.sys.mjs');
+    return text.replace(line, '// Velm: backups only when asked for\n').replace('new BackupService()', '(new (ChromeUtils.importESModule("moz-src:///browser/components/backup/BackupService.sys.mjs").BackupService)())');
+  },
   // Studied the computer at every start for crash reports, which Velm neither has nor sends.
   'TelemetryStartup.sys.mjs': (text) => cut(text, 'if (aTopic == "profile-after-change") {\n    annotateEnvironment();', '.then(() => annotateEnvironment());\n  }', 'nothing is gathered about the computer'),
   // Before it knows what to open, the engine begins a process for the pages of Firefox. The first page of Velm is its own and needs none; a site gets its process anyway.

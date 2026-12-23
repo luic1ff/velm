@@ -846,23 +846,27 @@ function bubble(p, w, h, right) {
   const seen = w * p, high = h * (1 - (1 - p) ** 2.4), round = 14 + Math.max(0, Math.min(seen, high) / 2 - 14) * (1 - p) ** 1.2, top = (h - high) / 2;
   return { seen, clip: inset(top, right ? 0 : w - seen, top, right ? w - seen : 0, round) };
 }
-// The page that stays: this much of it is taken away.
-const rest = (taken, right) => inset(0, right ? taken : 0, 0, right ? 0 : taken, 14);
+// The page that stays: this much of it is taken away. From the left it is pushed aside whole, so its lines begin where they are going to begin.
+const rest = (taken, right) => ({ clip: inset(0, taken, 0, 0, 14), shift: right ? 'none' : 'translateX(' + taken.toFixed(1) + 'px)' });
 function cutPane(el, W, taken, right) { Object.assign(el.style, { flex: 'none', width: W - taken + 'px', marginLeft: right ? '' : 'auto' }); }
 function standPane(el, x, w) { Object.assign(el.style, { position: 'absolute', top: 0, bottom: 0, left: x + 'px', width: w + 'px' }); }
 const freePane = (el) => { for (const name of ['position', 'top', 'bottom', 'left', 'width', 'flex', 'marginLeft', 'clipPath', 'opacity']) el.style[name] = ''; };
 
 function growPair(el, keep, id, stays, from) {
   const box = $('#panes'), { width: W, height: H } = box.getBoundingClientRect(), left = (W - GAP) * state.seam, right = panesNow().indexOf(el) === 1, w = right ? W - GAP - left : left, site = !el.classList.contains('start'), way = curve('--spring');
-  let soft = false;
+  let soft = false, settled = false;
   standPane(el, right ? left + GAP : 0, w);
-  finishPair = () => { finishPair = null; box.playing = null; [el, keep].forEach(freePane); send('seam', { done: true }); tellField(); };
+  if (site) iconIn(el, id);
+  finishPair = () => { finishPair = null; box.playing = null; iconOut(el); [el, keep].forEach(freePane); send('seam', { done: true }); tellField(); };
   play(box, 660, (k) => {
     const s = way(k), p = Math.min(1, from + (1 - from) * s), { seen, clip } = bubble(p, w, H, right), taken = seen + GAP * Math.min(1, p * 10) + Math.max(0, s - 1) * Math.min(w, 420) * .5;
     el.style.clipPath = clip;
     cutPane(keep, W, taken, right);
-    soft ||= k > .5; // the page is laid out anew under this
-    send('seam', { pages: [{ id: stays, clip: rest(taken, right) }], soft });
+    // In the middle of the way the page melts, and as soon as the bubble has reached its size it is laid out anew: by the end of the movement it is usually ready.
+    const melt = !soft && k > .2, settle = soft && !settled && k > .41;
+    soft ||= melt;
+    settled ||= settle;
+    send('seam', { pages: [{ id: stays, ...rest(settled ? taken - w - GAP : taken, right) }], soft: melt || undefined, settle });
     if (site) send('seam', { pages: [{ id, clip }] });
   }, () => finishPair?.());
 }
@@ -875,7 +879,7 @@ function shrinkPair(ghost, keep, stays, right) {
     ghost.style.clipPath = clip;
     ghost.style.opacity = Math.min(1, p * 3);
     cutPane(keep, W, taken, right);
-    send('seam', { pages: [{ id: stays, clip: rest(taken, right) }], soft: k < .3 });
+    send('seam', { pages: [{ id: stays, ...rest(taken, right) }] });
   }, () => finishPair?.());
 }
 // The chosen tab opens out of its card.
@@ -883,7 +887,8 @@ function openCard(el, ghost, id) {
   const r = el.getBoundingClientRect(), from = cardAt?.id === id ? cardAt : { x: r.x + r.width * .3, y: r.y + r.height * .4, width: r.width * .4, height: r.height * .2 }, way = curve('--settle'), box = $('#panes');
   cardAt = null;
   standPane(ghost, r.x - box.getBoundingClientRect().x, r.width);
-  finishPair = () => { finishPair = null; box.playing = null; ghost.remove(); freePane(el); send('seam', { done: true }); };
+  iconIn(el, id);
+  finishPair = () => { finishPair = null; box.playing = null; ghost.remove(); iconOut(el); freePane(el); send('seam', { done: true }); };
   play(box, 480, (k) => {
     const left = 1 - Math.min(1, way(k)), clip = inset((from.y - r.y) * left, (r.right - from.x - from.width) * left, (r.bottom - from.y - from.height) * left, (from.x - r.x) * left, 14);
     el.style.clipPath = clip;
@@ -898,6 +903,9 @@ function showIcon(el, t) {
   el.style.setProperty('--dot', colorOf(t) || '#5b7a86');
   drawPic(el, t);
 }
+// Under a page which is not drawn yet.
+const iconIn = (el, id) => { const t = state.tabs.find((x) => x.id === id); if (t && el.classList.contains('site')) showIcon(el, t); };
+const iconOut = (el) => { if (el.classList.contains('lure')) { el.classList.remove('lure'); el.replaceChildren(); } };
 // A tab carried to the side of the page: the bubble looks out and shows where it is going to be.
 function lureTo(side, t) {
   const box = $('#panes'), [keep] = panesNow();
@@ -919,7 +927,7 @@ function lureTo(side, t) {
     const p = it.p = Math.max(0, from + (goal - from) * way(k)), { seen, clip } = bubble(p, w, H, right), taken = p ? seen + GAP * Math.min(1, p * 10) : 0;
     it.el.style.clipPath = clip;
     cutPane(keep, W, taken, right);
-    send('seam', { pages: [{ id: it.stays, clip: rest(taken, right) }] });
+    send('seam', { pages: [{ id: it.stays, ...rest(taken, right) }] });
   }, () => { if (side === null) dropLure(true); });
 }
 function dropLure(done) {

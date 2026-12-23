@@ -197,6 +197,10 @@ tooltip { appearance: none; padding: 5px 10px; border: 1px solid var(--velm-rule
   }
   #tabbrowser-tabpanels > [velm-seam] { pointer-events: none; transform-origin: 0 0; }
   #tabbrowser-tabpanels > [velm-soft]:not([velm-start]) .browserStack { filter: blur(14px); opacity: .62; }
+  #tabbrowser-tabpanels > [velm-seam] .browserContainer { background: none; }
+  #tabbrowser-tabpanels > [velm-wait] .browserStack { opacity: 0; }
+  #tabbrowser-tabpanels > [velm-quick] .browserStack { transition-duration: .09s; }
+  #tabbrowser-tabpanels > [velm-wait]:not([velm-quick]) .browserStack { transition: none; }
   /* The start page is drawn by the window under it. */
   #tabbrowser-tabpanels > [velm-start] {
     pointer-events: none;

@@ -16,16 +16,21 @@ const LEFT = /^(.*Server(?=\.exe)|GenerateOCSPResponse|certutil|pk12util|content
 // Windows App SDK: only for the title bar of Firefox, switched off here (widget.windows.windowsappsdk.enabled), never loaded.
 const UNUSED = /^(Microsoft\..*|CoreMessagingXP|marshal)\.dll$/i;
 
+// Lists of Mozilla for what Velm does not have: instructions of its AI assistant (two megabytes), its new tab page, counting of searches. With a list inside, the engine unpacks it at the first start and asks the net for a newer one every day.
+const LISTS = ['ai-window-prompts', 'newtab-section-layouts', 'newtab-sections-ordering', 'newtab-wallpapers-v2', 'top-sites', 'search-telemetry-v2', 'urlbar-persisted-search-terms'];
+
 const table = Array.from({ length: 256 }, (_, n) => { for (let k = 0; k < 8; k++) n = n & 1 ? 0xedb88320 ^ (n >>> 1) : n >>> 1; return n >>> 0; });
 const crc = zlib.crc32 || ((data) => { let c = ~0; for (const b of data) c = table[(c ^ b) & 255] ^ (c >>> 8); return ~c >>> 0; });
 function archive(root, names, file) {
   const parts = [], index = []; let at = 0, count = 0;
   const add = (name) => {
     if (name.endsWith('/builtin-addons/newtab')) return; // the new tab page of Firefox, see lean.js
+    if (LISTS.some((list) => name.endsWith('/settings/main/' + list + '.json') || name.endsWith('/settings/main/' + list))) return;
     const full = path.join(root, name);
     if (fs.statSync(full).isDirectory()) { for (const n of fs.readdirSync(full).sort()) add(name + '/' + n); return; }
     let data = fs.readFileSync(full);
     if (name.endsWith('/built_in_addons.json')) data = Buffer.from(lean.builtIn(data.toString())); // the build makes this list by itself, so it is made shorter here
+    if (name.endsWith('/settings/last_modified.json')) data = Buffer.from(JSON.stringify(Object.fromEntries(Object.entries(JSON.parse(data)).filter(([list]) => !LISTS.includes(list.replace('main/', ''))))));
     const small = zlib.deflateRawSync(data, { level: 9 }), packed = small.length < data.length * 0.9, body = packed ? small : data, title = Buffer.from(name);
     const head = Buffer.alloc(26);
     head.writeUInt16LE(20, 0); head.writeUInt16LE(0, 2); head.writeUInt16LE(packed ? 8 : 0, 4); head.writeUInt16LE(0, 6); head.writeUInt16LE(0x5a21, 8); // one date for all: the same files give the same archive

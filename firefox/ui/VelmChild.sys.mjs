@@ -66,7 +66,14 @@ export class VelmChild extends JSWindowActorChild {
     this.darkened = on;
   }
   darkened = false;
-  receiveMessage({ name }) { if (name == "dark") this.darken(); }
+  receiveMessage({ name, data }) { if (name == "dark") this.darken(); else if (name == "laid") return this.laid(data); }
+  // Answers when the page has its new width and has been drawn with it.
+  async laid(width) {
+    const { contentWindow: win } = this, frame = () => new Promise((done) => win.requestAnimationFrame(done));
+    for (let i = 0; i < 90 && Math.abs(win.innerWidth - width) > 2; i++) await frame();
+    await frame();
+    await frame();
+  }
 
   get guarded() {
     const { document } = this;

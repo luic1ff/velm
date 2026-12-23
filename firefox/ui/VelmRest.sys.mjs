@@ -4,7 +4,7 @@
 
 /* The engine keeps a lot of what it no longer needs, most of all after the start. When nobody has touched the computer for a while,
    and nothing plays, it is asked to give the memory back: then nobody sees the short pause. */
-const QUIET = 20, OFTEN = 5 * 60 * 1000;
+const QUIET = 60, OFTEN = 5 * 60 * 1000;
 let started = false, last = 0;
 
 export const VelmRest = {

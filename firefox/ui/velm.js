@@ -260,11 +260,20 @@ Object.assign(velm, (() => {
   const isChoosing = (tab) => !!more(tab).choosing && !!tab.splitview && isStart(tab);
   const choosing = () => panesOf(gBrowser.selectedTab).find(isChoosing);
   const canJoin = (tab) => !!tab && !tab.splitview && !tab.pinned && !tab.closing;
-  let seaming = 0, softly = 0;
+  let seaming = 0, seamRun = 0, parting = null;
+  const SEAMS = ["velm-seam", "velm-wide", "velm-soft", "velm-wait", "velm-quick"];
+  // Until a page is drawn with its new width it stays under the blur (velm-soft) or is not shown yet (velm-wait): nobody sees its lines jump.
+  function laid(tab) {
+    const browser = tab.linkedBrowser, late = new Promise((done) => setTimeout(done, 600));
+    if (isStart(tab)) return Promise.resolve();
+    try { return Promise.race([late, browser.browsingContext.currentWindowGlobal.getActor("Velm").sendQuery("laid", browser.clientWidth / (browser.fullZoom || 1)).catch(() => {})]); } catch { return new Promise((done) => setTimeout(done, 120)); } // not a web page
+  }
+  const showLaid = (tab) => { const run = seamRun; laid(tab).then(() => { if (run == seamRun) for (const name of ["velm-wait", "velm-soft", "velm-quick"]) panelOf(tab)?.removeAttribute(name); }); };
+  const flush = () => { const it = parting; if (it) { parting = null; clearTimeout(it.timer); it.run(); } };
   function calm() {
     clearTimeout(seaming);
-    clearTimeout(softly);
-    for (const panel of gBrowser.tabpanels.children) if (panel.hasAttribute("velm-seam")) { for (const name of ["velm-seam", "velm-wide", "velm-soft"]) panel.removeAttribute(name); panel.style.clipPath = panel.style.transform = ""; }
+    seamRun++;
+    for (const panel of gBrowser.tabpanels.children) if (panel.hasAttribute("velm-seam")) { for (const name of SEAMS) panel.removeAttribute(name); panel.style.clipPath = panel.style.transform = ""; }
   }
   function begin(how) {
     calm();
@@ -273,40 +282,55 @@ Object.assign(velm, (() => {
   }
   const cut = (tab, clip) => { const panel = panelOf(tab); if (panel) { panel.setAttribute("velm-seam", ""); panel.style.clipPath = clip; } return panel; };
   function pair(tab, other, first) {
+    flush();
     if (tab == other || tab.splitview || tab.pinned || !canJoin(other)) return;
     begin({ open: idOf(other) });
     cut(tab, "inset(0 round 14px)")?.setAttribute("velm-wide", "");
     gBrowser.addTabSplitView(first ? [other, tab] : [tab, other], { insertBefore: tab });
     gBrowser.selectedTab = other;
-    if (!isStart(other)) cut(other, "inset(50%)");
+    if (!isStart(other)) { cut(other, "inset(50%)")?.setAttribute("velm-wait", ""); showLaid(other); }
     putSeam();
     markStart();
     pushNow();
   }
   // One screen goes and the other takes its place. What goes stays an open tab, unless it is to be closed.
   function part(leaving, close = false) {
+    flush();
     const { splitview } = leaving, stays = splitview?.tabs.find((t) => t != leaving);
     if (!stays) return;
     const share = seamNow(), left = splitview.tabs[0] == leaving;
-    begin({ close: idOf(leaving) });
-    cut(stays, `inset(0 ${left ? 0 : (1 - share) * 100}% 0 ${left ? share * 100 : 0}% round 14px)`);
-    gBrowser.selectedTab = stays;
-    if (close) gBrowser.removeTab(leaving, { animate: false }); else splitview.unsplitTabs();
-    setTimeout(() => { markStart(); pushNow(); });
+    const run = () => {
+      if (!leaving.isConnected || leaving.splitview != splitview) return calm();
+      begin({ close: idOf(leaving) });
+      const panel = cut(stays, `inset(0 ${(left ? share : 1 - share) * 100}% 0 0 round 14px)`);
+      if (panel && left) panel.style.transform = `translateX(${share * 100}%)`;
+      if (panel && !isStart(stays)) for (const name of ["velm-soft", "velm-quick"]) panel.setAttribute(name, "");
+      gBrowser.selectedTab = stays;
+      if (close) gBrowser.removeTab(leaving, { animate: false }); else splitview.unsplitTabs();
+      showLaid(stays);
+      setTimeout(() => { markStart(); pushNow(); });
+    };
+    if (!get("motion") || quiet.matches || !splitview.hasActiveTab) return run();
+    // Both pages melt first, then the one that stays gets its new width.
+    calm();
+    for (const [tab, name] of [[stays, "velm-soft"], [leaving, "velm-wait"]]) for (const n of ["velm-seam", "velm-quick", name]) panelOf(tab)?.setAttribute(n, "");
+    parting = { run, timer: setTimeout(flush, 90) };
   }
   function join(tab) {
+    flush();
     const empty = choosing();
     if (!empty || !canJoin(tab)) return;
     more(empty).choosing = false;
     begin({ join: idOf(tab) });
     empty.splitview.replaceTab(empty, tab);
-    if (!isStart(tab)) cut(tab, "inset(50%)");
+    if (!isStart(tab)) { cut(tab, "inset(50%)")?.setAttribute("velm-wait", ""); showLaid(tab); }
     putSeam();
     markStart();
     pushNow();
     focusPage();
   }
   function split() {
+    flush();
     const tab = gBrowser.selectedTab, empty = choosing();
     if (empty) return part(empty, true);
     if (tab.splitview) return part(tab.splitview.tabs.find((t) => t != tab));
@@ -998,6 +1022,7 @@ Object.assign(velm, (() => {
     unchoose: () => { const empty = choosing(); if (empty) part(empty, true); },
     swap: () => {
       closePopup();
+      flush();
       const { splitview } = gBrowser.selectedTab;
       if (!splitview || choosing()) return;
       const pages = splitview.tabs.map(panelOf), was = pages.map((p) => p.getBoundingClientRect().x);
@@ -1008,20 +1033,21 @@ Object.assign(velm, (() => {
       if (get("motion") && !quiet.matches) pages.forEach((p, i) => p.animate([{ transform: `translateX(${was[i] - p.getBoundingClientRect().x}px)` }, { transform: "none" }], { duration: 420, easing: "cubic-bezier(.3,.9,.3,1)" }));
       pushNow();
     },
-    seam: ({ pages = [], share, soft, done }) => {
+    seam: ({ pages = [], share, soft, settle, done }) => {
       for (const { id, clip, shift } of pages) {
         const panel = cut(tabOf(id), clip);
         if (!panel) continue;
         if (shift !== undefined) panel.style.transform = shift;
-        if (soft !== undefined) panel.toggleAttribute("velm-soft", soft);
+        if (soft) { panel.setAttribute("velm-soft", ""); if (settle === false) panel.setAttribute("velm-quick", ""); }
+        if (settle) { panel.removeAttribute("velm-wide"); showLaid(tabOf(id)); }
       }
       if (!done) return;
       const { splitview } = gBrowser.selectedTab;
       if (splitview && share > 0.1 && share < 0.9) seams.set(splitview, share);
       putSeam();
       for (const panel of gBrowser.tabpanels.children) { panel.removeAttribute("velm-wide"); if (panel.hasAttribute("velm-seam")) panel.style.clipPath = panel.style.transform = ""; }
-      clearTimeout(softly);
-      softly = setTimeout(calm, 160); // the pages have taken their new sizes by then
+      const run = seamRun;
+      Promise.all(panesOf(gBrowser.selectedTab).map(laid)).then(() => { if (run == seamRun) calm(); });
       if (share) pushNow();
     },
     close: (id) => { const tab = tabOf(id); if (tab) shut(tab); },
