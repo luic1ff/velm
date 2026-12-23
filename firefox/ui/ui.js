@@ -662,7 +662,7 @@ function carry(list, top) {
     held = null;
     cancelAnimationFrame(h.scrolling);
     if (!h.on) return;
-    const gone = dropped && h.away, tail = list.nextElementSibling;
+    const pairs = dropped && h.aim !== undefined && h.aim !== null, gone = dropped && h.away && !pairs, tail = list.nextElementSibling;
     // Everything goes from where it is seen to its place with one spring, the highlight painted on the tab itself.
     const rest = () => {
       const seen = new Map([...h.all, tail].map((el) => [el, seenAt(el)]));
@@ -682,6 +682,8 @@ function carry(list, top) {
     h.el.addEventListener('click', (e) => e.stopPropagation(), { capture: true, once: true });
     setTimeout(() => h.el.dispatchEvent(new Event('click')), 0); // the listener must not outlive this very click
     if (!gone) send('ghost', null);
+    if (pairs) { send('pair', { id: Number(h.el.dataset.id), first: h.aim === 0 }); return home(); }
+    if (part === 'main') lureTo(null);
     if (!dropped || (h.to === h.from && !h.away)) return home();
     send('moveTab', { id: Number(h.el.dataset.id), index: h.to, away: h.away, x: event.screenX, y: event.screenY });
     setTimeout(home, !gone ? 700 : state.tabs.length > 1 ? 4000 : 600); // nothing came of it
@@ -703,6 +705,11 @@ function carry(list, top) {
     // Outside the list the tab hangs on the cursor.
     if (h.away || h.ghost) send('ghost', h.away ? { title: $('.name', h.el).textContent, color: h.el.style.getPropertyValue('--dot'), x: event.screenX, y: event.screenY } : null);
     h.ghost = h.away;
+    // Over the side of the page it is going to be the second screen, over the middle and outside the window a window of its own.
+    if (part !== 'main') return;
+    const id = Number(h.el.dataset.id), r2 = $('#panes').getBoundingClientRect(), part_ = (event.clientX - r2.x) / r2.width, inside = event.clientY > r2.y && event.clientY < r2.bottom && part_ > 0 && part_ < 1;
+    h.aim = !h.away || !inside || state.panes.length > 1 || id === state.active || !state.tabs.some((t) => t.id === id) ? null : part_ < .25 ? 0 : part_ > .75 ? 1 : null;
+    lureTo(h.aim, state.tabs.find((t) => t.id === id));
   };
   list.addEventListener('pointerdown', (event) => {
     const el = event.target.closest('.tab');
@@ -748,19 +755,20 @@ function carry(list, top) {
 }
 
 function drawTabs(list, top = false) {
+  const strip = state.tabs.filter((t) => !t.choosing);
   carry(list, top);
   if (top) roll(list);
   const anew = !list.ids;
-  if (held?.on && held.list === list && held.ids !== state.tabs.map((t) => t.id).join()) list.dropCarried(); // tabs came or went meanwhile
+  if (held?.on && held.list === list && held.ids !== strip.map((t) => t.id).join()) list.dropCarried(); // tabs came or went meanwhile
   const tabs = () => [...list.children].filter((el) => el.dataset.id);
   const known = new Map(tabs().map((el) => [Number(el.dataset.id), el]));
-  const ids = state.tabs.map((t) => t.id).join();
+  const ids = strip.map((t) => t.id).join();
   const tail = list.nextElementSibling; // "New" goes along with the tabs
   const carried = list.ids !== ids && list.rest?.(), { gone } = list;
   const before = carried || (list.ids && list.ids !== ids && list.offsetWidth ? places([...known.values(), tail]) : null);
-  list.classList.toggle('lone', state.tabs.length === 1 && !state.tabs[0].url);
+  list.classList.toggle('lone', strip.length === 1 && !strip[0].url);
   list.ids = ids;
-  state.tabs.forEach((t, i) => {
+  strip.forEach((t, i) => {
     let el = known.get(t.id);
     if (!el) {
       el = document.createElement('div');
@@ -826,26 +834,193 @@ function roll(list) {
   list.ends = ends;
 }
 
+// ---- two screens
+// The new screen is a bubble at the edge of the window: it grows, and its side pushes the page. The page is thrown a little further and comes back.
+const GAP = 8, SEAM_MOST = .78;
+const panesNow = () => [...$('#panes').children].filter((el) => el.matches('.pane:not(.ghost)'));
+let pairing = null, finishPair = null, lure = null, cardAt = null;
+window.velm.on('pairing', (how) => { pairing = how; });
+const inset = (t, r, b, l, round) => 'inset(' + [t, r, b, l].map((v) => Math.max(0, v).toFixed(1) + 'px').join(' ') + ' round ' + round.toFixed(1) + 'px)';
+// What is seen of a screen of size w × h which has grown to the part p from its outer side.
+function bubble(p, w, h, right) {
+  const seen = w * p, high = h * (1 - (1 - p) ** 2.4), round = 14 + Math.max(0, Math.min(seen, high) / 2 - 14) * (1 - p) ** 1.2, top = (h - high) / 2;
+  return { seen, clip: inset(top, right ? 0 : w - seen, top, right ? w - seen : 0, round) };
+}
+// The page that stays: this much of it is taken away.
+const rest = (taken, right) => inset(0, right ? taken : 0, 0, right ? 0 : taken, 14);
+function cutPane(el, W, taken, right) { Object.assign(el.style, { flex: 'none', width: W - taken + 'px', marginLeft: right ? '' : 'auto' }); }
+function standPane(el, x, w) { Object.assign(el.style, { position: 'absolute', top: 0, bottom: 0, left: x + 'px', width: w + 'px' }); }
+const freePane = (el) => { for (const name of ['position', 'top', 'bottom', 'left', 'width', 'flex', 'marginLeft', 'clipPath', 'opacity']) el.style[name] = ''; };
+
+function growPair(el, keep, id, stays, from) {
+  const box = $('#panes'), { width: W, height: H } = box.getBoundingClientRect(), left = (W - GAP) * state.seam, right = panesNow().indexOf(el) === 1, w = right ? W - GAP - left : left, site = !el.classList.contains('start'), way = curve('--spring');
+  let soft = false;
+  standPane(el, right ? left + GAP : 0, w);
+  finishPair = () => { finishPair = null; box.playing = null; [el, keep].forEach(freePane); send('seam', { done: true }); tellField(); };
+  play(box, 660, (k) => {
+    const s = way(k), p = Math.min(1, from + (1 - from) * s), { seen, clip } = bubble(p, w, H, right), taken = seen + GAP * Math.min(1, p * 10) + Math.max(0, s - 1) * Math.min(w, 420) * .5;
+    el.style.clipPath = clip;
+    cutPane(keep, W, taken, right);
+    soft ||= k > .5; // the page is laid out anew under this
+    send('seam', { pages: [{ id: stays, clip: rest(taken, right) }], soft });
+    if (site) send('seam', { pages: [{ id, clip }] });
+  }, () => finishPair?.());
+}
+function shrinkPair(ghost, keep, stays, right) {
+  const box = $('#panes'), { width: W, height: H } = box.getBoundingClientRect(), left = (W - GAP) * ghost.seam, w = right ? W - GAP - left : left, way = curve('--settle');
+  standPane(ghost, right ? left + GAP : 0, w);
+  finishPair = () => { finishPair = null; box.playing = null; ghost.remove(); freePane(keep); send('seam', { done: true }); tellField(); };
+  play(box, 460, (k) => {
+    const p = Math.max(0, 1 - way(k)), { seen, clip } = bubble(p, w, H, right), taken = seen + GAP * Math.min(1, p * 10);
+    ghost.style.clipPath = clip;
+    ghost.style.opacity = Math.min(1, p * 3);
+    cutPane(keep, W, taken, right);
+    send('seam', { pages: [{ id: stays, clip: rest(taken, right) }], soft: k < .3 });
+  }, () => finishPair?.());
+}
+// The chosen tab opens out of its card.
+function openCard(el, ghost, id) {
+  const r = el.getBoundingClientRect(), from = cardAt?.id === id ? cardAt : { x: r.x + r.width * .3, y: r.y + r.height * .4, width: r.width * .4, height: r.height * .2 }, way = curve('--settle'), box = $('#panes');
+  cardAt = null;
+  standPane(ghost, r.x - box.getBoundingClientRect().x, r.width);
+  finishPair = () => { finishPair = null; box.playing = null; ghost.remove(); freePane(el); send('seam', { done: true }); };
+  play(box, 480, (k) => {
+    const left = 1 - Math.min(1, way(k)), clip = inset((from.y - r.y) * left, (r.right - from.x - from.width) * left, (r.bottom - from.y - from.height) * left, (from.x - r.x) * left, 14);
+    el.style.clipPath = clip;
+    ghost.style.opacity = Math.max(0, 1 - k * 2.2);
+    send('seam', { pages: [{ id, clip }] });
+  }, () => finishPair?.());
+}
+// A bubble with the icon of the site: what is coming, or what has gone.
+function showIcon(el, t) {
+  el.classList.add('lure');
+  html(el, '<span class="pic"><i class="dot"></i><b aria-hidden="true"></b><img alt=""><svg class="petals" viewBox="0 0 20 20"><path d="M2 3c5 1 7 6 8 14C5 15 2 10 2 3Z"/><path d="M18 3c-1 6-3 10-6.5 13C11.5 10 13 5 18 3Z" opacity=".5"/></svg><svg class="tune"><use href="#note"/></svg></span>');
+  el.style.setProperty('--dot', colorOf(t) || '#5b7a86');
+  drawPic(el, t);
+}
+// A tab carried to the side of the page: the bubble looks out and shows where it is going to be.
+function lureTo(side, t) {
+  const box = $('#panes'), [keep] = panesNow();
+  if (side === null ? !lure : lure?.side === side) return;
+  if (side !== null && lure) { lure.el.remove(); lure = null; }
+  if (side !== null) {
+    finishPair?.();
+    const el = document.createElement('section');
+    el.className = 'pane ghost';
+    showIcon(el, t);
+    box.append(el);
+    lure = { side, el, p: 0, stays: state.active };
+  }
+  const it = lure, from = it.p, goal = side === null ? 0 : .2, { width: W, height: H } = box.getBoundingClientRect(), right = it.side === 1, w = (W - GAP) / 2, way = curve(side === null ? '--settle' : '--spring');
+  standPane(it.el, right ? W - w : 0, w);
+  it.el.style.justifyContent = 'center';
+  $('.pic', it.el).style.translate = (right ? 1 : -1) * w * .4 + 'px 0';
+  play(box, side === null ? 300 : 460, (k) => {
+    const p = it.p = Math.max(0, from + (goal - from) * way(k)), { seen, clip } = bubble(p, w, H, right), taken = p ? seen + GAP * Math.min(1, p * 10) : 0;
+    it.el.style.clipPath = clip;
+    cutPane(keep, W, taken, right);
+    send('seam', { pages: [{ id: it.stays, clip: rest(taken, right) }] });
+  }, () => { if (side === null) dropLure(true); });
+}
+function dropLure(done) {
+  if (!lure) return 0;
+  const { el, p } = lure;
+  lure = null;
+  el.remove();
+  $('#panes').playing = null;
+  panesNow().forEach(freePane);
+  if (done) send('seam', { done: true });
+  return p;
+}
+// What came and what went is known only when it was done on purpose; switching between tabs moves nothing.
+function arrangePair(box) {
+  const how = pairing, list = panesNow(), was = box.ids || [], ids = state.panes;
+  pairing = null;
+  box.ids = ids;
+  if (!how) return null;
+  const from = dropLure(false);
+  finishPair?.();
+  const make = () => { const el = document.createElement('section'); el.className = 'pane'; return el; };
+  if (how.swap && list.length === 2 && ids.length === 2) {
+    const at = list.map((el) => el.getBoundingClientRect().x);
+    list[0].before(list[1]);
+    return () => list.forEach((el, i) => move(el, [{ translate: at[i] - el.getBoundingClientRect().x + 'px 0' }, { translate: '0 0' }], { duration: 420, easing: 'cubic-bezier(.3,.9,.3,1)' }));
+  }
+  if (how.open && was.length === 1 && ids.length === 2) {
+    const i = ids.indexOf(how.open), el = make(), [keep] = list;
+    if (i) keep.after(el); else keep.before(el);
+    return () => growPair(el, keep, how.open, ids[1 - i], from);
+  }
+  if (how.close && was.length === 2 && ids.length === 1) {
+    const i = was.indexOf(how.close), ghost = list[i], keep = list[1 - i];
+    ghost.classList.add('ghost');
+    ghost.seam = box.seam;
+    const gone = state.tabs.find((t) => t.id === how.close);
+    if (gone?.url) showIcon(ghost, gone); else if (ghost.classList.contains('site')) ghost.replaceChildren();
+    box.append(ghost);
+    return () => shrinkPair(ghost, keep, ids[0], i === 1);
+  }
+  if (how.join && ids.length === 2 && was.length === 2) {
+    const i = ids.indexOf(how.join), ghost = list[i], el = make();
+    ghost.before(el);
+    ghost.classList.add('ghost');
+    ghost.style.position = 'absolute';
+    box.append(ghost);
+    return () => openCard(el, ghost, how.join);
+  }
+  return () => send('seam', { done: true });
+}
+function drawChoice(el) {
+  const list = $('.choice', el), tabs = state.choice.map((id) => state.tabs.find((t) => t.id === id)).filter(Boolean), known = new Map([...list.children].map((c) => [Number(c.dataset.id), c]));
+  el.classList.toggle('alone', !tabs.length);
+  if (list.ids !== state.choice.join()) { list.ids = state.choice.join(); [...known].forEach(([id, c]) => { if (!state.choice.includes(id)) c.remove(); }); }
+  tabs.forEach((t, i) => {
+    let card = known.get(t.id);
+    if (!card) {
+      card = document.createElement('button');
+      card.dataset.id = t.id;
+      html(card, '<span class="pic"><i class="dot"></i><b aria-hidden="true"></b><img alt=""><svg class="petals" viewBox="0 0 20 20"><path d="M2 3c5 1 7 6 8 14C5 15 2 10 2 3Z"/><path d="M18 3c-1 6-3 10-6.5 13C11.5 10 13 5 18 3Z" opacity=".5"/></svg><svg class="tune"><use href="#note"/></svg></span>' + '<span class="name"></span><small></small>');
+      card.style.setProperty('--i', Math.min(i, 8));
+      card.onclick = () => { const { x, y, width, height } = card.getBoundingClientRect(); cardAt = { id: t.id, x, y, width, height }; send('join', t.id); };
+    }
+    if (list.children[i] !== card) list.insertBefore(card, list.children[i] || null);
+    const look = [t.title, t.host, t.icon, t.color, t.theme, t.asleep, t.sound].join('|');
+    if (card.look === look) return;
+    card.look = look;
+    card.className = ['tab', t.asleep && 'asleep', t.sound && 'loud'].filter(Boolean).join(' ');
+    card.style.setProperty('--dot', colorOf(t) || '#5b7a86');
+    drawPic(card, t);
+    $('.name', card).textContent = nameOf(t);
+    $('small', card).textContent = /^http/.test(t.url) ? t.host : '';
+  });
+}
+
 function drawPanes() {
-  const box = $('#panes');
+  const box = $('#panes'), begin = arrangePair(box);
   box.classList.toggle('two', state.panes.length > 1);
+  if (!box.pulled) box.style.setProperty('--seam', box.seam = state.seam);
   state.panes.forEach((id, i) => {
     const t = state.tabs.find((x) => x.id === id);
     if (!t) return;
-    const kind = t.error ? 'error' : t.url ? 'site' : 'start';
-    const key = [state.lang, id, kind, t.error?.code, t.url, kind === 'start' && JSON.stringify(state.marks)].join('|');
-    let el = box.children[i];
-    if (!el) box.append(el = document.createElement('section'));
+    const kind = t.error ? 'error' : t.url ? 'site' : 'start', choice = kind === 'start' && t.choosing && !!state.choice;
+    const key = [state.lang, id, kind, choice, t.error?.code, t.url, kind === 'start' && JSON.stringify(state.marks)].join('|');
+    let el = panesNow()[i];
+    if (!el) { el = document.createElement('section'); const last = panesNow().at(-1); el.className = 'pane'; if (last) last.after(el); else box.prepend(el); }
+    if (choice && el.dataset.key === key) drawChoice(el);
     el.classList.toggle('asking', state.popup === 'palette' && id === state.active);
     if (el.dataset.key === key) return;
-    const again = kind === 'start' && el.classList.contains('start'); // from one new tab to another the page stays as it is
+    const again = kind === 'start' && !choice && el.classList.contains('start') && !el.classList.contains('choosing'); // from one new tab to another the page stays as it is
     el.dataset.key = key;
-    el.className = 'pane ' + kind + (again ? ' again' : '') + (state.popup === 'palette' && id === state.active ? ' asking' : '');
+    el.className = 'pane ' + kind + (choice ? ' choosing' : '') + (again ? ' again' : '') + (state.popup === 'palette' && id === state.active ? ' asking' : '');
     el.replaceChildren();
-    el.onmousedown = () => { if (state.active !== id) send('pick', id); };
+    el.onmousedown = () => { if (state.active !== id) send('pick-pane', id); };
     if (kind === 'site') return;
-    el.append(localized(document.getElementById('t-' + kind).content.cloneNode(true)));
-    if (kind === 'start') {
+    el.append(localized(document.getElementById('t-' + (choice ? 'choice' : kind)).content.cloneNode(true)));
+    if (choice) {
+      $('.mic', el).onclick = () => { send('pick-pane', id); send('voice'); };
+      $('.search', el).onclick = () => { send('pick-pane', id); send('address'); };
+      drawChoice(el);
+    } else if (kind === 'start') {
       $('.mic', el).onclick = () => { send('pick', id); send('voice'); };
       $('.search', el).onclick = () => { send('pick', id); send('address'); };
       $('.marks', el).append(...state.marks.map((m) => {
@@ -864,14 +1039,15 @@ function drawPanes() {
       $('.retry', el).onclick = () => { send('pick', id); send('reload'); };
     }
   });
-  while (box.children.length > state.panes.length) box.lastChild.remove();
+  panesNow().slice(state.panes.length).forEach((el) => el.remove());
+  begin?.();
   tellField();
 }
 
 // The search opens exactly where the field of the new tab is.
 let toldField = '';
 function tellField() {
-  const el = $('#panes').children[state?.panes.indexOf(state.active)]?.querySelector('.search');
+  const el = state && !finishPair && panesNow()[state.panes.indexOf(state.active)]?.querySelector('.search');
   const r = el?.getBoundingClientRect();
   const rect = r ? { x: r.x, y: r.y, width: r.width } : null;
   if (JSON.stringify(rect) === toldField) return;
@@ -879,6 +1055,50 @@ function tellField() {
   send('field', rect);
 }
 if (part === 'main') {
+  // The edge between two screens. While it moves the pages are soft and only cut or stretched, as with the edge of the tabs.
+  const seam = $('.seam'), box = $('#panes');
+  let grip = null;
+  const fit = (base, want, shift) => {
+    const wide = want > base ? Math.ceil(want / base / .04) * .04 : 1; // in steps: a new scale is a new blur
+    return { shift: 'translateX(' + shift.toFixed(1) + 'px) scaleX(' + wide + ')', clip: inset(0, base - want / wide, 0, 0, 14) };
+  };
+  const place = (x) => {
+    const room = grip.W - GAP, half = room / 2;
+    grip.x = Math.abs(x - half) < 10 ? half : Math.max(room * (1 - SEAM_MOST), Math.min(room * SEAM_MOST, x)); // the middle holds it a little
+    box.style.setProperty('--seam', box.seam = grip.x / room);
+    const [a, b] = state.panes;
+    send('seam', { soft: true, pages: [{ id: a, ...fit(grip.from, grip.x, 0) }, { id: b, ...fit(room - grip.from, room - grip.x, grip.x - grip.from) }] });
+  };
+  seam.onpointerdown = (event) => {
+    if (event.button || state.panes.length < 2 || finishPair) return;
+    const W = box.getBoundingClientRect().width;
+    grip = { W, from: (W - GAP) * state.seam, at: event.clientX };
+    try { seam.setPointerCapture(event.pointerId); } catch { /* the button is already up */ }
+  };
+  const settleSeam = () => {
+    const g = grip;
+    grip = null;
+    box.pulled = false;
+    seam.classList.remove('on');
+    if (g?.x !== undefined) send('seam', { done: true, share: g.x / (g.W - GAP) });
+    tellField();
+  };
+  seam.onpointermove = (event) => {
+    if (!grip) return;
+    if (!(event.buttons & 1)) return settleSeam();
+    if (!box.pulled && Math.abs(event.clientX - grip.at) < 3) return;
+    box.pulled = true;
+    seam.classList.add('on');
+    place(grip.from + event.clientX - grip.at);
+  };
+  seam.onpointerup = seam.onpointercancel = () => { if (grip) settleSeam(); };
+  seam.ondblclick = () => {
+    if (state.panes.length < 2 || grip || Math.abs(state.seam - .5) < .002) return;
+    const W = box.getBoundingClientRect().width, from = (W - GAP) * state.seam, way = curve('--settle');
+    box.pulled = true;
+    play(seam, 380, (k) => { grip = { W, from }; place(from + ((W - GAP) / 2 - from) * way(k)); }, settleSeam);
+  };
+  addEventListener('resize', () => finishPair?.());
   addEventListener('resize', tellField);
   // Tabs change their width with the window: the drop goes along at once, without a spring.
   addEventListener('resize', () => document.querySelectorAll('.tabs-side,.tabs-top').forEach((list) => {
@@ -1381,7 +1601,7 @@ if (part === 'overlay') {
     ...(state.tabs.find((t) => t.id === state.active)?.url ? [[state.starred ? say('Убрать из закладок') : say('Добавить в закладки'), 'star', undefined, 'star']] : []),
     [say('Закладки'), 'popup', 'library:bookmarks', 'star'], [say('История'), 'popup', 'library:history', 'clock'], [say('Загрузки'), 'popup', 'library:downloads', 'down'], [say('Настройки'), 'popup', 'library:settings', 'gear'],
     [say('Горячие клавиши'), 'popup', 'library:keys', 'gear'], [say('Экран приветствия'), 'popup', 'welcome', 'spark'], ...(state.feedback ? [[say('Оставить отзыв'), 'popup', 'feedback', 'talk']] : []),
-    [state.panes.length > 1 ? say('Убрать второй экран') : say('Два экрана'), 'split', undefined, 'split'],
+    [state.panes.length > 1 ? say('Убрать второй экран') : say('Два экрана'), 'split', undefined, 'split'], ...(state.panes.length > 1 && !state.choice ? [[say('Поменять экраны местами'), 'swap', undefined, 'split']] : []),
     [say('Сервисы Google'), 'popup', 'google', 'google'], [say('ИИ-помощники'), 'popup', 'ai', 'spark'],
     ...(state.tabs.find((t) => t.id === state.active)?.url ? [[say('Найти на странице'), 'openFind', undefined, 'lens']] : []),
     ...(state.translate ? [[say('Перевести страницу'), 'popup', 'translate', 'words']] : []),

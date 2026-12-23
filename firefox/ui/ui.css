@@ -159,7 +159,17 @@ aside :is(.name,.new-side span,.moon){transition:opacity .16s}
 .peek aside{height:100%}
 .peek .quick-side{padding-left:3px}
 
-#panes{flex:1;min-width:0;display:flex;gap:8px}
+#panes{position:relative;flex:1;min-width:0;display:flex;gap:8px}
+#panes.two>.pane:first-child{flex:0 0 calc((100% - 8px)*var(--seam,.5))}
+/* The edge between two screens: seen when the cursor is near. */
+.seam{display:none;position:absolute;top:0;bottom:0;left:calc((100% - 8px)*var(--seam,.5));width:8px;cursor:ew-resize;-moz-window-dragging:no-drag}
+.two .seam{display:block}
+.seam::before{content:"";position:absolute;left:2px;top:50%;width:4px;height:44px;margin-top:-22px;border-radius:2px;background:var(--ink);opacity:0;scale:1 .5;transition:opacity .2s,scale .35s var(--spring)}
+.seam:hover::before{opacity:.34;scale:1}
+.seam.on::before{opacity:.6;scale:1 1.5}
+.pane.ghost{pointer-events:none}
+.pane.lure{background:var(--soft);padding:0}
+.lure .pic{scale:1.7}
 .pane{flex:1 1 0;min-width:0;border-radius:14px;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:24px 24px 72px;text-align:center;-moz-window-dragging:no-drag}
 /* What lies under a page is the same as under a new tab: when the page goes, nothing flashes in its place before the tab is drawn. */
 .two .pane.site{background:var(--soft)}
@@ -178,6 +188,27 @@ aside :is(.name,.new-side span,.moon){transition:opacity .16s}
 .layout-none .glass header{height:12px;visibility:hidden}
 
 
+/* What to open beside the page: the open tabs, the last used first. */
+.pane.choosing{position:relative;padding:44px 24px 72px}
+.unchoose{position:absolute;right:10px;top:10px}
+.choosing h2{margin-bottom:22px}
+.choice{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:8px;width:100%;max-width:540px;max-height:min(46vh,372px);margin-bottom:16px;padding:2px;overflow-y:auto;scrollbar-width:thin}
+.alone .choice{display:none}
+.choice>button{display:grid;grid-template-columns:18px 1fr;align-items:center;align-content:center;gap:2px 12px;min-width:0;height:62px;padding:0 16px;border-radius:15px;background:var(--field);border:1px solid var(--edge);text-align:left;font-size:14.5px;opacity:1;transition:scale .35s var(--spring),background-color .15s;animation:pop .5s var(--spring) calc(.14s + var(--i)*.028s) backwards}
+.choice>button:hover{background-color:color-mix(in srgb,var(--field) 94%,var(--ink));scale:1.02}
+.choice>button:active{scale:.98}
+.choice .pic{grid-row:1/3}
+.pane .choice .pic .petals{display:none}
+.pane .choice .pic:not(.has) b{display:block}
+.choice :is(.name,small){grid-column:2;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;min-width:0}
+.choice .name{align-self:end;font-weight:500}
+.choice small{align-self:start;font-size:12.5px;color:var(--quiet)}
+.choice .name:has(+small:empty){grid-row:1/3;align-self:center}
+@keyframes pop{from{opacity:0;scale:.7}}
+.choosing .search{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+body.wall .choosing .unchoose{color:var(--on)}
+body.wall .choosing h2{color:var(--on);text-shadow:0 1px 14px var(--halo)}
+body.wall .choice>button{background-color:light-dark(rgba(255,255,255,.88),rgba(22,32,38,.8))}
 .marks{display:flex;flex-wrap:wrap;justify-content:center;gap:2px;max-width:600px;margin-top:18px}
 .marks:empty{display:none}
 .marks button{display:flex;align-items:center;gap:8px;height:34px;padding:0 12px;border-radius:10px;max-width:190px;color:var(--quiet)}

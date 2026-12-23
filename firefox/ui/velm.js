@@ -216,7 +216,7 @@ Object.assign(velm, (() => {
     return {
       id: idOf(tab), url, host: url == "about:blank" && tab.hasAttribute("busy") ? showHost(more(tab).going || "") : url ? showHost(url) : "", title: start ? "" : tab.label, color: url ? colors.get(hostOf(url)) || null : null, theme: url && more(tab).theme?.host == hostOf(url) ? more(tab).theme.color : null,
       icon: url ? iconOf(tab, url) : 0, sound: !!tab.soundPlaying && !tab.muted,
-      asleep: !tab.linkedPanel || tab.hasAttribute("pending"), loading: tab.hasAttribute("busy") && !start, error: null, blocked: 0,
+      choosing: isChoosing(tab) || undefined, asleep: !tab.linkedPanel || tab.hasAttribute("pending"), loading: tab.hasAttribute("busy") && !start, error: null, blocked: 0,
     };
   }
   const panesOf = (tab) => (tab.splitview ? tab.splitview.tabs : [tab]);
@@ -250,12 +250,73 @@ Object.assign(velm, (() => {
   }
   const focusPage = () => gBrowser.selectedBrowser.focus();
 
-  function split() {
-    const tab = gBrowser.selectedTab;
-    if (tab.splitview) return tab.splitview.unsplitTabs();
-    const other = openTab(velm.START, { background: true });
-    gBrowser.addTabSplitView([tab, other], { insertBefore: tab });
+  // ---- two screens. The new one grows like a bubble and pushes the page aside: ui.js moves the edge and says in every frame ("seam") what is seen of each page.
+  // While it moves, the page keeps its old layout and is only cut; it is laid out anew once, at the end.
+  const seams = new WeakMap(); // pair → the share of the left screen
+  const panelOf = (tab) => (tab?.linkedPanel ? document.getElementById(tab.linkedPanel) : null);
+  const seamNow = () => seams.get(gBrowser.selectedTab.splitview) ?? 0.5;
+  const putSeam = () => document.documentElement.style.setProperty("--velm-seam", seamNow());
+  // The empty screen on which a tab for the pair is being chosen. It is not in the list of tabs until something opens on it.
+  const isChoosing = (tab) => !!more(tab).choosing && !!tab.splitview && isStart(tab);
+  const choosing = () => panesOf(gBrowser.selectedTab).find(isChoosing);
+  const canJoin = (tab) => !!tab && !tab.splitview && !tab.pinned && !tab.closing;
+  let seaming = 0, softly = 0;
+  function calm() {
+    clearTimeout(seaming);
+    clearTimeout(softly);
+    for (const panel of gBrowser.tabpanels.children) if (panel.hasAttribute("velm-seam")) { for (const name of ["velm-seam", "velm-wide", "velm-soft"]) panel.removeAttribute(name); panel.style.clipPath = panel.style.transform = ""; }
+  }
+  function begin(how) {
+    calm();
+    velm.emit("main", "pairing", how);
+    seaming = setTimeout(calm, 2500); // whatever happens, no page stays cut
+  }
+  const cut = (tab, clip) => { const panel = panelOf(tab); if (panel) { panel.setAttribute("velm-seam", ""); panel.style.clipPath = clip; } return panel; };
+  function pair(tab, other, first) {
+    if (tab == other || tab.splitview || tab.pinned || !canJoin(other)) return;
+    begin({ open: idOf(other) });
+    cut(tab, "inset(0 round 14px)")?.setAttribute("velm-wide", "");
+    gBrowser.addTabSplitView(first ? [other, tab] : [tab, other], { insertBefore: tab });
     gBrowser.selectedTab = other;
+    if (!isStart(other)) cut(other, "inset(50%)");
+    putSeam();
+    markStart();
+    pushNow();
+  }
+  // One screen goes and the other takes its place. What goes stays an open tab, unless it is to be closed.
+  function part(leaving, close = false) {
+    const { splitview } = leaving, stays = splitview?.tabs.find((t) => t != leaving);
+    if (!stays) return;
+    const share = seamNow(), left = splitview.tabs[0] == leaving;
+    begin({ close: idOf(leaving) });
+    cut(stays, `inset(0 ${left ? 0 : (1 - share) * 100}% 0 ${left ? share * 100 : 0}% round 14px)`);
+    gBrowser.selectedTab = stays;
+    if (close) gBrowser.removeTab(leaving, { animate: false }); else splitview.unsplitTabs();
+    setTimeout(() => { markStart(); pushNow(); });
+  }
+  function join(tab) {
+    const empty = choosing();
+    if (!empty || !canJoin(tab)) return;
+    more(empty).choosing = false;
+    begin({ join: idOf(tab) });
+    empty.splitview.replaceTab(empty, tab);
+    if (!isStart(tab)) cut(tab, "inset(50%)");
+    putSeam();
+    markStart();
+    pushNow();
+    focusPage();
+  }
+  function split() {
+    const tab = gBrowser.selectedTab, empty = choosing();
+    if (empty) return part(empty, true);
+    if (tab.splitview) return part(tab.splitview.tabs.find((t) => t != tab));
+    const other = openTab(velm.START, { background: true });
+    more(other).choosing = true;
+    pair(tab, other);
+  }
+
+  function shut(tab) {
+    if (tab.splitview?.hasActiveTab && !tab.splitview.tabs.some(isChoosing)) part(tab, true); else gBrowser.removeTab(tab, { animate: false });
   }
 
   const SLEEP = 15 * 60 * 1000;
@@ -925,8 +986,45 @@ Object.assign(velm, (() => {
       placeIsland();
     },
     sunk: () => { if (!islandWanted()) { liveUntil = 0; placeIsland(); } },
-    pick: (id) => { closePopup(); const tab = tabOf(id); if (tab) gBrowser.selectedTab = tab; },
-    close: (id) => { const tab = tabOf(id); if (tab) gBrowser.removeTab(tab, { animate: false }); },
+    pick: (id) => {
+      closePopup();
+      const tab = tabOf(id);
+      if (!tab) return;
+      if (choosing() && canJoin(tab)) join(tab); else gBrowser.selectedTab = tab; // while a tab is being chosen, any click on a tab is the choice
+    },
+    "pick-pane": (id) => { closePopup(); const tab = tabOf(id); if (tab) gBrowser.selectedTab = tab; },
+    join: (id) => { closePopup(); join(tabOf(id)); },
+    pair: ({ id, first }) => { closePopup(); ghost?.hidePopup(); const tab = tabOf(id); if (tab) pair(gBrowser.selectedTab, tab, first); },
+    unchoose: () => { const empty = choosing(); if (empty) part(empty, true); },
+    swap: () => {
+      closePopup();
+      const { splitview } = gBrowser.selectedTab;
+      if (!splitview || choosing()) return;
+      const pages = splitview.tabs.map(panelOf), was = pages.map((p) => p.getBoundingClientRect().x);
+      seams.set(splitview, 1 - seamNow());
+      splitview.reverseTabs();
+      putSeam();
+      velm.emit("main", "pairing", { swap: true });
+      if (get("motion") && !quiet.matches) pages.forEach((p, i) => p.animate([{ transform: `translateX(${was[i] - p.getBoundingClientRect().x}px)` }, { transform: "none" }], { duration: 420, easing: "cubic-bezier(.3,.9,.3,1)" }));
+      pushNow();
+    },
+    seam: ({ pages = [], share, soft, done }) => {
+      for (const { id, clip, shift } of pages) {
+        const panel = cut(tabOf(id), clip);
+        if (!panel) continue;
+        if (shift !== undefined) panel.style.transform = shift;
+        if (soft !== undefined) panel.toggleAttribute("velm-soft", soft);
+      }
+      if (!done) return;
+      const { splitview } = gBrowser.selectedTab;
+      if (splitview && share > 0.1 && share < 0.9) seams.set(splitview, share);
+      putSeam();
+      for (const panel of gBrowser.tabpanels.children) { panel.removeAttribute("velm-wide"); if (panel.hasAttribute("velm-seam")) panel.style.clipPath = panel.style.transform = ""; }
+      clearTimeout(softly);
+      softly = setTimeout(calm, 160); // the pages have taken their new sizes by then
+      if (share) pushNow();
+    },
+    close: (id) => { const tab = tabOf(id); if (tab) shut(tab); },
     // One empty tab is enough: if there is one already, it is shown, and in front of it the search opens.
     new: () => {
       const tab = gBrowser.selectedTab, empty = isStart(tab) ? tab : all().find((t) => isStart(t) && !t.splitview && !t.pinned);
@@ -961,7 +1059,7 @@ Object.assign(velm, (() => {
       const tab = tabOf(id), what = tab?.splitview || tab;
       if (!tab) return;
       if (!away) {
-        const list = all(), target = list[index];
+        const list = all().filter((t) => !isChoosing(t)), target = list[index];
         if (!target || target == tab || (tab.splitview && target.splitview == tab.splitview)) return;
         if (index > list.indexOf(tab)) gBrowser.moveTabAfter(what, target.splitview || target); else gBrowser.moveTabBefore(what, target.splitview || target);
         return pushNow();
@@ -1061,7 +1159,7 @@ Object.assign(velm, (() => {
     ctrl: {
       F10: () => commands.fold(),
       Backslash: () => commands.split(), KeyF: openFind, KeyG: () => { if (finding) seek({ text: finding.text }); else openFind(); }, KeyD: commands.star, KeyH: () => openPopup("library", "history"), KeyJ: () => openPopup("library", "downloads"), Comma: () => openPopup("library", "settings"),
-      KeyK: () => openPopup("palette"), KeyL: editAddress, KeyT: commands.new, KeyW: () => gBrowser.removeCurrentTab({ animate: false }), Tab: () => commands.step(1), KeyR: () => gBrowser.selectedBrowser.reload(),
+      KeyK: () => openPopup("palette"), KeyL: editAddress, KeyT: commands.new, KeyW: () => { const empty = choosing(); if (empty) part(empty, true); else shut(gBrowser.selectedTab); }, Tab: () => commands.step(1), KeyR: () => gBrowser.selectedBrowser.reload(),
     },
     ctrlShift: { Space: commands.voice, KeyO: () => openPopup("library", "bookmarks"), KeyN: commands.private, KeyP: commands.pip, KeyG: () => { if (finding) seek({ text: finding.text, by: -1 }); }, KeyT: commands.reopen, Tab: () => commands.step(-1) },
     alt: { KeyD: editAddress },
@@ -1104,7 +1202,7 @@ Object.assign(velm, (() => {
     if (event.defaultPrevented || event.isReplyEventFromRemoteContent || event.getModifierState("AltGraph") || event.metaKey || document.fullscreenElement) return;
     const { ctrlKey: ctrl, shiftKey: shift, altKey: alt, code } = event;
     let run = KEYS[ctrl && !alt ? (shift ? "ctrlShift" : "ctrl") : alt && !ctrl && !shift ? "alt" : !ctrl && !alt ? (shift ? "shift" : "plain") : ""]?.[code];
-    if (code == "Escape" && !ctrl && !alt) run = popup ? () => parts.overlay.win.velmEscape?.() || closePopup() : finding ? () => closeFind() : null;
+    if (code == "Escape" && !ctrl && !alt) run = popup ? () => parts.overlay.win.velmEscape?.() || closePopup() : finding ? () => closeFind() : isChoosing(gBrowser.selectedTab) ? commands.unchoose : null;
     // On a new tab one can just start typing.
     if (!run && !popup && !finding && !ctrl && !alt && event.key.length == 1 && event.key != " " && isStart(gBrowser.selectedTab) && !panelOpen()) run = () => openPopup("palette", "", event.key);
     if (!run) return;
@@ -1263,7 +1361,7 @@ Object.assign(velm, (() => {
       language: get("language"), lang: VelmLang.current, version: named, update: VelmUpdate.state, renew: get("renew"), layout, maximized: window.windowState == window.STATE_MAXIMIZED,
       translate: translation(tab), phrase: phrase && { from: phrase.from, to: phrase.to, state: phrase.state, result: phrase.result },
       shield: get("shield"), spared: spared(), shieldReady: true, feedback: fixedPref("url") ? aboutHere() : "", shieldFailed: false, stopped, site: popup?.kind == "guard" ? siteNow() : null, extensions: !!window.gUnifiedExtensions?.getActivePolicies?.().length,
-      active: idOf(tab), panes: panesOf(tab).map(idOf), canBack: gBrowser.canGoBack, popup: popup?.kind || null,
+      active: idOf(tab), panes: panesOf(tab).map(idOf), seam: seamNow(), choice: choosing() && all().filter((t) => canJoin(t) && !isStart(t)).sort((a, b) => b.lastAccessed - a.lastAccessed).map(idOf), canBack: gBrowser.canGoBack, popup: popup?.kind || null,
       accentLight: secret ? "lavender" : get("accentLight"), accentDark: secret ? "lavender" : get("accentDark"), theme: theme(), engine: get("engine"), ask: !Services.prefs.getBoolPref(PLACE, true), folder, ownFolder: ownFolder(), hints: get("hints"), dark: get("dark"), motion: get("motion"), pass: get("pass"), passing: !!more(tab).passing, google: get("google"), ai: get("ai"), favourites: favourites(), quick: quick(), wall: !!Services.prefs.getStringPref(WALL, ""),
       corner: cornerOn, field: isStart(tab) ? field : null, compact: isCompact(), islandKey, starred: starred.has(url), marks: marks.slice(0, 8).map((m) => ({ url: m.url, title: m.title, color: colors.get(hostOf(m.url)) || null })),
       downloads: { shown: loads.fresh, progress: progress() }, tabs: all().map(describe),
@@ -1367,7 +1465,11 @@ Object.assign(velm, (() => {
     window.addEventListener("mousedown", (event) => { if (popup && event.target.ownerDocument == document) closePopup(); }, true);
     const { tabContainer } = gBrowser;
     for (const name of ["TabOpen", "TabClose", "TabMove", "TabShow", "TabHide", "TabPinned", "TabUnpinned", "TabBrowserDiscarded", "TabSplitViewActivate", "TabSplitViewDeactivate", "SplitViewRemoved"]) tabContainer.addEventListener(name, push);
-    tabContainer.addEventListener("TabSelect", () => { if (finding && finding.tab != gBrowser.selectedTab) closeFind(false); translateItself(gBrowser.selectedTab); push(); });
+    tabContainer.addEventListener("TabSelect", () => {
+      putSeam();
+      // Another tab was opened instead of choosing: the empty screen goes.
+      setTimeout(() => { for (const tab of gBrowser.tabs) if (more(tab).choosing && tab.splitview && !tab.splitview.hasActiveTab && !tab.closing && isStart(tab)) gBrowser.removeTab(tab, { animate: false }); });
+       if (finding && finding.tab != gBrowser.selectedTab) closeFind(false); translateItself(gBrowser.selectedTab); push(); });
     tabContainer.addEventListener("TabAttrModified", ({ target, detail }) => {
       if (detail.changed.includes("image")) favicon(target);
       if (detail.changed.some((c) => c == "soundplaying" || c == "muted")) listenTo(target);

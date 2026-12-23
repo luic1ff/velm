@@ -126,6 +126,11 @@ Velm скопирует выбранное к себе. В другом брау
 Свернуть вкладки|Згорнути вкладки|Fold the tabs|Tabs einklappen|Plegar las pestañas|Replier les onglets|Zwiń karty
 Развернуть вкладки|Розгорнути вкладки|Unfold the tabs|Tabs ausklappen|Desplegar las pestañas|Déplier les onglets|Rozwiń karty
 Свернуть или развернуть вкладки сбоку|Згорнути або розгорнути вкладки збоку|Fold or unfold the side tabs|Seitliche Tabs ein- oder ausklappen|Plegar o desplegar las pestañas laterales|Replier ou déplier les onglets latéraux|Zwiń lub rozwiń karty z boku
+Что открыть рядом?|Що відкрити поруч?|What to open beside it?|Was soll daneben öffnen?|¿Qué abrir al lado?|Qu’ouvrir à côté ?|Co otworzyć obok?
+Отменить|Скасувати|Cancel|Abbrechen|Cancelar|Annuler|Anuluj
+Отменить (Esc)|Скасувати (Esc)|Cancel (Esc)|Abbrechen (Esc)|Cancelar (Esc)|Annuler (Échap)|Anuluj (Esc)
+Вкладки|Вкладки|Tabs|Tabs|Pestañas|Onglets|Karty
+Поменять экраны местами|Поміняти екрани місцями|Swap the screens|Bildschirme tauschen|Intercambiar las pantallas|Échanger les écrans|Zamień ekrany miejscami
 `.trim().split("\n")) {
   const row = line.split("|");
   VelmLang.words.set(row[0], row);

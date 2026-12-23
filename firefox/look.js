@@ -359,10 +359,23 @@ const site = http.createServer((ask, reply) => {
       return wide + ' → ' + r[1];
     });
     await step('два экрана', async () => {
-      await open(home + '/left');
-      const r = await run(`cmd('split'); await wait(1300); const p = $$('main', '.pane').map((e) => e.getBoundingClientRect()), b = [...document.querySelectorAll('.split-view-panel-active')].map((e) => e.getBoundingClientRect()).sort((a, c) => a.x - c.x); return [p.length, b.length, ...p.flatMap((x, i) => [x.x - b[i]?.x, x.width - b[i]?.width])].map(Math.round)`);
-      shot('shell-split-light'); assert.deepEqual(r.slice(0, 2), [2, 2]); assert.ok(r.slice(2).every((d) => Math.abs(d) <= 2), 'сдвиги ' + r.slice(2));
-      await run(`cmd('split'); await until(() => $$('main', '.pane').length === 1); gBrowser.removeCurrentTab({ animate: false }); await wait(500)`);
+      // Two tabs, one of them chosen from the cards; then the edge, the places, the way out and a change of mind.
+      const same = "const p = $$('main', '.pane').map((e) => e.getBoundingClientRect()), b = [...document.querySelectorAll('.split-view-panel-active')].map((e) => e.getBoundingClientRect()).sort((a, c) => a.x - c.x); return [p.length, b.length, ...p.flatMap((x, i) => [x.x - b[i]?.x, x.width - b[i]?.width])].map(Math.round)";
+      const check = (r, what) => { assert.deepEqual(r.slice(0, 2), [2, 2], what); assert.ok(r.slice(2).every((d) => Math.abs(d) <= 2), what + ': сдвиги ' + r.slice(2)); };
+      const calm = (r) => assert.deepEqual(r.slice(0, 2), [1, 0], 'после закрытия ' + r);
+      await run("while (gBrowser.tabs.length > 1) gBrowser.removeCurrentTab({ animate: false })");
+      await open(home + '/left'); await run("window.velmPair = gBrowser.selectedTab; gBrowser.selectedTab = gBrowser.addTrustedTab('about:blank'); await wait(300)"); await open(home + '/right');
+      const n = await run("cmd('split'); await until(() => $('main', '.choosing .choice button')); await wait(1100); return [gBrowser.tabs.length, $$('main', '.tabs-side .tab').length, $$('main', '.choice button').length]");
+      assert.deepEqual(n, [3, 2, 1], 'пустой экран не должен быть в списке вкладок'); shot('shell-split-choice'); check(await run(same), 'выбор');
+      const pair = await run("$('main', '.choice button').click(); await wait(1000); return [gBrowser.tabs.length, gBrowser.selectedTab === velmPair, gBrowser.selectedTab.splitview?.tabs.length, document.querySelectorAll('[velm-seam]').length]");
+      assert.deepEqual(pair, [2, true, 2, 0]); shot('shell-split-light'); check(await run(same), 'пара');
+      const wide = await run("const w = velm.parts.main.win, e = $('main', '.seam'), x = e.getBoundingClientRect().x + 4, f = (t, x, b = 1) => e.dispatchEvent(new w.PointerEvent(t, { bubbles: true, clientX: x, clientY: 300, buttons: b, pointerId: 1 })), was = $('main', '.pane').getBoundingClientRect().width; f('pointerdown', x); for (let i = 1; i <= 10; i++) { f('pointermove', x + i * 10); await wait(10); } f('pointerup', x + 100, 0); await wait(500); return $('main', '.pane').getBoundingClientRect().width - was");
+      assert.ok(Math.abs(wide - 100) < 3, 'граница сдвинулась на ' + wide); check(await run(same), 'граница');
+      assert.equal(await run("cmd('swap'); await wait(700); return gBrowser.selectedTab.splitview.tabs[0] === velmPair"), true, 'экраны не поменялись'); check(await run(same), 'обмен');
+      const out = "return [$$('main', '.pane').length, document.querySelectorAll('[velm-seam]').length, gBrowser.tabs.length]";
+      calm(await run("cmd('split'); await wait(1000); " + out));
+      const back = await run("cmd('split'); await wait(900); cmd('unchoose'); await wait(1000); " + out); calm(back); assert.equal(back[2], 2, 'отмена должна убрать пустой экран');
+      await run("gBrowser.removeCurrentTab({ animate: false }); delete window.velmPair; await wait(500)");
     });
     await step('новая вкладка не мерцает, окно берёт цвет сайта', async () => {
       const r = await run(`cmd('new'); const own = document.getElementById(gBrowser.selectedTab.linkedPanel).hasAttribute('velm-start'); await wait(700); gBrowser.removeCurrentTab({ animate: false }); return own`);
@@ -451,12 +464,19 @@ const site = http.createServer((ask, reply) => {
       const mouse = (type, x, y) => { const f = velm.parts.main.el.getBoundingClientRect(); window.synthesizeMouseEvent(type, x + f.x, y + f.y, { button: 0, buttons: type == 'mouseup' ? 0 : 1, clickCount: type == 'mousemove' ? 0 : 1, pressure: 0, inputSource: 1 }, { ignoreRootScrollFrame: true }); };
       const mid = (e) => { const r = e.getBoundingClientRect(); return [r.x + Math.min(60, r.width / 2), r.y + r.height / 2]; };
       const carry = async (from, to) => { const [x, y] = mid(T()[from]), [X, Y] = Array.isArray(to) ? to : mid(T()[to]); mouse('mousedown', x, y); for (let i = 1; i <= 12; i++) { mouse('mousemove', x + (X - x) * i / 12, y + (Y - y) * i / 12); await wait(16); } await wait(260); mouse('mouseup', X, Y); await wait(700); };`;
+    await step('вкладка, брошенная у края страницы, встаёт рядом', async () => {
+      const r = await run(CARRY + `cmd('layout', 'side'); while (gBrowser.tabs.length > 1) gBrowser.removeCurrentTab({ animate: false }); const old = gBrowser.selectedTab; for (const n of 'ABC') gBrowser.addTrustedTab('data:text/html,<title>' + n + '</title>' + n); gBrowser.selectedTab = gBrowser.tabs[1]; gBrowser.removeTab(old); await wait(900);
+        const area = $('main', '#panes').getBoundingClientRect(), pair = () => gBrowser.selectedTab.splitview?.tabs.map((t) => t.label).join('') || gBrowser.selectedTab.label, out = [];
+        await carry(1, [area.right - 60, 500]); await wait(500); out.push(pair()); cmd('split'); await wait(1000); gBrowser.selectedTab = gBrowser.visibleTabs.find((t) => t.label === 'A'); await wait(400);
+        await carry(gBrowser.visibleTabs.findIndex((t) => t.label === 'C'), [area.x + 120, 500]); await wait(500); out.push(pair()); cmd('split'); await wait(1000); out.push($$('main', '.pane').length, document.querySelectorAll('[velm-seam]').length); return out`, ['tabs-side']);
+      assert.deepEqual(r, ['AB', 'CA', 1, 0]);
+    });
     await step('перетаскивание вкладок', async () => {
       const notes = [];
       for (const layout of ['side', 'top']) {
         const r = await run(CARRY + `cmd('layout', args[1]); const old = [...gBrowser.tabs]; for (const n of 'ABCD') gBrowser.addTrustedTab('data:text/html,<title>' + n + '</title>' + n); await wait(1200); old.forEach((t) => gBrowser.removeTab(t)); await wait(900);
           const o = [names()]; await carry(0, 2); o.push(names()); await carry(3, 0); o.push(names());
-          const gone = gBrowser.visibleTabs[1].label; await carry(1, [600, 500]); let w; await until(() => (w = [...Services.wm.getEnumerator('navigator:browser')].find((x) => x != window))?.velm?.parts.main?.ready, 'новое окно'); await wait(600);
+          const gone = gBrowser.visibleTabs[1].label; const area = $('main', '#panes').getBoundingClientRect(); await carry(1, [area.x + area.width / 2, 500]); let w; await until(() => (w = [...Services.wm.getEnumerator('navigator:browser')].find((x) => x != window))?.velm?.parts.main?.ready, 'новое окно'); await wait(600);
           o.push(names().length, w.gBrowser.selectedTab.label == gone); w.close(); await wait(500); window.focus(); return o;`, ['tabs-' + layout, layout]);
         assert.deepEqual(r, ['ABCD', 'BCAD', 'DBCA', 3, true], layout); notes.push(layout);
       }

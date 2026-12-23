@@ -195,6 +195,8 @@ tooltip { appearance: none; padding: 5px 10px; border: 1px solid var(--velm-rule
     #tabbrowser-tabpanels > * { pointer-events: none; }
     #tabbrowser-tabpanels > :not([velm-start]) .browserStack { filter: blur(14px); opacity: .62; }
   }
+  #tabbrowser-tabpanels > [velm-seam] { pointer-events: none; transform-origin: 0 0; }
+  #tabbrowser-tabpanels > [velm-soft]:not([velm-start]) .browserStack { filter: blur(14px); opacity: .62; }
   /* The start page is drawn by the window under it. */
   #tabbrowser-tabpanels > [velm-start] {
     pointer-events: none;
@@ -207,8 +209,11 @@ tooltip { appearance: none; padding: 5px 10px; border: 1px solid var(--velm-rule
   /* Two screens */
   #tabbrowser-tabpanels[splitview] {
     gap: 0;
-    .split-view-panel.split-view-panel-active { margin: 0; flex: 1 1 0; }
-    .split-view-splitter { width: 8px !important; margin: 0 !important; min-width: 0; background: none !important; pointer-events: auto; }
+    .split-view-panel.split-view-panel-active { margin: 0; flex: 1 1 0; min-width: 0; max-width: none; }
+    .split-view-panel.split-view-panel-active[column="0"] { flex: 0 0 calc((100% - 8px) * var(--velm-seam, .5)); }
+    /* The edge between them is drawn and moved by the window underneath (.seam in ui.css). */
+    .split-view-splitter { width: 8px !important; margin: 0 !important; min-width: 0; background: none !important; pointer-events: none; }
+    > .split-view-panel.split-view-panel-active[velm-wide] { position: absolute; inset: 0; }
     .split-view-panel.deck-selected::after { outline: none; }
     .split-view-panel:not(.deck-selected) address-footer { display: none !important; }
   }

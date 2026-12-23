@@ -89,7 +89,7 @@ file, You can obtain one at http://mozilla.org/MPL/2.0/. -->
         <nav class="quick quick-side" aria-label="Быстрые кнопки"></nav>
         <div class="edge" title="Потяните, чтобы изменить ширину. Двойной щелчок свернёт или развернёт вкладки (Ctrl + F10)."></div>
       </aside>
-      <main id="panes"></main>
+      <main id="panes"><div class="seam" aria-hidden="true"></div></main>
     </div>
   </div>
 </template>
@@ -114,6 +114,13 @@ file, You can obtain one at http://mozilla.org/MPL/2.0/. -->
   <p class="only-private">История, cookie и набранный текст исчезнут, когда вы закроете это окно. Скачанные файлы останутся. Сайты и провайдер по-прежнему видят, что вы открываете.</p>
   <nav class="marks" aria-label="Закладки"></nav>
   <div class="wall-tools"><button class="add" data-cmd="wallpaper"><svg><use href="#plus"/></svg><span>Свой фон</span></button><button class="ic change" data-cmd="wallpaper" aria-label="Сменить фон" title="Сменить фон"><svg><use href="#pen"/></svg></button><button class="ic off" data-cmd="wallpaperOff" aria-label="Убрать фон" title="Убрать фон"><svg><use href="#x"/></svg></button></div>
+</template>
+
+<template id="t-choice">
+  <button class="ic unchoose" data-cmd="unchoose" aria-label="Отменить" title="Отменить (Esc)"><svg><use href="#x"/></svg></button>
+  <h2>Что открыть рядом?</h2>
+  <nav class="choice" aria-label="Вкладки"></nav>
+  <div class="ask"><button class="search">Поиск или адрес</button><button class="ic mic" aria-label="Голосовой ввод" title="Голосовой ввод (Ctrl + Shift + Пробел)"><svg><use href="#mic"/></svg></button></div>
 </template>
 
 <template id="t-error">
