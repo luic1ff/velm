@@ -9,19 +9,20 @@
   const NS = 'http://www.w3.org/2000/svg', CHANGE = 60e3, TIRED = 4 * 60e3, DEEP = 12 * 60e3, PEEK = .32, STOP = {};
   let root = null, parts = {}, bits = null;
   let mood = 'sit', before = 'sit', sound = false, secret = false, ducked = false, covered = false, waiting = false, calm = null, swift = false;
+  let festive = false, forced = null, fresh = false; // New Year: see dress()
   let pull = 0, turn = 0, pace = 16, beat = 0, odd = false; // how fast the body goes, softened: a push must not throw the legs and petals over in one frame
   let scene = 0, timer = 0, frame = 0, last = 0, drive = null, since = 0, moved = Date.now(), was = false, did = '';
-  const met = new Set(), dark = matchMedia('(prefers-color-scheme: dark)');
+  const met = new Set();
 
   // ---- springs
   const P = {};
-  const spring = (k, c, ...names) => names.forEach((n) => { P[n] = { x: 0, v: 0, to: 0, k, c, fine: /^(sq|lid|joy|oh|smile|duck|book|mug|phones|rod|sip|page|fish)$/.test(n) ? .002 : .02 }; });
+  const spring = (k, c, ...names) => names.forEach((n) => { P[n] = { x: 0, v: 0, to: 0, k, c, fine: /^(sq|lid|joy|oh|smile|duck|book|mug|phones|rod|spark|sip|warm|page|fish)$/.test(n) ? .002 : .02 }; });
   spring(190, 17, 'y', 'rot', 'sq'); spring(150, 9, 'la', 'lb'); spring(160, 24, 'l1', 'l2'); spring(230, 26, 'ex', 'ey');
   spring(1500, 72, 'lid'); spring(420, 38, 'joy', 'oh', 'smile'); spring(210, 21, 'ax', 'ay', 'bx', 'by'); spring(170, 20, 'duck');
-  spring(240, 22, 'book', 'mug', 'phones', 'rod'); spring(110, 17, 'sip', 'page'); spring(130, 12, 'cast'); spring(120, 9, 'bob', 'swing'); spring(200, 24, 'fish');
-  const HOME = { y: 0, rot: 0, sq: 0, la: 0, lb: 0, l1: 0, l2: 0, ex: 0, ey: 0, lid: 1, joy: 0, oh: 0, smile: 1, ax: 17, ay: 42, bx: 55, by: 42, book: 0, mug: 0, phones: 0, rod: 0, sip: 0, page: 0, cast: 0, bob: 0, swing: 0, fish: 0 };
+  spring(240, 22, 'book', 'mug', 'phones', 'rod', 'spark'); spring(110, 17, 'sip', 'warm', 'page'); spring(130, 12, 'cast'); spring(120, 9, 'bob', 'swing'); spring(200, 24, 'fish');
+  const HOME = { y: 0, rot: 0, sq: 0, la: 0, lb: 0, l1: 0, l2: 0, ex: 0, ey: 0, lid: 1, joy: 0, oh: 0, smile: 1, ax: 17, ay: 42, bx: 55, by: 42, book: 0, mug: 0, phones: 0, rod: 0, spark: 0, sip: 0, warm: 0, page: 0, cast: 0, bob: 0, swing: 0, fish: 0 };
   const POSE = {
-    sit: {}, read: { ax: 21.5, ay: 49, bx: 50.5, by: 49, book: 1, ey: 1.8, smile: .8 }, tea: { mug: 1, bx: 49, by: 42.5 },
+    sit: {}, read: { ax: 21.5, ay: 49, bx: 50.5, by: 49, book: 1, ey: 1.8, smile: .8 }, tea: { mug: 1, bx: 58, by: 43.5 },
     fish: { rod: 1, ax: 19, ay: 42, ex: -1.8, ey: 1 }, music: { phones: 1, smile: 1.3 }, sleep: { lid: 0, la: -30, lb: 32, rot: 4, sq: -.05, ay: 44, by: 44, smile: .6 },
   };
   const TOOL = { read: 'book', tea: 'mug', fish: 'rod', music: 'phones' };
@@ -62,11 +63,19 @@
 
     const sip = v('sip'), page = unit(v('page')), grown = (n) => Math.max(.01, .4 + .6 * n);
     at('a1', v('ax'), v('ay'));
-    at('a2', v('bx') - sip * 7, v('by') - sip * 1.5);
+    // The mug hangs on its handle in his right paw: paw and mug go and turn as one. Warming himself he has it before him in both.
+    const warm = v('warm'), mx = -4 - sip * 8 - warm * 13, my = 2 - sip * 1.5, tip = -20 * sip, turned = tip * Math.PI / 180;
+    at('a2', v('bx') - sip * 8 - warm * 13 + 9 * (Math.cos(turned) - 1), v('by') - sip * 1.5 + 9 * Math.sin(turned), tip);
+    if (festive) { // the cap comes after the head, its pompom after the cap
+      at('hat', 44.5, 25.2, 19 + lean * .7 - lag * .35);
+      at('pom', 11.6 - lean * .12, -3.6 + lag * .16);
+      put('spark', 'opacity', f(unit(v('spark') * 1.6 - .2)));
+      at('spark', v('bx'), v('by'), 0, grown(v('spark')));
+    } else put('spark', 'opacity', 0);
     put('book', 'opacity', f(unit(v('book') * 1.6 - .2)));
     around('book', 36, 52, 0, grown(v('book')), `translate(0 ${f((1 - v('book')) * 5)}) `);
     put('mug', 'opacity', f(unit(v('mug') * 1.6 - .2)));
-    around('mug', 53, 44, 0, grown(v('mug')), `translate(${f(-sip * 10)} ${f(-sip * 1.5)}) `, ` rotate(${f(-20 * sip)} 53 42)`);
+    around('mug', 53, 41.5, tip, grown(v('mug')), `translate(${f(mx)} ${f(my)}) `);
     put('phones', 'opacity', f(unit(v('phones') * 1.5)));
     at('phones', 0, -16 * (1 - v('phones')));
     put('page', 'fill', `color-mix(in srgb,#efe4d0,#fffaf0 ${f(100 * page)}%)`);
@@ -137,6 +146,8 @@
     steam: { d: 'M0 0q-2-2.5 0-5t0-5', class: 'pet-steam' },
     drop: { d: 'M-1.1 0a1.1 1.1 0 0 1 2.2 0 1.1 1.1 0 0 1-2.2 0Z', fill: '#6f9fd8' },
     z: { d: 'M0-4.4h4.2L0 0h4.4', class: 'pet-z' },
+    flake: { d: 'M0-2.6v5.2M-2.250-1.3l4.5 2.6M-2.250 1.3l4.5-2.6', class: 'pet-flake' },
+    glint: { d: 'M-.8 0h1.6M0-.8v1.6', class: 'pet-star' },
   };
   function bit(kind, x, y, dx, dy, ms = 1300) {
     if (still.matches || !root.isConnected) return;
@@ -174,6 +185,29 @@
     go({ lid: 0 });
     setTimeout(() => { if (mood !== 'sleep') go({ lid: 1 }); }, 95);
   }
+  // The lights under the field take turns while something goes on; at rest all of them simply shine.
+  async function twinkle(wait, times) {
+    const row = root.querySelector('.pet-lights').classList;
+    try { for (let i = 0; i < times; i++) { row.toggle('one', !(i % 2)); row.toggle('two', !!(i % 2)); await wait(480); } } finally { row.remove('one', 'two'); }
+  }
+  const rays = () => { let d = ''; for (let i = 0; i < 9; i++) { const a = (i + Math.random()) * Math.PI * 2 / 9, r = 3.5 + Math.random() * 4.5; d += `M${f(4 + Math.cos(a) * 2)} ${f(-15 + Math.sin(a) * 2)}L${f(4 + Math.cos(a) * r)} ${f(-15 + Math.sin(a) * r)}`; } return d; };
+  // Only for New Year, while he sits with empty paws.
+  const FEAST = {
+    snow: async (wait) => {
+      go({ ey: -2.4, la: -10, lb: 10 });
+      for (let i = 0; i < 12; i++) bit('flake', -26 + ((i * 37) % 108), 2 + (i * 7) % 13, (i % 2 ? 5 : -5), 34 + (i * 5) % 12, 2300 + (i * 370) % 1500);
+      const lights = twinkle(wait, 6);
+      await wait(900); go({ ex: -2.4 }); await wait(700); go({ ex: 2.2 }); await wait(600); go({ ex: 0, ey: 0, joy: 1 }); kick({ y: 60 }); await lights; pose();
+    },
+    sparkler: async (wait) => {
+      go({ ex: 2.2, ey: 1.6, rot: 4 }); await wait(300); go({ spark: 1, bx: 58, by: 39, rot: 0, ex: 2.2, ey: -1.2 }); await wait(420);
+      let lit = 0;
+      wave(3600, (k) => { const now = performance.now(); if (now - lit < 50) return; lit = now; put('star', 'd', k < .95 ? rays() : ''); go({ bx: 58 + Math.sin(k * 25) * 1.6, by: 38 + Math.cos(k * 25) * 1.4 }); });
+      const lights = twinkle(wait, 7);
+      for (let i = 0; i < 9; i++) { if (i === 3) go({ joy: 1 }); bit('glint', 62, 23, Math.cos(i * 2.4) * 12, Math.sin(i * 2.4) * 9 + 4, 700); await wait(380); }
+      await lights; put('star', 'd', ''); go({ spark: 0, joy: 0 }); await wait(300); pose();
+    },
+  };
   const ACTS = {
     sit: {
       swing: async (wait) => { wave(2600, (k, e) => { const s = Math.sin(k * Math.PI * 6) * 21 * e; go({ l1: s, l2: -s, rot: s * .09 }); }); await wait(2650); pose(); },
@@ -187,12 +221,12 @@
       laugh: async (wait) => { go({ joy: 1 }); for (let i = 0; i < 3; i++) { kick({ y: 34, sq: -.5 }); await wait(170); } await wait(420); pose(); },
     },
     tea: {
-      steam: async (wait) => { for (let i = 0; i < 3; i++) { bit('steam', 52 + (i % 2) * 5, 34, 0, -8, 1900); await wait(520); } },
+      steam: async (wait) => { for (let i = 0; i < 3; i++) { bit('steam', 48 + (i % 2) * 5, 35, 0, -8, 1900); await wait(520); } },
       sip: async (wait) => {
         go({ ex: 1.8, ey: 1.6 }); await wait(300); go({ sip: 1, rot: -3, ex: 0, ey: 0 }); await wait(520); go({ lid: 0 }); kick({ sq: .4 }); await wait(850);
-        go({ sip: 0, rot: 0 }); await wait(330); go({ lid: 1, joy: 1, la: -12, lb: 12 }); bit('steam', 54, 34, 0, -8, 1900); await wait(1000); pose();
+        go({ sip: 0, rot: 0 }); await wait(330); go({ lid: 1, joy: 1, la: -12, lb: 12 }); bit('steam', 50, 35, 0, -8, 1900); await wait(1000); pose();
       },
-      warm: async (wait) => { go({ ax: 44, ay: 43, ex: 1.5, ey: 1.5 }); await wait(1100); blink(); await wait(500); pose(); },
+      warm: async (wait) => { go({ warm: 1, ax: 29.5, ay: 43.5, ey: 1.8 }); await wait(620); go({ lid: 0, sq: -.03 }); bit('steam', 34, 32, 0, -8, 1900); await wait(420); bit('steam', 39, 32, 0, -8, 1900); await wait(900); go({ lid: 1 }); await wait(260); pose(); },
     },
     fish: {
       bobbing: async (wait) => { for (let i = 0; i < 2; i++) { go({ bob: 2.2 }); await wait(620); go({ bob: -.8 }); await wait(620); } go({ bob: 0 }); },
@@ -218,7 +252,7 @@
   };
   const REST = navigator.hardwareConcurrency > 4 ? 1 : 2; // on a small computer he is lazier
   // What next. No timer at all while nobody could see it.
-  const seen = () => root?.isConnected && !still.matches && !ducked && !covered && window.parent.document.hasFocus();
+  const seen = () => root?.isConnected && !still.matches && !ducked && !covered && root.offsetWidth > 330 && window.parent.document.hasFocus(); // narrower than that ui.css hides him
   function later() {
     clearTimeout(timer);
     if (!seen() || Date.now() - moved > DEEP) return;
@@ -230,8 +264,10 @@
         if (now - since > CHANGE) return change(any(['sit', 'read', 'tea', 'fish'], mood));
       }
       if (Math.random() < .45) blink();
-      did = any(Object.keys(ACTS[mood]), did);
-      act(ACTS[mood][did]);
+      const list = festive && mood === 'sit' ? { ...ACTS.sit, ...FEAST } : ACTS[mood];
+      did = festive && fresh && mood === 'sit' ? 'snow' : any(Object.keys(list), did);
+      if (mood === 'sit') fresh = false;
+      act(list[did]);
     }, (4000 + Math.random() * 6000) * REST);
   }
 
@@ -244,7 +280,7 @@
     if (still.matches || !root?.isConnected || ducked) { mood = next; if (!ducked && root?.isConnected) settle(); return; }
     act(async (wait) => {
       if (from === 'sleep') await getUp(wait);
-      if (TOOL[from]) { go({ [TOOL[from]]: 0, ax: 19, ay: 46, bx: 53, by: 46, ex: 0, ey: 1.5, fish: 0, cast: 0, sip: 0, joy: 0, page: 0 }); await wait(300); }
+      if (TOOL[from]) { go({ [TOOL[from]]: 0, ax: 19, ay: 46, bx: 53, by: 46, ex: 0, ey: 1.5, fish: 0, cast: 0, sip: 0, warm: 0, joy: 0, page: 0 }); await wait(300); }
       mood = next;
       if (next === 'sleep') { await yawn(wait); pose(); return wait(700); }
       if (next === 'music') { go({ ey: -2, la: -20, lb: 20 }); await wait(260); }
@@ -335,11 +371,40 @@
   window.parent.addEventListener('activate', () => { moved = Date.now(); later(); });
   window.velm.on('typed', read);
 
+  // ---- colour. He goes with the window, whatever colour the site beside him has given it. For known hues it was chosen by eye: [hue of the window, his hue, strength, lighter by, cheeks and things]; between two of them he takes the middle.
+  const SHADES = [[20, 47, .11, .07, 'peach'], [42, 83, .1, .1, 'sand'], [156, 163, .085, 0, 'mint'], [192, 212, .075, 0, 'sea'], [214, 250, .095, 0, 'sky'], [262, 297, .105, 0, 'lavender'], [342, 363, .115, .04, 'rose'], [380, 407, .11, .07, 'peach']];
+  let look = null;
+  function color(h, s) {
+    h = ((h % 360) + 360) % 360;
+    if (h < 20) h += 360;
+    const i = SHADES.findIndex((it) => it[0] >= h) || 1, a = SHADES[i - 1], b = SHADES[i], k = (h - a[0]) / (b[0] - a[0]), mix = (n) => a[n] + (b[n] - a[n]) * k;
+    look = { hue: mix(1) % 360, k: mix(2) * Math.min(1, s / .3), up: mix(3), shade: s < .12 ? 'graphite' : (k < .5 ? a : b)[4] };
+    paint();
+  }
+  function paint() {
+    if (!root || !look) return;
+    root.dataset.shade = look.shade;
+    root.style.setProperty('--hue', look.hue.toFixed(1));
+    root.style.setProperty('--k', look.k.toFixed(4));
+    root.style.setProperty('--up', look.up.toFixed(3));
+  }
+
+  // New Year: from 15 December to 14 January he is dressed for it, by the clock of the computer. For checks: VelmPet.dress(true | false | null).
+  function dress(on = forced) {
+    forced = on;
+    const now = new Date(), day = (now.getMonth() + 1) * 100 + now.getDate(), next = forced ?? (day >= 1215 || day <= 114);
+    if (root) root.classList.toggle('festive', next);
+    if (next === festive) return;
+    festive = fresh = next;
+    wake();
+  }
+
   function make() {
     root = document.getElementById('t-pet').content.firstElementChild.cloneNode(true);
     for (const el of root.querySelectorAll('[data-p]')) parts[el.dataset.p] = { el };
     bits = root.querySelector('.pet-bits');
     for (const who of root.querySelectorAll('.pet-who')) { who.addEventListener('click', pat); who.addEventListener('mousemove', stroke); }
+    paint();
   }
 
   // Told about every change of the window. `field` is the field he sits on, none when there is no new tab in sight.
@@ -351,8 +416,7 @@
     covered = !!state.popup && !asking;
     if (secret !== state.private) { secret = state.private; wake(); }
     if (root.nextElementSibling !== field) field.before(root);
-    const shade = state[dark.matches ? 'accentDark' : 'accentLight'];
-    if (root.dataset.shade !== shade) root.dataset.shade = shade;
+    dress();
 
     if (!was) { // from a site to a new tab: on a fresh one he climbs up, on a known one he already sits
       ducked = asking;
@@ -386,5 +450,5 @@
     } else if (shut && !covered) later();
   }
 
-  window.VelmPet = { tell, get mood() { return mood; }, get ducked() { return ducked; }, get busy() { return !!frame; }, change, act: (name) => act(ACTS[mood][name]), enter };
+  window.VelmPet = { tell, color, get mood() { return mood; }, get ducked() { return ducked; }, get busy() { return !!frame; }, change, dress, get festive() { return festive; }, act: (name) => act(ACTS[mood][name] || FEAST[name]), enter };
 })();

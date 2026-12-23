@@ -127,12 +127,21 @@ const site = http.createServer((ask, reply) => {
         // A click: he hops, and no leg may jump from one frame to the next.
         pet.change('sit'); await wait(1800); const turns = []; let film = true; real.call(w, function f() { turns.push(+at('g1').style.transform.split('rotate(')[1].split('deg')[0]); if (film) real.call(w, f); });
         $('main', '.pet-who').dispatchEvent(new w.MouseEvent('click')); await wait(1500); film = false; out.jerk = Math.max(...turns.slice(1).map((v, i) => Math.abs(v - turns[i])));
+        cmd('set', { key: 'accentLight', value: 'rose' }); cmd('set', { key: 'accentDark', value: 'rose' }); await wait(500); out.shade = $('main', '.pet').dataset.shade; cmd('set', { key: 'accentLight', value: 'auto' }); cmd('set', { key: 'accentDark', value: 'auto' }); await wait(400); out.own = $('main', '.pet').dataset.shade;
         cmd('set', { key: 'pet', value: false }); await wait(400); out.off = !$('main', '.pet'); cmd('set', { key: 'pet', value: true }); await wait(400); out.on = !!$('main', '.pet');
         cmd('set', { key: 'motion', value: false }); await wait(500); out.still = !pet.busy && +at('legs').style.opacity === 1; cmd('set', { key: 'motion', value: true }); await wait(300); pet.change('sit'); await wait(1500); return out`);
+      assert.deepEqual([r.shade, r.own], ['rose', 'sea'], 'цвет не вместе с окном');
       assert.ok(r.off && r.on && r.still, JSON.stringify(r));
       assert.ok(r.jerk < 6, 'нога прыгает на ' + r.jerk);
       assert.ok(r.once < 1.2, 'рисуется ' + r.once + ' раз за кадр');
       return r.once.toFixed(2) + ' за кадр';
+    });
+    await step('Росток в новогоднем наряде, и снимает его', async () => {
+      const r = await run(`if (!$('main', '.pane.start')) cmd('new'); await wait(2500); const w = velm.parts.main.win, pet = w.VelmPet, seen = (s) => { const e = $('main', '.pet ' + s); return !!e && w.getComputedStyle(e).display !== 'none' && e.getBoundingClientRect().width > 0; }, out = {};
+        pet.dress(false); await wait(200); out.plain = [seen('.pet-lights'), seen('[data-p=hat]')]; pet.change('sit'); await wait(1800);
+        pet.dress(true); await wait(200); out.feast = [seen('.pet-lights'), seen('[data-p=hat]')]; pet.act('sparkler'); await wait(1500); out.spark = +$('main', '.pet [data-p=spark]').getAttribute('opacity'); out.star = $('main', '.pet [data-p=star]').getAttribute('d').length > 20; await wait(4500);
+        out.end = [+$('main', '.pet [data-p=spark]').getAttribute('opacity'), $('main', '.pet-lights').className, pet.busy]; pet.dress(null); return out`);
+      assert.deepEqual(r, { plain: [false, false], feast: [true, true], spark: 1, star: true, end: [0, 'pet-lights', false] });
     });
     await step('адрес, Назад, вкладки', async () => {
       await run(`cmd('go', args[0]); await until(() => url() === 'http://' + args[0], url());`, [home.slice(7) + '/zero']);

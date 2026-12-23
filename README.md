@@ -48,6 +48,7 @@ Velm is a browser with an interface of its own on top of the Firefox engine: gla
 - **Translation on your computer:** the text of the page is not sent anywhere
 - **No telemetry:** Velm has no servers, accounts or statistics
 - **Smooth motion** at the refresh rate of your screen, tested at 200 Hz
+- **Rostok,** a small sprout who sits on the search field of the new tab: reads, fishes, drinks tea, listens to your music. Can be turned off
 - **Two pages side by side,** private windows, dark mode for sites, developer tools
 - **Seven languages:** English, Русский, Українська, Deutsch, Español, Français, Polski
 

@@ -436,14 +436,14 @@ body.layout-none:not(.at-field) #results button{border-radius:14px}
 .at-field #results{margin:0 8px 8px;max-height:calc(100vh - var(--y) - 58px - 24px)}
 /* Rostok sits on the field of the new tab (pet.js). What is behind the field is cut off at its edge, so he can hide behind clear glass too. */
 .pet{position:relative;flex:none;width:100%;max-width:540px;height:0;z-index:1;pointer-events:none;color:#10242b;fill:currentColor;container-type:inline-size;--hue:212;--k:.075;--up:0;--rosy:#f2a58c;--toy:#e58f6d;--bind:#b9674a}
-/* His whole palette comes from one hue with the same lightness everywhere, so no colour shouts. Cheeks and things in his hands are chosen to go with it. */
-.pet[data-shade=mint]{--hue:163;--k:.085;--rosy:oklch(.81 .1 35)}
-.pet[data-shade=sky]{--hue:250;--k:.095;--rosy:oklch(.81 .1 10)}
-.pet[data-shade=lavender]{--hue:297;--k:.105;--rosy:oklch(.81 .12 348);--toy:oklch(.81 .11 75);--bind:oklch(.62 .1 65)}
-.pet[data-shade=rose]{--hue:3;--k:.115;--up:.04;--rosy:oklch(.56 .17 14);--toy:oklch(.84 .1 85);--bind:oklch(.64 .1 75)}
-.pet[data-shade=peach]{--hue:47;--k:.11;--up:.07;--rosy:oklch(.6 .17 28);--toy:oklch(.62 .08 205);--bind:oklch(.5 .07 205)}
-.pet[data-shade=sand]{--hue:83;--k:.1;--up:.1;--rosy:oklch(.67 .16 40);--toy:oklch(.6 .08 215);--bind:oklch(.49 .07 215)}
-.pet[data-shade=graphite]{--hue:235;--k:.016;--rosy:oklch(.79 .075 30)}
+/* His whole palette comes from one hue (pet.js, color) with the same lightness everywhere, so no colour shouts. Cheeks and things in his hands are chosen to go with it. */
+.pet[data-shade=mint]{--rosy:oklch(.81 .1 35)}
+.pet[data-shade=sky]{--rosy:oklch(.81 .1 10)}
+.pet[data-shade=lavender]{--rosy:oklch(.81 .12 348);--toy:oklch(.81 .11 75);--bind:oklch(.62 .1 65)}
+.pet[data-shade=rose]{--rosy:oklch(.56 .17 14);--toy:oklch(.84 .1 85);--bind:oklch(.64 .1 75)}
+.pet[data-shade=peach]{--rosy:oklch(.6 .17 28);--toy:oklch(.62 .08 205);--bind:oklch(.5 .07 205)}
+.pet[data-shade=sand]{--rosy:oklch(.67 .16 40);--toy:oklch(.6 .08 215);--bind:oklch(.49 .07 215)}
+.pet[data-shade=graphite]{--rosy:oklch(.79 .075 30)}
 .pet svg{position:absolute;right:46px;width:108px;overflow:visible;fill:currentColor;stroke:none}
 .pet-back{bottom:0;height:75px;clip-path:inset(-60px -90px 0)}
 .pet-front{top:0;height:45px}
@@ -453,6 +453,8 @@ body.layout-none:not(.at-field) #results button{border-radius:14px}
 /* An eye is a small picture: a box of this size comes out with square corners. */
 .pet-face i{position:absolute;left:-4px;top:-7px;width:8px;height:14px;background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='8' height='14'%3E%3Cpath fill='%2310242b' d='M1 4a3 3 0 0 1 6 0v6a3 3 0 0 1-6 0Z'/%3E%3C/svg%3E") 0 0/100% 100%;will-change:transform}
 .pet-legs i{position:absolute;left:-4.5px;top:0;width:9px;height:18px;border-radius:4.5px;background:var(--d);transform-origin:50% 0;will-change:transform}
+.pet :is(.pet-b,.pet-d,.pet-l1,.pet-l2,.pet-cheek,.pet-toy,.pet-handle,.pet-cover){transition:fill .5s ease,stroke .5s ease}
+.pet-legs i{transition:background-color .5s ease}
 .pet-who{pointer-events:auto;cursor:pointer}
 .pet-b{fill:light-dark(oklch(calc(.63 + var(--up)) var(--k) var(--hue)),oklch(calc(.71 + var(--up)*.6) var(--k) var(--hue)))}
 .pet{--d:light-dark(oklch(calc(.54 + var(--up)) calc(var(--k)*.95) var(--hue)),oklch(calc(.59 + var(--up)) calc(var(--k)*.95) var(--hue)))}
@@ -469,7 +471,21 @@ body.layout-none:not(.at-field) #results button{border-radius:14px}
 .pet .pet-steam{stroke:var(--on,var(--quiet));stroke-width:1.3}
 .pet .pet-z{stroke:var(--on,var(--ink));stroke-width:1.2;stroke-linejoin:round}
 .pet-ink{fill:var(--on,var(--ink))}
-@container (max-width:330px){.pet :is(svg,.pet-legs,.pet-face){display:none}}
+/* New Year, from the middle of December to the middle of January: a cap, a scarf and lights under the field. Two rows of bulbs, so they can take turns. */
+.pet:not(.festive) :is(.pet-feast,.pet-lights){display:none}
+.pet-red{fill:#d9453f}.pet-red.dark{fill:#b9332f}.pet-fur{fill:#fffaf2;stroke:rgba(16,36,43,.1);stroke-width:.5}
+.pet .pet-stripe{fill:none;stroke:#fffaf2;stroke-width:1.9}
+.pet .pet-stick{fill:none;stroke:#8b949a;stroke-width:1.2;stroke-linecap:round}
+.pet .pet-star{fill:none;stroke:light-dark(#f0a52c,#ffd35c);stroke-width:1;stroke-linecap:round}
+.pet .pet-flake{fill:none;stroke:var(--on,light-dark(#6fa0c8,#eaf4ff));stroke-width:.9;stroke-linecap:round}
+.pet-lights{transition:opacity .15s;position:absolute;left:22px;right:22px;top:57px;height:24px;animation:appear .5s ease-out backwards}
+.pet-lights i{position:absolute;inset:0;transition:opacity .45s ease}
+.pet-lights i:first-child{background:url("data:image/svg+xml,%3Csvg%20xmlns%3D%27http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%27%20width%3D%2796%27%20height%3D%2724%27%3E%3Cpath%20fill%3D%27none%27%20stroke%3D%27%237d8a90%27%20stroke-width%3D%271.2%27%20d%3D%27M0%201Q24%2016%2048%201Q72%2016%2096%201%27%2F%3E%3Cg%20transform%3D%27translate(12%206.5)%20rotate(12)%27%3E%3Ccircle%20cy%3D%276%27%20r%3D%277%27%20fill%3D%27%23e4524a%27%20opacity%3D%27.18%27%2F%3E%3Crect%20x%3D%27-1.5%27%20y%3D%27-1%27%20width%3D%273%27%20height%3D%273%27%20rx%3D%271%27%20fill%3D%27%237d8a90%27%2F%3E%3Cpath%20fill%3D%27%23e4524a%27%20d%3D%27M-2.9%204.5a2.9%202.9%200%200%201%205.8%200c0%202.3-1.3%204.3-2.9%205.5c-1.6-1.2-2.9-3.2-2.9-5.5Z%27%2F%3E%3C%2Fg%3E%3Cg%20transform%3D%27translate(48%201.5)%20rotate(0)%27%3E%3Ccircle%20cy%3D%276%27%20r%3D%277%27%20fill%3D%27%23f2b13c%27%20opacity%3D%27.18%27%2F%3E%3Crect%20x%3D%27-1.5%27%20y%3D%27-1%27%20width%3D%273%27%20height%3D%273%27%20rx%3D%271%27%20fill%3D%27%237d8a90%27%2F%3E%3Cpath%20fill%3D%27%23f2b13c%27%20d%3D%27M-2.9%204.5a2.9%202.9%200%200%201%205.8%200c0%202.3-1.3%204.3-2.9%205.5c-1.6-1.2-2.9-3.2-2.9-5.5Z%27%2F%3E%3C%2Fg%3E%3Cg%20transform%3D%27translate(84%206.5)%20rotate(-12)%27%3E%3Ccircle%20cy%3D%276%27%20r%3D%277%27%20fill%3D%27%234aa3d8%27%20opacity%3D%27.18%27%2F%3E%3Crect%20x%3D%27-1.5%27%20y%3D%27-1%27%20width%3D%273%27%20height%3D%273%27%20rx%3D%271%27%20fill%3D%27%237d8a90%27%2F%3E%3Cpath%20fill%3D%27%234aa3d8%27%20d%3D%27M-2.9%204.5a2.9%202.9%200%200%201%205.8%200c0%202.3-1.3%204.3-2.9%205.5c-1.6-1.2-2.9-3.2-2.9-5.5Z%27%2F%3E%3C%2Fg%3E%3C%2Fsvg%3E") 50% 0/96px 24px round no-repeat}
+.pet-lights i:last-child{background:url("data:image/svg+xml,%3Csvg%20xmlns%3D%27http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%27%20width%3D%2796%27%20height%3D%2724%27%3E%3Cg%20transform%3D%27translate(30%208)%20rotate(-4)%27%3E%3Ccircle%20cy%3D%276%27%20r%3D%277%27%20fill%3D%27%2357b36a%27%20opacity%3D%27.18%27%2F%3E%3Crect%20x%3D%27-1.5%27%20y%3D%27-1%27%20width%3D%273%27%20height%3D%273%27%20rx%3D%271%27%20fill%3D%27%237d8a90%27%2F%3E%3Cpath%20fill%3D%27%2357b36a%27%20d%3D%27M-2.9%204.5a2.9%202.9%200%200%201%205.8%200c0%202.3-1.3%204.3-2.9%205.5c-1.6-1.2-2.9-3.2-2.9-5.5Z%27%2F%3E%3C%2Fg%3E%3Cg%20transform%3D%27translate(66%208)%20rotate(4)%27%3E%3Ccircle%20cy%3D%276%27%20r%3D%277%27%20fill%3D%27%23c67bd0%27%20opacity%3D%27.18%27%2F%3E%3Crect%20x%3D%27-1.5%27%20y%3D%27-1%27%20width%3D%273%27%20height%3D%273%27%20rx%3D%271%27%20fill%3D%27%237d8a90%27%2F%3E%3Cpath%20fill%3D%27%23c67bd0%27%20d%3D%27M-2.9%204.5a2.9%202.9%200%200%201%205.8%200c0%202.3-1.3%204.3-2.9%205.5c-1.6-1.2-2.9-3.2-2.9-5.5Z%27%2F%3E%3C%2Fg%3E%3C%2Fsvg%3E") 50% 0/96px 24px round no-repeat}
+.asking .pet-lights{opacity:0}
+.pet.festive~:is(.marks,.only-private){margin-top:32px}
+.pet-lights.one i:last-child,.pet-lights.two i:first-child{opacity:.45}
+@container (max-width:330px){.pet :is(svg,.pet-legs,.pet-face,.pet-lights){display:none}}
 .pane.asking .ask{visibility:hidden;transition:visibility 0s .18s} /* the open field comes up over it and melts back into it */
 .still .pane.asking .ask{transition:none!important}
 .ask{position:relative;flex:none}

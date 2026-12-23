@@ -117,6 +117,7 @@ file, You can obtain one at http://mozilla.org/MPL/2.0/. -->
 </template>
 
 <template id="t-pet"><div class="pet" aria-hidden="true">
+  <div class="pet-lights"><i></i><i></i></div>
   <svg class="pet-back" viewBox="0 0 72 50"><g class="pet-who"><path data-p="rod" class="pet-rod"/><g data-p="body">
     <path data-p="la" class="pet-l1" d="M24.8 8.9c5.75 1.15 8.05 6.9 9.2 16.1C28.25 22.7 24.8 16.95 24.8 8.9Z"/>
     <path data-p="lb" class="pet-l2" d="M46.2 8.9c-1.15 6.9-3.45 11.5-9.5 15.5C36.7 16.95 40.45 11.2 46.2 8.9Z"/>
@@ -128,9 +129,11 @@ file, You can obtain one at http://mozilla.org/MPL/2.0/. -->
     <path data-p="arcs" class="pet-line" stroke-width="1.7"/><path data-p="mouth" class="pet-line" stroke-width="1.4"/><ellipse data-p="oh" cx="36" cy="44"/>
     <g data-p="shades"><path d="M23.5 33.6h11.5c0 5.6-1.9 8-5.8 8s-5.7-2.4-5.7-8ZM37 33.6h11.5c0 5.6-1.8 8-5.7 8s-5.8-2.4-5.8-8Z"/><path class="pet-line" stroke-width="1.6" d="M18.5 33.2q17.5 1.2 35 0"/><path d="M26 35.7h3M39.5 35.7h3" fill="none" stroke="#fff" stroke-opacity=".5" stroke-width="1.1" stroke-linecap="round"/></g>
     <g data-p="phones"><path class="pet-band" d="M17 37c0-22 38-22 38 0"/><path class="pet-toy" d="M12.5 36.5a3.5 3.5 0 0 1 7 0v5a3.5 3.5 0 0 1 -7 0Z"/><path class="pet-toy" d="M52.5 36.5a3.5 3.5 0 0 1 7 0v5a3.5 3.5 0 0 1 -7 0Z"/></g>
+    <g class="pet-feast"><path d="M17.7 44.9Q36 50.3 54.3 44.9L53.7 48.7Q36 54 18.3 48.7Z" class="pet-red"/><path d="M27.5 47.5l-.6 3.6M44.5 47.5l.6 3.6M36 48.4v4" class="pet-stripe"/><path d="M20.6 47.2l5 .6-.6 6h-5Z" class="pet-red dark"/></g>
+    <g class="pet-feast"><g data-p="hat"><path d="M-7.2-1C-7-9-2-14.6 5-14.2c5 .4 8 4 8.2 8.7L10-5.2C9.2-7.4 8.3-8.2 7-8.4 7.4-5.5 7.3-3 7.2-1Z" class="pet-red"/><rect x="-8.6" y="-2.7" width="17.2" height="5" rx="2.5" class="pet-fur"/><circle data-p="pom" r="2.9" class="pet-fur"/></g></g>
     <g data-p="book"><path d="M36 44.5c-4-2.5-9-2.5-14-1.5v11c5-1 10-1 14 1.5 4-2.5 9-2.5 14-1.5V43c-5-1-10-1-14 1.5Z" class="pet-cover"/><path d="M36 45c4-2.2 8-2.2 12.5-1.4v9C44 52 40 52 36 54.5Z" fill="#efe4d0"/><path data-p="page" d="M0 0c4-2.2 8-2.2 12.5-1.4v9C8 7 4 7 0 9.5Z"/></g>
-    <g data-p="mug"><path d="M59 39.5h2.5a3 3 0 0 1 0 6H59" class="pet-handle"/><path d="M49 36.5h11v8a4 4 0 0 1-4 4h-3a4 4 0 0 1-4-4Z" class="pet-toy"/></g>
-    <path data-p="a1" class="pet-d" d="M-3.5 -1.5a3.5 3.5 0 0 1 7 0v3a3.5 3.5 0 0 1 -7 0Z"/><path data-p="a2" class="pet-d" d="M-3.5 -1.5a3.5 3.5 0 0 1 7 0v3a3.5 3.5 0 0 1 -7 0Z"/>
+    <g data-p="spark"><path d="M0 3L4-15" class="pet-stick"/><path data-p="star" class="pet-star"/><circle cx="4" cy="-15" r="1.6" fill="#fff6d8"/></g><path data-p="a2" class="pet-d" d="M-3.5 -1.5a3.5 3.5 0 0 1 7 0v3a3.5 3.5 0 0 1 -7 0Z"/><g data-p="mug"><path d="M59 39.5h2.5a3 3 0 0 1 0 6H59" class="pet-handle"/><path d="M49 36.5h11v8a4 4 0 0 1-4 4h-3a4 4 0 0 1-4-4Z" class="pet-toy"/></g>
+    <path data-p="a1" class="pet-d" d="M-3.5 -1.5a3.5 3.5 0 0 1 7 0v3a3.5 3.5 0 0 1 -7 0Z"/>
   </g></g></svg>
   <div class="pet-legs" data-p="legs"><i data-p="g1"></i><i data-p="g2"></i></div>
   <svg class="pet-front" viewBox="0 50 72 30"><g data-p="tackle"><path data-p="line" class="pet-string"/><circle data-p="float" r="2.8" class="pet-toy"/><g data-p="catch"><path d="M0-1c3.5 1.5 3.5 7 0 9.5-3.5-2.5-3.5-8 0-9.5Z" fill="#6f9fd8"/><path d="M0 7.5 3 11.5h-6Z" fill="#5585c0"/><circle cx="-.9" cy="2" r=".7"/></g></g><g class="pet-bits"></g></svg>

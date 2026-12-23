@@ -1174,6 +1174,7 @@ function tint(hex) {
   const [h, s] = own || (hex ? rgbToHsl(hex) : [192, 0.3]);
   hue += ((Math.round(h) - hue) % 360 + 540) % 360 - 180; // the short way round the circle
   document.documentElement.style.setProperty('--h', hue);
+  if (part === 'main') window.VelmPet.color(h, s);
   document.documentElement.style.setProperty('--s', Math.round(Math.min(s, 0.55) * 100) + '%');
   if (part === 'main') send('tint', { h: hue, s: Math.round(Math.min(s, 0.55) * 100) + '%', own: !!own });
 }
