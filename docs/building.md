@@ -39,7 +39,7 @@ You need Windows 10 or 11 (64-bit), about 15 GB of free space, Node.js and [Mozi
 
 ```powershell
 node firefox\pack.js C:\mozilla-source\velm\obj-velm\dist\bin C:\velm-out\program
-node firefox\setup.js C:\velm-out\program C:\velm-out\VelmSetup.exe
+node firefox\setup.js C:\velm-out\program C:\velm-out
 ```
 
 ## Checks

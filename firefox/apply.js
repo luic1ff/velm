@@ -58,7 +58,7 @@ const PREFS = {
   'sidebar.revamp': false, 'sidebar.verticalTabs': false, 'browser.tabs.splitView.enabled': true, 'browser.tabs.closeWindowWithLastTab': false, 'browser.newtab.preload': false, 'browser.download.alwaysOpenPanel': false, 'browser.download.panel.shown': true, // otherwise the first download of a profile brings out the panel of Firefox
   'velm.quick': 'bookmarks,history,downloads,settings', 'velm.background': '',
   'browser.tabs.hoverPreview.enabled': false, 'browser.toolbars.bookmarks.visibility': 'never', 'privacy.trackingprotection.enabled': true,
-  'velm.layout': 'side', 'velm.language': 'auto', 'velm.engine': 'google', 'velm.motion': true, 'velm.pass': true, 'velm.live': true, 'velm.google': true, 'velm.ai': true, 'velm.hints': true, 'velm.dark': false,
+  'velm.layout': 'side', 'velm.side.width': 216, 'velm.side.narrow': false, 'velm.side.peek': false, 'velm.tabs.mark': 'icons', 'velm.language': 'auto', 'velm.engine': 'google', 'velm.motion': true, 'velm.pass': true, 'velm.live': true, 'velm.google': true, 'velm.ai': true, 'velm.hints': true, 'velm.dark': false,
   // The page is translated by the engine, the card for it is Velm's own.
   'browser.translations.automaticallyPopup': false, 'velm.translate.always': '',
   'velm.favourites': 'account,search,maps,youtube,play,mail,meet,contacts,drive', 'widget.windows.mica': true, 'widget.windows.mica.toplevel-backdrop': 2,
@@ -153,7 +153,7 @@ require('./dress.js')(['browser', 'toolkit', 'security/manager'].map((name) => p
 // ---- parts of Firefox which Velm does not have are not even started
 const lean = require('./lean.js');
 const remake = (name, change) => { const file = path.join(source, name), old = fs.readFileSync(file, 'utf8'), next = change(old); if (next !== old) fs.writeFileSync(file, next); };
-remake('browser/components/BrowserComponents.manifest', (text) => lean.manifest(text).text);
+lean.trim(['browser/components', 'toolkit/components/telemetry', 'toolkit/profile'].map((name) => path.join(source, name)));
 remake('toolkit/components/processsingleton/CustomElementsListener.sys.mjs', lean.listener);
 
 // ---- a new profile starts without the bookmarks of Mozilla

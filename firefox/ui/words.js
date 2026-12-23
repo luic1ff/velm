@@ -109,6 +109,23 @@ Velm скопирует выбранное к себе. В другом брау
 Выбрать картинку|Вибрати зображення|Choose a picture|Bild auswählen|Elegir una imagen|Choisir une image|Wybierz obraz
 Картинка остаётся на этом компьютере|Зображення залишається на цьому комп’ютері|The picture stays on this computer|Das Bild bleibt auf diesem Computer|La imagen se queda en este ordenador|L’image reste sur cet ordinateur|Obraz pozostaje na tym komputerze
 Не получилось открыть картинку. Попробуйте другую.|Не вдалося відкрити зображення. Спробуйте інше.|Could not open the picture. Try another one.|Das Bild konnte nicht geöffnet werden. Versuchen Sie ein anderes.|No se pudo abrir la imagen. Prueba con otra.|Impossible d’ouvrir l’image. Essayez-en une autre.|Nie udało się otworzyć obrazu. Spróbuj innego.
+Папка для файлов|Папка для файлів|Folder for files|Ordner für Dateien|Carpeta para archivos|Dossier des fichiers|Folder na pliki
+Выбрать папку|Вибрати папку|Choose folder|Ordner wählen|Elegir carpeta|Choisir un dossier|Wybierz folder
+Обычная|Звичайна|Default|Standard|Predeterminada|Par défaut|Domyślny
+Иначе всё попадает в папку, выбранную выше|Інакше все потрапляє до папки, вибраної вище|Otherwise they go to the folder chosen above|Sonst landet alles im oben gewählten Ordner|Si no, van a la carpeta elegida arriba|Sinon, tout va dans le dossier choisi ci-dessus|W przeciwnym razie trafiają do folderu wybranego powyżej
+В эту папку нельзя сохранять. Выберите другую.|До цієї папки не можна зберігати. Виберіть іншу.|Files cannot be saved to this folder. Please choose another one.|In diesem Ordner kann nicht gespeichert werden. Bitte einen anderen wählen.|No se puede guardar en esta carpeta. Elija otra.|Impossible d’enregistrer dans ce dossier. Choisissez-en un autre.|W tym folderze nie można zapisywać. Wybierz inny.
+Отметки вкладок|Позначки вкладок|Tab markers|Tab-Markierungen|Marcas de las pestañas|Repères des onglets|Oznaczenia kart
+Значки сайтов|Значки сайтів|Site icons|Website-Symbole|Iconos de sitios|Icônes des sites|Ikony stron
+Точки|Крапки|Dots|Punkte|Puntos|Points|Kropki
+Узкая полоска вкладок|Вузька смужка вкладок|Narrow tab strip|Schmale Tab-Leiste|Tira estrecha de pestañas|Barre d’onglets étroite|Wąski pasek kart
+Ширину можно менять и мышью: потяните край панели|Ширину можна змінювати й мишею: потягніть край панелі|You can also drag the edge of the panel to change its width|Die Breite lässt sich auch durch Ziehen am Rand ändern|También puede arrastrar el borde del panel para cambiar el ancho|Vous pouvez aussi faire glisser le bord du panneau|Szerokość można też zmienić, przeciągając krawędź panelu
+Раскрывать полоску под курсором|Розкривати смужку під курсором|Open the strip under the cursor|Leiste unter dem Mauszeiger öffnen|Abrir la tira al pasar el cursor|Ouvrir la barre au survol|Rozwijaj pasek pod kursorem
+Иначе рядом со значком видна карточка с названием|Інакше поруч зі значком видно картку з назвою|Otherwise a card with the title shows beside the icon|Sonst erscheint neben dem Symbol eine Karte mit dem Titel|Si no, junto al icono aparece una tarjeta con el título|Sinon, une carte avec le titre s’affiche à côté de l’icône|W przeciwnym razie obok ikony widać kartę z tytułem
+Потяните, чтобы изменить ширину. Двойной щелчок свернёт или развернёт вкладки (Ctrl + F10).|Потягніть, щоб змінити ширину. Подвійне клацання згорне або розгорне вкладки (Ctrl + F10).|Drag to change the width. Double-click to fold or unfold the tabs (Ctrl + F10).|Ziehen ändert die Breite. Doppelklick klappt die Tabs ein oder aus (Strg + F10).|Arrastre para cambiar el ancho. Doble clic para plegar o desplegar las pestañas (Ctrl + F10).|Faites glisser pour changer la largeur. Double-cliquez pour replier ou déplier les onglets (Ctrl + F10).|Przeciągnij, aby zmienić szerokość. Dwukrotne kliknięcie zwija lub rozwija karty (Ctrl + F10).
+Оставить развёрнутыми (Ctrl + F10)|Залишити розгорнутими (Ctrl + F10)|Keep unfolded (Ctrl + F10)|Ausgeklappt lassen (Strg + F10)|Mantener desplegadas (Ctrl + F10)|Garder dépliés (Ctrl + F10)|Pozostaw rozwinięte (Ctrl + F10)
+Свернуть вкладки|Згорнути вкладки|Fold the tabs|Tabs einklappen|Plegar las pestañas|Replier les onglets|Zwiń karty
+Развернуть вкладки|Розгорнути вкладки|Unfold the tabs|Tabs ausklappen|Desplegar las pestañas|Déplier les onglets|Rozwiń karty
+Свернуть или развернуть вкладки сбоку|Згорнути або розгорнути вкладки збоку|Fold or unfold the side tabs|Seitliche Tabs ein- oder ausklappen|Plegar o desplegar las pestañas laterales|Replier ou déplier les onglets latéraux|Zwiń lub rozwiń karty z boku
 `.trim().split("\n")) {
   const row = line.split("|");
   VelmLang.words.set(row[0], row);

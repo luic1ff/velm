@@ -106,13 +106,14 @@ Object.assign(velm, (() => {
   const SETTINGS = {
     layout: ["velm.layout", ["side", "top", "none"]], language: ["velm.language", ["auto", "ru", "uk", "en", "de", "es", "fr", "pl"]], engine: ["velm.engine", ["google", "duckduckgo"]],
     accentLight: ["velm.accent.light", ACCENTS], accentDark: ["velm.accent.dark", ACCENTS],
+    mark: ["velm.tabs.mark", ["icons", "dots"]], narrow: ["velm.side.narrow", YES], peek: ["velm.side.peek", YES],
     motion: ["velm.motion", YES], pass: ["velm.pass", YES], live: ["velm.live", YES], google: ["velm.google", YES], ai: ["velm.ai", YES], hints: ["velm.hints", YES],
     shield: ["privacy.trackingprotection.enabled", YES], dark: ["velm.dark", YES], renew: ["velm.update.auto", YES],
   };
   const THEME = "ui.systemUsesDarkTheme", PLACE = "browser.download.useDownloadDir";
   const get = (key) => {
     const [name, values] = SETTINGS[key];
-    const value = values == YES ? Services.prefs.getBoolPref(name, key != "dark") : Services.prefs.getStringPref(name, values[0]);
+    const value = values == YES ? Services.prefs.getBoolPref(name, !["dark", "narrow", "peek"].includes(key)) : Services.prefs.getStringPref(name, values[0]);
     return values.includes(value) ? value : values[0];
   };
   const theme = () => (Services.prefs.prefHasUserValue(THEME) ? (Services.prefs.getIntPref(THEME) ? "dark" : "light") : "system");
@@ -177,6 +178,27 @@ Object.assign(velm, (() => {
   const isStart = (tab) => EMPTY.test(urlOf(tab)) && (!(tab.hasAttribute("busy") && urlOf(tab) == "about:blank") || !!more(tab).fresh);
   const colors = new Map(); // host → colour of its icon
 
+  // Icons of sites. They are long strings, so the interface gets each of them once and then knows it by its number.
+  const icons = new Map(), iconAt = new Map(); // icon → number, host → number
+  let nextIcon = 1;
+  function iconOf(tab, url) {
+    const data = gBrowser.getIcon(tab) || tab.getAttribute("image") || "", host = hostOf(url);
+    if (!/^(data:image|https?:|moz-remote-image:|page-icon:)/.test(data)) return (/^https?:/.test(url) && iconAt.get(host)) || 0; // a site seen before keeps its icon while the page is on its way
+    let n = icons.get(data);
+    if (!n) {
+      if (icons.size > 300) { // of the sites that are long gone
+        const used = new Set(gBrowser.tabs.map((t) => icons.get(gBrowser.getIcon(t) || t.getAttribute("image"))));
+        for (const [text, k] of icons) if (!used.has(k)) icons.delete(text);
+        for (const [h, k] of iconAt) if (!used.has(k)) iconAt.delete(h);
+      }
+      icons.set(data, (n = nextIcon++));
+      for (const part of WITH_TABS) velm.emit(part, "icon", { n, data });
+    }
+    iconAt.set(host, n);
+    return n;
+  }
+  const WITH_TABS = ["main", "overlay", "side"];
+
   function hostOf(url) {
     try { const u = new URL(url); return u.host.replace(/^www\./, "") || url; } catch { return url; }
   }
@@ -193,6 +215,7 @@ Object.assign(velm, (() => {
     const start = isStart(tab), url = start ? null : urlOf(tab);
     return {
       id: idOf(tab), url, host: url == "about:blank" && tab.hasAttribute("busy") ? showHost(more(tab).going || "") : url ? showHost(url) : "", title: start ? "" : tab.label, color: url ? colors.get(hostOf(url)) || null : null, theme: url && more(tab).theme?.host == hostOf(url) ? more(tab).theme.color : null,
+      icon: url ? iconOf(tab, url) : 0, sound: !!tab.soundPlaying && !tab.muted,
       asleep: !tab.linkedPanel || tab.hasAttribute("pending"), loading: tab.hasAttribute("busy") && !start, error: null, blocked: 0,
     };
   }
@@ -212,6 +235,7 @@ Object.assign(velm, (() => {
     return tab;
   }
   function load(browser, url, schemeless = false) {
+    if (/^about:(newtab|home)$/i.test(url)) url = velm.START; // the page of Firefox is not in the program
     const options = { triggeringPrincipal: Services.scriptSecurityManager.getSystemPrincipal() }, tab = gBrowser.getTabForBrowser(browser);
     if (tab) { more(tab).fresh = false; more(tab).going = url; }
     // The engine tries https first and comes back to http by itself only if it knows that nobody typed "https".
@@ -621,6 +645,21 @@ Object.assign(velm, (() => {
     return new Promise((done) => picker.open((result) => done(result == Ci.nsIFilePicker.returnOK ? picker.file.path : "")));
   }
 
+  // Where files are saved. Until a person chooses, it is the folder Windows itself calls "Downloads", also when it was moved to another disk.
+  const FOLDER = "browser.download.dir", KIND = "browser.download.folderList";
+  let folder = "";
+  const ownFolder = () => Services.prefs.getIntPref(KIND, 1) == 2;
+  async function readFolder() {
+    folder = await lazy.Downloads.getPreferredDownloadsDirectory();
+    push();
+  }
+  async function pickFolder() {
+    const picker = Cc["@mozilla.org/filepicker;1"].createInstance(Ci.nsIFilePicker);
+    picker.init(window.browsingContext, say("Папка для файлов"), Ci.nsIFilePicker.modeGetFolder);
+    try { picker.displayDirectory = await IOUtils.getDirectory(folder); } catch { /* that disk is not there now */ }
+    return new Promise((done) => picker.open((result) => done(result == Ci.nsIFilePicker.returnOK ? picker.file.path : "")));
+  }
+
   // ---- popups
   let popup = null, field = null, section = "", secret = false, showTimer = 0, hideTimer = 0, stopped = 0;
   const { parts } = velm;
@@ -848,6 +887,16 @@ Object.assign(velm, (() => {
       path ||= await pickPicture();
       if (path) try { await takeWall(path); } catch (e) { console.error("velm: background", e); Services.prompt.alert(window, "Velm", say("Не получилось открыть картинку. Попробуйте другую.")); }
     },
+    folder: async (path) => {
+      path ||= await pickFolder();
+      if (!path) return;
+      // A folder one may not write to would only fail later, in the middle of a download.
+      const probe = PathUtils.join(path, `velm-${Date.now()}.tmp`);
+      try { await IOUtils.writeUTF8(probe, ""); await IOUtils.remove(probe); } catch { Services.prompt.alert(window, "Velm", say("В эту папку нельзя сохранять. Выберите другую.")); return; }
+      Services.prefs.setStringPref(FOLDER, path);
+      Services.prefs.setIntPref(KIND, 2);
+    },
+    folderOff: () => { Services.prefs.clearUserPref(KIND); Services.prefs.clearUserPref(FOLDER); },
     wallpaperOff: () => { Services.prefs.clearUserPref(WALL); for (const soft of [false, true]) IOUtils.remove(wallFile(soft), { ignoreAbsent: true }).catch(console.error); },
     quick: (name) => { const on = quick(); Services.prefs.setStringPref("velm.quick", QUICK.filter((n) => (n == name) != on.includes(n)).join(",")); },
     dark: () => { closePopup(); set({ key: "dark", value: !get("dark") }); },
@@ -878,7 +927,13 @@ Object.assign(velm, (() => {
     sunk: () => { if (!islandWanted()) { liveUntil = 0; placeIsland(); } },
     pick: (id) => { closePopup(); const tab = tabOf(id); if (tab) gBrowser.selectedTab = tab; },
     close: (id) => { const tab = tabOf(id); if (tab) gBrowser.removeTab(tab, { animate: false }); },
-    new: () => { closePopup(); openTab(); },
+    // One empty tab is enough: if there is one already, it is shown, and in front of it the search opens.
+    new: () => {
+      const tab = gBrowser.selectedTab, empty = isStart(tab) ? tab : all().find((t) => isStart(t) && !t.splitview && !t.pinned);
+      if (empty == tab && popup?.kind == "palette") return;
+      closePopup();
+      if (!empty) openTab(); else if (empty == tab) editAddress(); else gBrowser.selectedTab = empty;
+    },
     go: (text) => { closePopup(); go(text); focusPage(); },
     goNew: (text) => { closePopup(); go(text, openTab()); focusPage(); },
     back: () => { if (gBrowser.canGoBack) gBrowser.goBack(); },
@@ -921,6 +976,38 @@ Object.assign(velm, (() => {
     sleepOthers: () => { closePopup(); for (const tab of all()) if (tab.linkedPanel && !busy(tab)) gBrowser.discardBrowser(tab, { forceDiscard: true }); push(); },
     reopen: () => { closePopup(); window.undoCloseTab?.(); if (!window.undoCloseTab) ChromeUtils.importESModule("moz-src:///browser/components/sessionstore/SessionWindowUI.sys.mjs").SessionWindowUI.undoCloseTab(window); },
     shield: () => set({ key: "shield", value: !get("shield") }),
+    // The width of the tabs at the side. While the edge is moving, the page is only shown narrower or wider, soft: it is laid out anew once, at the end.
+    edge: ({ at, done, width, narrow }) => {
+      const root = document.documentElement, box = document.getElementById("browser");
+      if (!(at >= 0 && at < 2000)) return;
+      clearTimeout(edging);
+      if (!done) {
+        if (!root.hasAttribute("velm-edging")) { root.setAttribute("velm-edging", ""); pageWidth = box.clientWidth; }
+        const by = at - sideAt;
+        // It slides along with the edge. To fill a wider place it is stretched in a few steps, not in every frame: a new scale means a new blur, and frames came late.
+        const wide = by < 0 ? Math.ceil((pageWidth - by) / pageWidth / 0.04) * 0.04 : 1;
+        box.style.transform = `translateX(${by}px) scaleX(${wide})`;
+        box.style.clipPath = `inset(0 ${pageWidth - (pageWidth - by) / wide}px 0 0 round 14px)`;
+        return;
+      }
+      sideAt = at;
+      root.style.setProperty("--velm-side", at + "px");
+      box.style.transform = box.style.clipPath = "";
+      if (width) Services.prefs.setIntPref("velm.side.width", Math.round(width));
+      if (typeof narrow == "boolean") Services.prefs.setBoolPref("velm.side.narrow", narrow);
+      edging = setTimeout(() => root.removeAttribute("velm-edging"), 160); // the page has taken its new size by then
+    },
+    fold: () => { if (get("layout") == "side" && !velm.single) { closePopup(); hideSide(); set({ key: "narrow", value: !get("narrow") }); } },
+    peek: (on) => (on ? showSide() : hideSide()),
+    // The card with the name of the tab under the cursor, beside its icon.
+    hint: (what) => {
+      const { side } = parts;
+      if (!side?.ready || peeking) return;
+      if (what) { if (popup || get("layout") != "side" || !get("narrow")) return; side.el.style.width = "400px"; side.el.toggleAttribute("hint", true); }
+      velm.emit("side", "hint", what);
+    },
+    hinted: () => parts.side?.el.removeAttribute("hint"),
+    peeked: () => { if (!peeking) parts.side?.el.removeAttribute("shown"); },
     layout: (name) => { closePopup(); set({ key: "layout", value: name }); },
     address: editAddress,
     // The shield for the site in front only. Some sites do not work without their ads.
@@ -972,6 +1059,7 @@ Object.assign(velm, (() => {
   }
   const KEYS = {
     ctrl: {
+      F10: () => commands.fold(),
       Backslash: () => commands.split(), KeyF: openFind, KeyG: () => { if (finding) seek({ text: finding.text }); else openFind(); }, KeyD: commands.star, KeyH: () => openPopup("library", "history"), KeyJ: () => openPopup("library", "downloads"), Comma: () => openPopup("library", "settings"),
       KeyK: () => openPopup("palette"), KeyL: editAddress, KeyT: commands.new, KeyW: () => gBrowser.removeCurrentTab({ animate: false }), Tab: () => commands.step(1), KeyR: () => gBrowser.selectedBrowser.reload(),
     },
@@ -1048,8 +1136,35 @@ Object.assign(velm, (() => {
     el.toggleAttribute("shown", shown);
     if (shown && !was) velm.emit("island", "shown");
   }
+  // ---- the narrow strip of tabs at the side: under the cursor the whole panel comes out over the page
+  const WIDTH = 216, sideWidth = () => Math.max(180, Math.min(360, Services.prefs.getIntPref("velm.side.width", WIDTH)));
+  let edging = 0, sideAt = WIDTH, pageWidth = 0, peeking = false, peekTimer = 0;
+  const canPeek = () => get("layout") == "side" && get("narrow") && get("peek") && !velm.single && !popup;
+  function showSide() {
+    clearTimeout(peekTimer);
+    peekTimer = 0;
+    if (peeking || !canPeek() || !parts.side?.ready) return;
+    peeking = true;
+    const { el } = parts.side;
+    velm.emit("side", "hint", null);
+    el.style.width = sideWidth() + 16 + 24 + "px";
+    velm.emit("side", "rise", parts.main.win.document.querySelector(".tabs-side").scrollTop);
+    el.toggleAttribute("shown", true);
+    pushNow();
+  }
+  function hideSide() {
+    clearTimeout(peekTimer);
+    peekTimer = 0;
+    if (!peeking) return;
+    peeking = false;
+    velm.emit("side", "sink");
+  }
   // The cursor opens the island and brings out the window buttons.
-  function onMove(x, y) {
+  function onMove(x, y, buttons) {
+    if (peeking) {
+      const out = !buttons && (x > sideWidth() + 24 || y < 40);
+      if (!out) { clearTimeout(peekTimer); peekTimer = 0; } else peekTimer ||= setTimeout(hideSide, 160);
+    }
     if (get("layout") != "none") return;
     const now = Date.now(), r = parts.island.el.getBoundingClientRect();
     if (x >= r.x && x < r.right && y >= r.y) islandUntil = Math.max(islandUntil, now + 500);
@@ -1100,9 +1215,9 @@ Object.assign(velm, (() => {
 
   // ---- feedback: goes only when the person sends it, without cookies, and only what the form shows. The address comes with the program, a profile cannot change it.
   const fixedPref = (name) => Services.prefs.getDefaultBranch("velm.feedback.").getStringPref(name, "");
-  let build = ""; // of Velm itself: the engine keeps its number for a long time
-  IOUtils.readJSON(PathUtils.join(Services.dirsvc.get("GreD", Ci.nsIFile).path, "velm.json")).then((it) => { build = ` (${it.build})`; }, () => {});
-  const aboutHere = () => `Velm ${Services.appinfo.version}${build}, Windows ${Services.sysinfo.getProperty("version")} (${Services.sysinfo.getProperty("build")}), ${VelmLang.current}`;
+  let named = Services.appinfo.version, build = ""; // of Velm itself: the engine keeps its number for a long time
+  IOUtils.readJSON(PathUtils.join(Services.dirsvc.get("GreD", Ci.nsIFile).path, "velm.json")).then((it) => { build = ` (${it.build})`; if (it.name) named = it.name; push(); }, () => {});
+  const aboutHere = () => `Velm ${named}${build}, ${Services.appinfo.version}, Windows ${Services.sysinfo.getProperty("version")} (${Services.sysinfo.getProperty("build")}), ${VelmLang.current}`;
   async function sendFeedback({ kind, text, contact }) {
     const names = fixedPref("fields").split(","), values = [kind, text, contact, aboutHere()].map((v) => String(v ?? "").trim().slice(0, 5000));
     if (!fixedPref("url") || !values[1]) return;
@@ -1138,14 +1253,18 @@ Object.assign(velm, (() => {
     if (root.getAttribute("velm-layout") != layout) root.setAttribute("velm-layout", layout);
     parts.corner.el.toggleAttribute("shown", layout == "none");
     markStart();
+    // What stands over the page beside the narrow strip is made only for those who have it.
+    if (!parts.side && layout == "side" && get("narrow") && !velm.single) addPart("side");
+    if (peeking && !canPeek()) hideSide();
     const url = urlOf(tab);
     const state = {
+      mark: get("mark"), side: { width: sideWidth(), narrow: get("narrow") }, peek: get("peek"), peeking,
       private: secret, single: velm.single, video: !!more(tab).video, live, cramped, tight, finding: finding && { text: finding.text, at: finding.at, total: finding.total, n: finding.n }, liveOn: get("live"), voice: voice.able || VelmVoice.own, ownVoice: VelmVoice.own, model: VelmVoice.state,
-      language: get("language"), lang: VelmLang.current, version: Services.appinfo.version, update: VelmUpdate.state, renew: get("renew"), layout, maximized: window.windowState == window.STATE_MAXIMIZED,
+      language: get("language"), lang: VelmLang.current, version: named, update: VelmUpdate.state, renew: get("renew"), layout, maximized: window.windowState == window.STATE_MAXIMIZED,
       translate: translation(tab), phrase: phrase && { from: phrase.from, to: phrase.to, state: phrase.state, result: phrase.result },
       shield: get("shield"), spared: spared(), shieldReady: true, feedback: fixedPref("url") ? aboutHere() : "", shieldFailed: false, stopped, site: popup?.kind == "guard" ? siteNow() : null, extensions: !!window.gUnifiedExtensions?.getActivePolicies?.().length,
       active: idOf(tab), panes: panesOf(tab).map(idOf), canBack: gBrowser.canGoBack, popup: popup?.kind || null,
-      accentLight: secret ? "lavender" : get("accentLight"), accentDark: secret ? "lavender" : get("accentDark"), theme: theme(), engine: get("engine"), ask: !Services.prefs.getBoolPref(PLACE, true), hints: get("hints"), dark: get("dark"), motion: get("motion"), pass: get("pass"), passing: !!more(tab).passing, google: get("google"), ai: get("ai"), favourites: favourites(), quick: quick(), wall: !!Services.prefs.getStringPref(WALL, ""),
+      accentLight: secret ? "lavender" : get("accentLight"), accentDark: secret ? "lavender" : get("accentDark"), theme: theme(), engine: get("engine"), ask: !Services.prefs.getBoolPref(PLACE, true), folder, ownFolder: ownFolder(), hints: get("hints"), dark: get("dark"), motion: get("motion"), pass: get("pass"), passing: !!more(tab).passing, google: get("google"), ai: get("ai"), favourites: favourites(), quick: quick(), wall: !!Services.prefs.getStringPref(WALL, ""),
       corner: cornerOn, field: isStart(tab) ? field : null, compact: isCompact(), islandKey, starred: starred.has(url), marks: marks.slice(0, 8).map((m) => ({ url: m.url, title: m.title, color: colors.get(hostOf(m.url)) || null })),
       downloads: { shown: loads.fresh, progress: progress() }, tabs: all().map(describe),
     };
@@ -1186,7 +1305,7 @@ Object.assign(velm, (() => {
     clearTimeout(tipTimer);
     tip.hidePopup();
     const el = event.type == "mouseover" && event.target.closest?.("[data-tip]"), { screenX: x, screenY: y } = event;
-    if (el?.dataset?.tip) tipTimer = setTimeout(() => {
+    if (el?.dataset?.tip && !(el.classList.contains("open") && el.closest(".narrow aside"))) tipTimer = setTimeout(() => {
       if (!el.isConnected) return;
       tip.setAttribute("label", el.dataset.tip);
       // At the bottom of the window it stands above, so as not to cover what it tells about.
@@ -1198,7 +1317,7 @@ Object.assign(velm, (() => {
   // Every page of the interface: keys, cursor and focus are shared with the window.
   function listen(win, part) {
     win.addEventListener("keydown", onKey, true);
-    win.addEventListener("mousemove", (event) => { const r = parts[part].el.getBoundingClientRect(); onMove(event.clientX + r.x, event.clientY + r.y); }, { passive: true });
+    win.addEventListener("mousemove", (event) => { const r = parts[part].el.getBoundingClientRect(); onMove(event.clientX + r.x, event.clientY + r.y, event.buttons); }, { passive: true });
     for (const name of ["mouseover", "mouseout", "mousedown"]) win.addEventListener(name, sign, { passive: true });
     if (part != "overlay") win.addEventListener("click", () => setTimeout(() => { // these are for the mouse only: the keyboard goes back to the page
       if (popup) parts.overlay.win.focus();
@@ -1206,11 +1325,19 @@ Object.assign(velm, (() => {
     }));
   }
   // The buttons a page draws itself have loaded.
-  function arrived(part) { parts[part].sent = ""; pushNow(); if (part == "main") { wallSeen = undefined; showWall(); } if (part == "overlay" && popup) velm.emit(part, "popup", popup); }
+  function arrived(part) { parts[part].sent = ""; if (WITH_TABS.includes(part)) for (const [data, n] of icons) velm.emit(part, "icon", { n, data }); pushNow(); if (part == "main") { wallSeen = undefined; showWall(); } if (part == "overlay" && popup) velm.emit(part, "popup", popup); }
 
   function favicon(tab) {
     const host = hostOf(urlOf(tab)), data = gBrowser.getIcon(tab);
     if (data && !isStart(tab) && !colors.has(host)) velm.emit("main", "favicon", { id: idOf(tab), data });
+  }
+
+  function addPart(part) {
+    const el = document.createElementNS(HTML, "iframe");
+    el.id = "velm-" + part;
+    el.setAttribute("src", velm.BASE + "index.html#" + part);
+    parts[part] = { el };
+    document.body.append(el);
   }
 
   function start() {
@@ -1222,19 +1349,15 @@ Object.assign(velm, (() => {
     tip = document.createXULElement("tooltip");
     tip.id = "velm-tip";
     document.getElementById("mainPopupSet").append(tip);
-    for (const part of ["main", "island", "corner", "overlay"]) {
-      const el = document.createElementNS(HTML, "iframe");
-      el.id = "velm-" + part;
-      el.setAttribute("src", velm.BASE + "index.html#" + part);
-      parts[part] = { el };
-      document.body.append(el);
-    }
+    for (const part of ["main", "island", "corner", "overlay"]) addPart(part);
+    sideAt = get("narrow") ? 40 : sideWidth();
+    document.documentElement.style.setProperty("--velm-side", sideAt + "px");
     velm.started = true;
 
     window.addEventListener("keydown", onKey, true);
     engineKeys();
     delayedStartupPromise.then(dress);
-    window.addEventListener("mousemove", (event) => onMove(event.clientX, event.clientY), { capture: true, passive: true });
+    window.addEventListener("mousemove", (event) => onMove(event.clientX, event.clientY, event.buttons), { capture: true, passive: true });
     window.addEventListener("resize", () => { placed = ""; push(); });
     window.addEventListener("sizemodechange", () => { ownButtons(); push(); });
     ownButtons();
@@ -1281,7 +1404,7 @@ Object.assign(velm, (() => {
       if (tab) translateItself(tab);
       push();
     }, true);
-    const prefs = { observe: (s, t, name) => { if (name == "velm.language") speak(); if (name == "velm.engine") sameEngine().catch(console.error); if (name == WALL) showWall(); push(); } }, watched = ["velm.", THEME, PLACE, SETTINGS.shield[0]];
+    const prefs = { observe: (s, t, name) => { if (name == "velm.language") speak(); if (name == "velm.engine") sameEngine().catch(console.error); if (name == WALL) showWall(); if (name == FOLDER || name == KIND) readFolder().catch(console.error); push(); } }, watched = [FOLDER, KIND, "velm.", THEME, PLACE, SETTINGS.shield[0]];
     for (const name of watched) Services.prefs.addObserver(name, prefs);
     const renewed = () => push();
     Services.obs.addObserver(renewed, VelmUpdate.TOPIC);
@@ -1316,7 +1439,7 @@ Object.assign(velm, (() => {
     Object.defineProperty(window, "SelectTranslationsPanel", { value: forPhrase, configurable: true });
     window.openLocation = editAddress; // other code of the browser asks for the address too
     soon();
-    delayedStartupPromise.then(() => Promise.all([watchDownloads(), sameEngine(), greet()])).catch(console.error);
+    delayedStartupPromise.then(() => Promise.all([readFolder(), watchDownloads(), sameEngine(), greet()])).catch(console.error);
     for (const tab of gBrowser.tabs) if (tab.soundPlaying) listenTo(tab);
   }
 

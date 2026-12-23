@@ -3,7 +3,7 @@ License, v. 2.0. If a copy of the MPL was not distributed with this
 file, You can obtain one at http://mozilla.org/MPL/2.0/. */
 
 // One script, four parts: the window itself, the overlay with popups, and for "Without panels" the island and the window buttons.
-const part = ['overlay', 'island', 'corner'].find((p) => location.hash === '#' + p) || 'main';
+const part = ['overlay', 'island', 'corner', 'side'].find((p) => location.hash === '#' + p) || 'main';
 document.body.append(document.getElementById('t-' + part).content.cloneNode(true));
 document.body.classList.add('part-' + part);
 
@@ -54,6 +54,7 @@ window.velm.on('state', (next) => {
   document.body.classList.toggle('private', state.private);
   for (const group of ['google', 'ai', 'voice']) document.body.classList.toggle('no-' + group, !state[group]);
   const current = state.tabs.find((t) => t.id === state.active);
+  document.body.classList.toggle('mark-dots', state.mark === 'dots');
   tint(current && colorOf(current));
   if (part === 'overlay') drawOverlay(current);
   else if (part === 'island') drawIsland(current);
@@ -61,6 +62,7 @@ window.velm.on('state', (next) => {
     $('.max-icon').setAttribute('href', state.maximized ? '#unmax' : '#max');
     document.body.classList.toggle('out', !state.corner);
   }
+  else if (part === 'side') { drawQuick(); drawLoads(); drawTabs($('.tabs-side')); }
   else drawChrome(current);
 });
 
@@ -124,6 +126,7 @@ function drawLoads() {
     el.classList.toggle('going', progress !== null);
     el.style.setProperty('--done', Math.round((progress || 0) * 100) + '%');
   });
+  if (!button) return;
   if (shown && button.hidden) {
     button.hidden = false;
     move($('svg', button), [{ translate: '0 -22px', scale: '.7 1.3', opacity: 0 }, { translate: '0 0', scale: '1 1', opacity: 1 }], { duration: 560, easing: spring() });
@@ -455,14 +458,190 @@ function drawChrome(current) {
   document.body.classList.toggle('single', state.single);
   $('#split-button').classList.toggle('on', state.panes.length > 1);
   $('#guard svg').style.fill = state.shield && !state.shieldFailed ? 'color-mix(in srgb, currentColor 22%, transparent)' : 'none';
+  drawSide();
   if (state.layout === 'side') drawTabs($('.tabs-side'));
   if (state.layout === 'top') drawTabs($('.tabs-top'), true);
+  $('aside').checkHint();
   drawPanes();
   if (lastLayout && lastLayout !== state.layout) {
     if (state.layout === 'side') move($('aside'), [{ opacity: 0, translate: '-24px 0' }, { opacity: 1, translate: '0 0' }], { duration: 460, easing: spring() });
     if (state.layout === 'top') move($('.tabs-top'), [{ opacity: 0, translate: '0 -18px' }, { opacity: 1, translate: '0 0' }], { duration: 460, easing: spring() });
   }
   lastLayout = state.layout;
+}
+
+// The width of the tabs at the side. The edge follows the mouse, below the least width it springs into a strip of icons.
+const NARROW = 40, LEAST = 180, MOST = 360;
+let side = null, sideGoal = null, sideRun = 0, pull = null;
+const mostNow = () => Math.max(LEAST, Math.min(MOST, innerWidth * .45));
+function putSide(at) {
+  side = at;
+  $('aside').style.width = at + 'px';
+}
+// From where it is now to the goal; the goal itself may be moving under the mouse.
+function glideSide(goal, ms, done) {
+  const from = side - goal, start = performance.now();
+  sideGoal = goal;
+  cancelAnimationFrame(sideRun);
+  if (still.matches || !ms || Math.abs(from) < 1) { sideRun = 0; putSide(goal); return done(); }
+  const step = (now) => {
+    const t = Math.min(1, Math.max(0, now - start) / ms);
+    putSide(sideGoal + from * (1 - t) ** 4);
+    if (t < 1) { sideRun = requestAnimationFrame(step); send('edge', { at: side }); } else { sideRun = 0; done(); }
+  };
+  sideRun = requestAnimationFrame(step);
+}
+const thinSide = (on) => document.body.classList.toggle('narrow', on);
+function drawSide() {
+  if (pull || state.single) return;
+  const goal = state.side.narrow ? NARROW : Math.min(mostNow(), state.side.width);
+  if (goal === sideGoal) return;
+  const quiet = side === null || lastLayout !== 'side' || state.layout !== 'side';
+  thinSide(state.side.narrow);
+  if (quiet) { cancelAnimationFrame(sideRun); sideRun = 0; sideGoal = goal; putSide(goal); send('edge', { at: goal, done: true }); return; }
+  glideSide(goal, 360, () => { send('edge', { at: goal, done: true }); tellField(); });
+}
+if (part === 'main') {
+  const edge = $('.edge');
+  const wanted = (event) => {
+    const raw = pull.from + event.clientX - pull.x, most = mostNow();
+    pull.thin = raw < (pull.thin ? 150 : 120);
+    return pull.thin ? NARROW : raw < LEAST ? LEAST - (LEAST - raw) * .25 : raw > most ? most + (raw - most) * .15 : raw;
+  };
+  edge.onpointerdown = (event) => {
+    if (event.button || state.layout !== 'side') return;
+    pull = { x: event.clientX, from: sideGoal, thin: state.side.narrow, was: state.side.narrow };
+    try { edge.setPointerCapture(event.pointerId); } catch { /* the button is already up */ }
+  };
+  edge.onpointermove = (event) => {
+    if (!pull) return;
+    if (!(event.buttons & 1)) return drop(event);
+    if (!pull.on) {
+      if (Math.abs(event.clientX - pull.x) < 4) return;
+      pull.on = true;
+      document.body.classList.add('edging');
+    }
+    const { thin } = pull, goal = wanted(event);
+    if (pull.thin !== thin) { thinSide(pull.thin); glideSide(goal, 300, () => send('edge', { at: side })); return; }
+    sideGoal = goal;
+    if (!sideRun) { putSide(goal); send('edge', { at: goal }); }
+  };
+  const drop = () => {
+    const p = pull;
+    if (!p) return;
+    pull = null;
+    document.body.classList.remove('edging');
+    if (!p.on) return;
+    const goal = p.thin ? NARROW : Math.round(Math.max(LEAST, Math.min(mostNow(), sideGoal)));
+    glideSide(goal, Math.abs(side - goal) < 1 ? 0 : 260, () => { send('edge', { at: goal, done: true, narrow: p.thin, width: p.thin ? 0 : goal }); tellField(); });
+  };
+  edge.onpointerup = edge.onpointercancel = drop;
+  edge.ondblclick = () => send('fold');
+  addEventListener('resize', () => { if (state && !pull) drawSide(); });
+
+  // The strip opens by itself when the cursor rests on it, not when it only goes past or clicks.
+  let resting = 0;
+  const aside = $('aside');
+  aside.onpointermove = (event) => {
+    if (!document.body.classList.contains('narrow') || !state.peek || event.buttons || held || pull || event.target.closest('.edge')) { clearTimeout(resting); resting = 0; return; }
+    resting ||= setTimeout(() => { resting = 0; send('peek', true); }, 130);
+  };
+  // Otherwise the tab under the cursor tells its name on a card beside it: the first one after a moment, the next ones at once.
+  let hinted = null, soon = 0;
+  const hint = (el) => {
+    clearTimeout(soon);
+    const id = el ? Number(el.dataset.id) : null;
+    if (id === hinted) return;
+    const tell = () => {
+      const t = state.tabs.find((x) => x.id === id), r = el?.isConnected && t && el.getBoundingClientRect();
+      hinted = r ? id : null;
+      send('hint', r ? { title: nameOf(t), more: [/^http/.test(t.url) && t.host, t.asleep && say('Спит')].filter(Boolean).join(' · '), y: r.y + r.height / 2 - 48 } : null);
+    };
+    soon = setTimeout(tell, !el ? 90 : hinted === null ? 260 : 0);
+  };
+  aside.addEventListener('pointerover', (event) => hint(!state.peek && !held && !pull && !event.buttons && document.body.classList.contains('narrow') ? event.target.closest('.tab[data-id]') : null));
+  aside.checkHint = () => { if (hinted !== null && (!state.tabs.some((t) => t.id === hinted) || !document.body.classList.contains('narrow') || state.popup)) hint(null); };
+  aside.onpointerleave = aside.onpointerdown = () => { clearTimeout(resting); resting = 0; hint(null); };
+}
+if (part === 'side') {
+  const card = $('.peek'), inner = $('.peek > div'), list = $('.tabs-side');
+  let away = null;
+  // The sheet slides out from under the edge of the window while what is on it stands still: the names are uncovered, the icons do not move.
+  const hint = $('.hint');
+  let at = null, leaving = null;
+  window.velm.on('hint', (what) => {
+    clearTimeout(leaving);
+    if (!what) {
+      if (at === null) return;
+      at = null;
+      move(hint, { opacity: 0, scale: .94 }, { duration: 120, easing: 'ease-in', fill: 'forwards' });
+      leaving = setTimeout(() => { hint.hidden = true; send('hinted'); }, 125);
+      return;
+    }
+    const seen = at === null ? null : getComputedStyle(hint).translate;
+    hint.hidden = false;
+    $('b', hint).textContent = what.title;
+    $('span', hint).textContent = what.more;
+    const y = Math.max(4, Math.min(innerHeight - hint.offsetHeight - 12, what.y - hint.offsetHeight / 2)), place = '0 ' + Math.round(y) + 'px';
+    hint.getAnimations().forEach((a) => a.cancel());
+    at = y;
+    hint.style.translate = place;
+    // From tile to tile it slides, like the highlight of a list.
+    if (seen) move(hint, { translate: [seen, place] }, { duration: 320, easing: spring() });
+    else move(hint, [{ opacity: 0, scale: .9 }, { opacity: 1, scale: 1 }], { duration: 260, easing: 'cubic-bezier(.2,.9,.25,1)' });
+  });
+  const slide = (out) => {
+    const width = card.offsetWidth, by = width - (NARROW + 16), now = (el) => parseFloat(getComputedStyle(el).translate) || 0;
+    const from = out || card.up ? now(card) : -by, to = out ? -by : 0, options = { duration: out ? 200 : 320, easing: out ? 'cubic-bezier(.4,0,.7,.4)' : 'cubic-bezier(.2,.9,.25,1)', fill: 'forwards' };
+    card.up = true;
+    document.body.classList.add('up');
+    [...card.getAnimations(), ...inner.getAnimations()].forEach((a) => a.cancel());
+    move(inner, { translate: [-from + 'px 0', -to + 'px 0'] }, options);
+    return move(card, { translate: [from + 'px 0', to + 'px 0'] }, options);
+  };
+  window.velm.on('rise', (top) => {
+    clearTimeout(away);
+    if (!card.up) { list.ids = null; if (list.drop) list.drop.at = null; } // what changed meanwhile is simply there
+    $('aside').style.width = innerWidth - 40 + 'px';
+    slide(false);
+    requestAnimationFrame(() => { list.scrollTop = top; });
+  });
+  window.velm.on('sink', () => {
+    const gone = () => { card.up = false; document.body.classList.remove('up'); send('peeked'); };
+    if (slide(true)) away = setTimeout(gone, 210); else gone();
+  });
+  document.documentElement.addEventListener('mouseleave', (event) => { if (!event.buttons && !held) send('peek', false); });
+  $('.edge').onclick = () => send('fold');
+}
+
+// ---- icons of the sites
+const icons = new Map(); // number → { src, plate }
+window.velm.on('icon', ({ n, data }) => {
+  const it = { src: data, plate: '' }, image = new Image();
+  icons.set(n, it);
+  // A black sign is lost on the dark glass, and a white one on the light: those get a plate under them.
+  image.onload = () => {
+    try {
+      const canvas = Object.assign(document.createElement('canvas'), { width: 16, height: 16 }), context = canvas.getContext('2d', { willReadFrequently: true });
+      context.drawImage(image, 0, 0, 16, 16);
+      const { data: p } = context.getImageData(0, 0, 16, 16);
+      let light = 0, count = 0;
+      for (let i = 0; i < p.length; i += 4) if (p[i + 3] > 100) { count++; light += (p[i] * .3 + p[i + 1] * .59 + p[i + 2] * .11) / 255; }
+      light /= count || 1;
+      it.plate = count > 235 ? '' : light < .22 ? 'ink' : light > .9 ? 'chalk' : '';
+    } catch { /* it cannot be read: shown as it is */ }
+    if (it.plate) document.querySelectorAll('.pic[data-n="' + n + '"]').forEach((el) => { el.dataset.plate = it.plate; });
+  };
+  image.onerror = () => { icons.set(n, null); document.querySelectorAll('.pic[data-n="' + n + '"]').forEach((el) => { el.classList.remove('has'); }); };
+  image.src = data;
+});
+function drawPic(el, t) {
+  const pic = $('.pic', el), it = t.icon && icons.get(t.icon), img = $('img', pic);
+  pic.dataset.n = t.icon;
+  pic.dataset.plate = it?.plate || '';
+  pic.classList.toggle('has', !!it);
+  if (it) { if (img.getAttribute('src') !== it.src) img.src = it.src; } else img.removeAttribute('src');
+  $('b', pic).textContent = t.url ? ([...((/^http/.test(t.url) && t.host) || t.title || t.host || '').replace(/^.* · /, '')].find((c) => /[\p{L}\p{N}]/u.test(c)) || '·').toUpperCase() : '';
 }
 
 // Elements are kept between updates, so a click is never lost while a page is loading.
@@ -570,6 +749,8 @@ function carry(list, top) {
 
 function drawTabs(list, top = false) {
   carry(list, top);
+  if (top) roll(list);
+  const anew = !list.ids;
   if (held?.on && held.list === list && held.ids !== state.tabs.map((t) => t.id).join()) list.dropCarried(); // tabs came or went meanwhile
   const tabs = () => [...list.children].filter((el) => el.dataset.id);
   const known = new Map(tabs().map((el) => [Number(el.dataset.id), el]));
@@ -584,7 +765,7 @@ function drawTabs(list, top = false) {
     if (!el) {
       el = document.createElement('div');
       el.dataset.id = t.id;
-      html(el, '<button class="open"><i class="dot"></i><span class="name"></span></button><svg class="moon" role="img"><use href="#moon"/></svg><button class="shut"><svg><use href="#x"/></svg></button>');
+      html(el, '<button class="open"><span class="pic"><i class="dot"></i><b aria-hidden="true"></b><img alt=""><svg class="petals" viewBox="0 0 20 20"><path d="M2 3c5 1 7 6 8 14C5 15 2 10 2 3Z"/><path d="M18 3c-1 6-3 10-6.5 13C11.5 10 13 5 18 3Z" opacity=".5"/></svg><svg class="tune"><use href="#note"/></svg></span><span class="name"></span></button><svg class="moon" role="img"><use href="#moon"/></svg><button class="shut"><svg><use href="#x"/></svg></button>');
       $('.open', el).onclick = () => (top && state.active === t.id ? send('address') : send('pick', t.id));
       $('.shut', el).onclick = () => send('close', t.id);
       el.onauxclick = (event) => { if (event.button === 1) send('close', t.id); };
@@ -593,23 +774,56 @@ function drawTabs(list, top = false) {
     const on = t.id === state.active;
     if (list.children[i] !== el) list.insertBefore(el, list.children[i] || null);
     if (on && list.dataset.on !== String(t.id)) {
-      el.scrollIntoView({ block: 'nearest' });
+      if (top) list.show?.(el, !!list.dataset.on); else el.scrollIntoView({ block: 'nearest' });
       list.dataset.on = t.id;
     }
-    const look = [on, state.panes.includes(t.id), t.asleep, t.loading, t.url, t.title, t.host, t.color, t.theme, state.lang].join('|');
+    const look = [on, state.panes.includes(t.id), t.asleep, t.loading, t.url, t.title, t.host, t.color, t.theme, t.icon, t.sound, state.lang].join('|');
     if (el.look === look) return;
     el.look = look;
-    el.className = ['tab', ...['held', 'away', 'landing'].filter((c) => el.classList.contains(c)), on && 'on', !on && state.panes.includes(t.id) && 'pane-on', t.asleep && 'asleep', t.loading && 'loading', !t.url && 'start'].filter(Boolean).join(' ');
+    el.className = ['tab', ...['held', 'away', 'landing'].filter((c) => el.classList.contains(c)), on && 'on', !on && state.panes.includes(t.id) && 'pane-on', t.asleep && 'asleep', t.loading && 'loading', t.sound && 'loud', !t.url && 'start'].filter(Boolean).join(' ');
     el.style.setProperty('--dot', colorOf(t) || '#5b7a86');
+    drawPic(el, t);
     $('.name', el).textContent = top && on && t.host ? t.host : nameOf(t);
     $('.open', el).title = nameOf(t);
     $('.moon', el).setAttribute('aria-label', say('Спит'));
     $('.shut', el).setAttribute('aria-label', say('Закрыть вкладку'));
     $('.open', el).setAttribute('aria-current', on ? 'page' : 'false');
   });
-  known.forEach((el) => (el === gone ? el.remove() : burst(el, before?.get(el)))); // a tab carried away is already out of the list
+  known.forEach((el) => (el === gone || anew ? el.remove() : burst(el, before?.get(el)))); // a tab carried away is already out of the list
   if (before) shift(before, [...tabs(), tail]);
   flow(list, tabs().find((el) => Number(el.dataset.id) === state.active));
+  list.ends?.();
+}
+
+// Tabs at the top never get too narrow to read: the rest are reached with the wheel, and the chosen one comes into view by itself.
+function roll(list) {
+  if (list.roll) return;
+  list.roll = true;
+  let goal = null, still_ = 0;
+  const go = (left, smooth = true) => {
+    goal = Math.max(0, Math.min(list.scrollWidth - list.clientWidth, left));
+    clearTimeout(still_);
+    still_ = setTimeout(() => { goal = null; }, 400);
+    list.scrollTo({ left: goal, behavior: smooth && !still.matches ? 'smooth' : 'instant' });
+  };
+  const ends = () => {
+    const most = list.scrollWidth - list.clientWidth;
+    list.classList.toggle('before', list.scrollLeft > 2);
+    list.classList.toggle('after', list.scrollLeft < most - 2);
+  };
+  list.show = (el, smooth) => {
+    const room = 28, { offsetLeft: x, offsetWidth: w } = el, now = goal ?? list.scrollLeft, end = list.clientWidth;
+    if (x - room < now) go(x - room, smooth); else if (x + w + room > now + end) go(x + w + room - end, smooth);
+  };
+  list.addEventListener('wheel', (event) => {
+    if (event.ctrlKey || list.scrollWidth <= list.clientWidth) return;
+    event.preventDefault();
+    const by = Math.abs(event.deltaX) > Math.abs(event.deltaY) ? event.deltaX : event.deltaY;
+    go((goal ?? list.scrollLeft) + (event.deltaMode === 1 ? by * 40 : event.deltaMode === 2 ? by * list.clientWidth : by), event.deltaMode !== 0 || Math.abs(by) > 30);
+  }, { passive: false });
+  list.addEventListener('scroll', ends, { passive: true });
+  new ResizeObserver(() => { const on = $('.tab.on', list); if (on) list.show(on, false); ends(); }).observe(list);
+  list.ends = ends;
 }
 
 function drawPanes() {
@@ -768,7 +982,7 @@ let drawServices = null;
 
 function drawOverlay(current) {
   document.querySelectorAll('[data-set]').forEach((b) => {
-    const value = b.dataset.set === 'live' ? state.liveOn : state[b.dataset.set];
+    const { set } = b.dataset, value = set === 'live' ? state.liveOn : set === 'narrow' ? state.side.narrow : state[set];
     b.setAttribute('aria-checked', String(b.dataset.value ? value === b.dataset.value : value));
   });
   if (state.starred && !document.body.classList.contains('starred')) move($('#star-button svg'), { scale: [1, 1.45, 1] }, { duration: 420, easing: spring() });
@@ -776,6 +990,11 @@ function drawOverlay(current) {
   document.querySelectorAll('.seg').forEach((s) => flow(s, $('[aria-checked=true]', s)));
   drawPicks();
   $('#wall-off').hidden = !state.wall;
+  $('#folder small').textContent = '\u2068' + state.folder + '\u2069';
+  $('#folder small').title = state.folder;
+  $('#folder-off').hidden = !state.ownFolder;
+  $('.only-side').hidden = state.layout !== 'side';
+  $('.only-narrow').hidden = state.layout !== 'side' || !state.side.narrow;
   $('#language span').textContent = state.language === 'auto' ? say('Как в системе') : window.VelmLang.LANGUAGES[state.language];
   drawSite();
   drawTranslate();
@@ -1174,6 +1393,7 @@ if (part === 'overlay') {
     [state.dark ? say('Не затемнять сайты') : say('Затемнять сайты'), 'dark', undefined, 'moon'],
     [say('Свой фон'), 'wallpaper', undefined, 'plus'], ...(state.wall ? [[say('Убрать фон'), 'wallpaperOff', undefined, 'x']] : []),
     [say('Дополнительные настройки'), 'visit-settings', undefined, 'gear'], [say('Инструменты разработчика'), 'tools', undefined, 'code'],
+    ...(state.layout === 'side' ? [[state.side.narrow ? say('Развернуть вкладки') : say('Свернуть вкладки'), 'fold', undefined, 'side']] : []),
     ...[['side', say('Вкладки сбоку')], ['top', say('Вкладки сверху')], ['none', say('Без панелей')]].filter(([id]) => id !== state.layout).map(([id, name]) => [name, 'layout', id, id])
   ].map(([name, cmd, value, icon]) => ({ name, icon, run: () => { send(cmd, value); if (cmd === 'set') send('closePopup'); } }));
 
@@ -1325,7 +1545,7 @@ if (part === 'overlay') {
     ['Поиск', ['Поиск и команды', 'Ctrl', 'K'], ['Адрес страницы', 'Ctrl', 'L'], ['Голосовой ввод', 'Ctrl', 'Shift', 'Пробел'], ['Найти на странице', 'Ctrl', 'F'], ['Следующее', 'F3'], ['Предыдущее', 'Shift', 'F3']],
     ['Вкладки', ['Новая вкладка', 'Ctrl', 'T'], ['Закрыть вкладку', 'Ctrl', 'W'], ['Вернуть закрытую вкладку', 'Ctrl', 'Shift', 'T'], ['Следующая вкладка', 'Ctrl', 'Tab'], ['Предыдущая вкладка', 'Ctrl', 'Shift', 'Tab'], ['Вкладка по номеру', 'Ctrl', '1–9'], ['Приватное окно', 'Ctrl', 'Shift', 'N']],
     ['Страница', ['Назад', 'Alt', '←'], ['Вперёд', 'Alt', '→'], ['Обновить', 'Ctrl', 'R'], ['Добавить в закладки', 'Ctrl', 'D'], ['Крупнее', 'Ctrl', '+'], ['Мельче', 'Ctrl', '−'], ['Обычный размер', 'Ctrl', '0'], ['Видео поверх окон', 'Ctrl', 'Shift', 'P']],
-    ['Окно', ['Без панелей', 'F10'], ['Во весь экран', 'F11'], ['Два экрана', 'Ctrl', '\\'], ['Закладки', 'Ctrl', 'Shift', 'O'], ['История', 'Ctrl', 'H'], ['Загрузки', 'Ctrl', 'J'], ['Настройки', 'Ctrl', ','], ['Горячие клавиши', 'F1'], ['Инструменты разработчика', 'F12']]
+    ['Окно', ['Без панелей', 'F10'], ['Свернуть или развернуть вкладки сбоку', 'Ctrl', 'F10'], ['Во весь экран', 'F11'], ['Два экрана', 'Ctrl', '\\'], ['Закладки', 'Ctrl', 'Shift', 'O'], ['История', 'Ctrl', 'H'], ['Загрузки', 'Ctrl', 'J'], ['Настройки', 'Ctrl', ','], ['Горячие клавиши', 'F1'], ['Инструменты разработчика', 'F12']]
   ];
   const ABOUT = {
     import: () => send('imports'),

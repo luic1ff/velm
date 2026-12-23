@@ -139,7 +139,7 @@ const site = http.createServer((ask, reply) => {
     });
     await step('в настройках видно выбранное, даже после закладок', async () => {
       const r = await run(`cmd('popup', 'library:bookmarks'); await wait(900); cmd('closePopup'); await wait(600); cmd('popup', 'library:settings'); await wait(700); const r = $$('overlay', '#settings .seg').map((s) => (s.drop && !s.drop.hidden ? s.drop.offsetWidth : 0)); cmd('closePopup'); await wait(500); return r`);
-      assert.ok(r.length === 3 && r.every((w) => w > 30), 'подсветка: ' + r.join());
+      assert.ok(r.length === 4 && r.every((w) => w > 30), 'подсветка: ' + r.join());
     });
     await step('меню, настройки, языки', async () => {
       const r = await run(`$('main', '[data-value=menu]').click(); await until(() => !$('overlay', '.menu').hidden); await wait(600); return $$('overlay', '.menu>button').filter((b) => b.offsetWidth).map((b) => b.innerText.trim())`);
@@ -285,6 +285,34 @@ const site = http.createServer((ask, reply) => {
         cmd('wallpaperOff'); await until(() => !body.classList.contains('wall')); await wait(300); const left = await IOUtils.exists(PathUtils.join(PathUtils.profileDir, 'velm-background.jpg')); gBrowser.removeCurrentTab({ animate: false }); await wait(300);
         return { n, was, now, wall, left }`);
       assert.equal(r.n, 1); assert.deepEqual(r.was, ['bookmarks', 'history', 'downloads', 'settings']); assert.deepEqual(r.now, ['bookmarks', 'downloads', 'settings', 'dark']); assert.deepEqual(r.wall, [true, true]); assert.equal(r.left, false);
+    });
+    await step('боковая панель: ширина мышью, полоска, раскрытие, точки', async () => {
+      await open(home + '/one');
+      const r = await run(`const left = () => Math.round(document.getElementById('browser').getBoundingClientRect().x), w = velm.parts.main.win, root = document.documentElement, was = left();
+        const pull = async (by) => { const e = $('main', '.edge'), x = e.getBoundingClientRect().x + 5, fire = (t, x, b = 1) => e.dispatchEvent(new w.PointerEvent(t, { bubbles: true, clientX: x, clientY: 300, buttons: b, pointerId: 1 })); fire('pointerdown', x); for (let i = 1; i <= 10; i++) { fire('pointermove', x + by * i / 10); await wait(12); } await wait(400); const during = [gBrowser.selectedBrowser.clientWidth, root.hasAttribute('velm-edging')]; fire('pointerup', x + by, 0); await until(() => !root.hasAttribute('velm-edging'), 'край отпущен'); return during; };
+        const wide = gBrowser.selectedBrowser.clientWidth, during = await pull(60), after = [left(), Services.prefs.getIntPref('velm.side.width')];
+        await pull(-260); const tile = $('main', '.tabs-side .tab.on'), strip = [left(), tile.offsetWidth, tile.offsetHeight, Services.prefs.getBoolPref('velm.side.narrow')];
+        await until(() => velm.parts.side?.ready, 'слой панели'); await wait(300);
+        tile.querySelector('.open').dispatchEvent(new w.PointerEvent('pointerover', { bubbles: true })); await until(() => velm.parts.side.el.hasAttribute('hint') && !$('side', '.hint').hidden, 'карточка вкладки'); await wait(300); const card = [$('side', '.hint b').textContent, $('side', '.hint span').textContent]; $('main', 'aside').dispatchEvent(new w.PointerEvent('pointerleave')); await until(() => !velm.parts.side.el.hasAttribute('hint'), 'карточка ушла');
+        cmd('set', { key: 'peek', value: true }); await wait(200); cmd('peek', true); await wait(500); const over = [velm.parts.side.el.hasAttribute('shown'), $('side', 'aside').offsetWidth, $$('side', '.tab').length === $$('main', '.tabs-side .tab').length, left()];
+        cmd('peek', false); await until(() => !velm.parts.side.el.hasAttribute('shown'), 'панель ушла'); key('main', 'F10', { ctrlKey: true }); await until(() => left() === 292, 'развёрнута');
+        const pic = () => getComputedStyle($('main', '.tabs-side .tab.on .dot')).display; const icons = pic(); cmd('set', { key: 'mark', value: 'dots' }); await wait(200); const dots = pic();
+        for (const n of ['velm.side.width', 'velm.side.narrow', 'velm.side.peek', 'velm.tabs.mark']) Services.prefs.clearUserPref(n); await until(() => left() === 232 && !root.hasAttribute('velm-edging'), 'как было');
+        return { was, same: during[0] === wide, soft: during[1], after, strip, card, over, icons, dots }`);
+      assert.deepEqual(r, { was: 232, same: true, soft: true, after: [292, 276], strip: [56, 40, 40, true], card: ['Страница one', new URL(home).host], over: [true, 276, true, 56], icons: 'none', dots: 'block' });
+    });
+    await step('вкладки сверху не сжимаются, а прокручиваются', async () => {
+      const r = await run(`cmd('layout', 'top'); const more = []; for (let i = 0; i < 14; i++) more.push(gBrowser.addTrustedTab(args[0] + '/t' + i)); await wait(900); const l = $('main', '.tabs-top'), at = () => { const a = l.getBoundingClientRect(), b = $('main', '.tabs-top .tab.on').getBoundingClientRect(); return b.x >= a.x - 1 && b.right <= a.right + 1; };
+        const least = Math.min(...$$('main', '.tabs-top .tab').map((t) => t.offsetWidth)); gBrowser.selectedTab = more.at(-1); await wait(900); const last = at(), far = l.scrollLeft; for (let i = 0; i < 3; i++) l.dispatchEvent(new velm.parts.main.win.WheelEvent('wheel', { deltaY: -3, deltaMode: 1, bubbles: true, cancelable: true })); await wait(700); const back = l.scrollLeft;
+        gBrowser.selectedTab = gBrowser.tabs[0]; await wait(900); const first = at(); for (const t of more) gBrowser.removeTab(t, { animate: false }); cmd('layout', 'side'); await wait(600); return { least, last, first, wheel: back < far - 200 }`, [home]);
+      assert.deepEqual(r, { least: 160, last: true, first: true, wheel: true });
+    });
+    await step('пустая вкладка одна, своя папка для файлов', async () => {
+      await open(home + '/one');
+      const r = await run(`const n = () => gBrowser.tabs.length, start = () => gBrowser.selectedBrowser.currentURI.spec.endsWith('start.html'); for (const t of [...gBrowser.tabs]) if (t !== gBrowser.selectedTab) gBrowser.removeTab(t, { animate: false }); cmd('new'); await until(start); const one = n(); gBrowser.selectedTab = gBrowser.tabs[0]; cmd('new'); await wait(300); const two = [n(), start()]; cmd('new'); await wait(500); const three = [n(), velm.popup?.kind]; cmd('closePopup');
+        const was = Services.prefs.getStringPref('browser.download.dir'), dir = PathUtils.join(was, 'другая'); await IOUtils.makeDirectory(dir); await cmd('folder', dir); cmd('popup', 'library:settings'); await until(() => $('overlay', '#folder small').textContent.includes('другая'), 'путь в настройках'); const own = [Services.prefs.getIntPref('browser.download.folderList'), !$('overlay', '#folder-off').hidden]; cmd('folderOff'); await until(() => $('overlay', '#folder-off').hidden); const off = Services.prefs.getIntPref('browser.download.folderList');
+        cmd('closePopup'); Services.prefs.setStringPref('browser.download.dir', was); Services.prefs.setIntPref('browser.download.folderList', 2); await wait(300); return { one, two, three, own, off }`);
+      assert.deepEqual(r, { one: 2, two: [2, true], three: [2, 'palette'], own: [2, true], off: 1 });
     });
     await step('музыка в другой вкладке', async () => {
       await open(home + '/music');

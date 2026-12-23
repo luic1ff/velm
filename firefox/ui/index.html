@@ -49,6 +49,7 @@ file, You can obtain one at http://mozilla.org/MPL/2.0/. -->
   <symbol id="code" viewBox="0 0 18 18"><path d="m6 5-4 4 4 4M12 5l4 4-4 4"/></symbol>
   <symbol id="talk" viewBox="0 0 18 18"><path d="M5 3.500h8A2.500 2.500 0 0 1 15.500 6v4.500A2.500 2.500 0 0 1 13 13H9.500L6 15.800V13H5a2.500 2.500 0 0 1-2.500-2.500V6A2.500 2.500 0 0 1 5 3.500Z"/></symbol>
   <symbol id="reload-sign" viewBox="0 0 18 18"><path d="M14.500 9a5.500 5.500 0 1 1-1.700-4M14.800 2.800v3h-3"/></symbol>
+  <symbol id="note" viewBox="0 0 18 18"><path d="M7 13.500V4.500l7-1.500v8.500"/><circle cx="5" cy="13.500" r="2"/><circle cx="12" cy="11.500" r="2"/></symbol>
   <symbol id="min" viewBox="0 0 12 12"><path d="M1 6h10"/></symbol>
   <symbol id="max" viewBox="0 0 12 12"><rect x="1.5" y="1.5" width="9" height="9" rx="1.5"/></symbol>
   <symbol id="unmax" viewBox="0 0 12 12"><rect x="1.5" y="3.5" width="7" height="7" rx="1.5"/><path d="M4 1.5h5a1.5 1.5 0 0 1 1.5 1.5v5"/></symbol>
@@ -84,10 +85,25 @@ file, You can obtain one at http://mozilla.org/MPL/2.0/. -->
     <div class="body">
       <aside>
         <nav class="tabs-side" aria-label="Вкладки"></nav>
-        <button class="new-side" data-cmd="new" title="Ctrl + T"><svg><use href="#plus"/></svg>Новая</button>
+        <button class="new-side" data-cmd="new" title="Ctrl + T"><svg><use href="#plus"/></svg><span>Новая</span></button>
         <nav class="quick quick-side" aria-label="Быстрые кнопки"></nav>
+        <div class="edge" title="Потяните, чтобы изменить ширину. Двойной щелчок свернёт или развернёт вкладки (Ctrl + F10)."></div>
       </aside>
       <main id="panes"></main>
+    </div>
+  </div>
+</template>
+
+<template id="t-side">
+  <div class="hint" hidden><b></b><span></span></div>
+  <div class="peek">
+    <div>
+      <aside>
+        <nav class="tabs-side" aria-label="Вкладки"></nav>
+        <button class="new-side" data-cmd="new" title="Ctrl + T"><svg><use href="#plus"/></svg><span>Новая</span></button>
+        <nav class="quick quick-side" aria-label="Быстрые кнопки"></nav>
+        <div class="edge" title="Оставить развёрнутыми (Ctrl + F10)"></div>
+      </aside>
     </div>
   </div>
 </template>
@@ -185,6 +201,9 @@ file, You can obtain one at http://mozilla.org/MPL/2.0/. -->
       <div class="line only-dark"><span>Цвет тёмной темы</span><div class="swatches" role="radiogroup" aria-label="Цвет тёмной темы"><button role="radio" class="sw-auto" data-set="accentDark" data-value="auto" aria-label="Под цвет сайта" title="Под цвет сайта"></button><button role="radio" class="sw-mint" data-set="accentDark" data-value="mint" aria-label="Мята" title="Мята"></button><button role="radio" class="sw-sea" data-set="accentDark" data-value="sea" aria-label="Море" title="Море"></button><button role="radio" class="sw-sky" data-set="accentDark" data-value="sky" aria-label="Небо" title="Небо"></button><button role="radio" class="sw-lavender" data-set="accentDark" data-value="lavender" aria-label="Лаванда" title="Лаванда"></button><button role="radio" class="sw-rose" data-set="accentDark" data-value="rose" aria-label="Роза" title="Роза"></button><button role="radio" class="sw-peach" data-set="accentDark" data-value="peach" aria-label="Персик" title="Персик"></button><button role="radio" class="sw-sand" data-set="accentDark" data-value="sand" aria-label="Песок" title="Песок"></button><button role="radio" class="sw-graphite" data-set="accentDark" data-value="graphite" aria-label="Графит" title="Графит"></button></div></div>
       <div class="line"><span>Поисковик</span><div class="seg" role="radiogroup" aria-label="Поисковик"><button role="radio" data-set="engine" data-value="duckduckgo">DuckDuckGo</button><button role="radio" data-set="engine" data-value="google">Google</button></div></div>
       <div class="line"><span>Вкладки</span><div class="seg" role="radiogroup" aria-label="Вкладки"><button role="radio" data-set="layout" data-value="side">Сбоку</button><button role="radio" data-set="layout" data-value="top">Сверху</button><button role="radio" data-set="layout" data-value="none">Без панелей</button></div></div>
+      <div class="line"><span>Отметки вкладок</span><div class="seg" role="radiogroup" aria-label="Отметки вкладок"><button role="radio" data-set="mark" data-value="icons">Значки сайтов</button><button role="radio" data-set="mark" data-value="dots">Точки</button></div></div>
+      <button class="line only-side" role="switch" data-set="narrow"><span>Узкая полоска вкладок<small>Ширину можно менять и мышью: потяните край панели</small></span><span class="switch"><i></i></span></button>
+      <button class="line only-narrow" role="switch" data-set="peek"><span>Раскрывать полоску под курсором<small>Иначе рядом со значком видна карточка с названием</small></span><span class="switch"><i></i></span></button>
       <div class="line"><span>Фон<small>Картинка остаётся на этом компьютере</small></span><span class="links"><button class="plain" id="wall-off" data-cmd="wallpaperOff">Убрать фон</button><button class="plain" data-cmd="wallpaper">Выбрать картинку</button></span></div>
       <div class="line"><span>Быстрые кнопки<small>В островке. Если вкладки сбоку или сверху — рядом с ними</small></span><div class="picks" role="group" aria-label="Быстрые кнопки"></div></div>
       <button class="line" role="switch" data-set="motion"><span>Анимации<small>Без них всё открывается мгновенно</small></span><span class="switch"><i></i></span></button>
@@ -195,7 +214,8 @@ file, You can obtain one at http://mozilla.org/MPL/2.0/. -->
       <button class="line" role="switch" data-set="hints"><span>Подсказки поисковика<small>Он получает буквы, которые вы вводите в поиск</small></span><span class="switch"><i></i></span></button>
       <button class="line" role="switch" data-set="shield"><span>Защита<small>Прячет рекламу и трекеры</small></span><span class="switch"><i></i></span></button>
       <button class="line" role="switch" data-set="dark"><span>Затемнять сайты<small>Для сайтов, у которых нет своей тёмной темы</small></span><span class="switch"><i></i></span></button>
-      <button class="line" role="switch" data-set="ask"><span>Спрашивать, куда сохранять файл<small>Иначе всё попадает в папку «Загрузки»</small></span><span class="switch"><i></i></span></button>
+      <div class="line" id="folder"><span>Папка для файлов<small></small></span><span class="links"><button class="plain" id="folder-off" data-cmd="folderOff">Обычная</button><button class="plain" data-cmd="folder">Выбрать папку</button></span></div>
+      <button class="line" role="switch" data-set="ask"><span>Спрашивать, куда сохранять файл<small>Иначе всё попадает в папку, выбранную выше</small></span><span class="switch"><i></i></span></button>
       <button class="line" role="switch" id="own-voice" data-cmd="ownVoice"><span>Распознавать голос на этом компьютере<small></small></span><span class="switch"><i></i></span></button>
       <button class="line" data-cmd="visit-settings"><span>Дополнительные настройки<small>Пароли, разрешения сайтов, прокси</small></span></button>
       <button class="line" data-cmd="popup" data-value="welcome"><span>Экран приветствия<small>Быстрая настройка и перенос из других браузеров</small></span></button>

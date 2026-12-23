@@ -1,7 +1,10 @@
 // Makes one file for people out of the packed program: the installer. The compiler for it is a part of Windows, nothing is downloaded.
-//   node firefox/setup.js C:\somewhere\program C:\somewhere\VelmSetup.exe
+// The version of Velm for people is in release.json: it is in the name of the file, in its properties and in the window of the installer.
+//   node firefox/setup.js C:\somewhere\program C:\somewhere      (a folder: the name is made here)
 const fs = require('node:fs'), os = require('node:os'), path = require('node:path'), zlib = require('node:zlib'), { execFileSync } = require('node:child_process');
-const [program, out] = process.argv.slice(2).map((p) => path.resolve(p));
+const release = require('./release.json');
+let [program, out] = process.argv.slice(2).map((p) => path.resolve(p));
+if (out && !out.endsWith('.exe')) out = path.join(out, `VelmSetup-${release.name.replaceAll(' ', '-')}.exe`);
 if (!out || !fs.existsSync(path.join(program, 'velm.json'))) throw new Error('node firefox/setup.js <folder made by pack.js> <VelmSetup.exe>');
 const net = path.join(process.env.WINDIR, 'Microsoft.NET', 'Framework64', 'v4.0.30319'), here = path.join(__dirname, 'setup'), icon = path.join(__dirname, 'icons', 'velm.ico');
 const work = fs.mkdtempSync(path.join(os.tmpdir(), 'velm-setup-'));
@@ -26,8 +29,9 @@ fs.closeSync(to);
 
 // ---- the opener, the remover, the installer
 const version = JSON.parse(fs.readFileSync(path.join(program, 'velm.json'), 'utf8')), numbers = path.join(work, 'version.cs');
-const four = [...version.version.split('.').map(Number), 0, 0, 0].slice(0, 4).join('.');
-fs.writeFileSync(numbers, `[assembly: System.Reflection.AssemblyVersion("${four}")]\n[assembly: System.Reflection.AssemblyFileVersion("${four}")]\n[assembly: System.Reflection.AssemblyInformationalVersion("${version.version} (${version.build})")]\n`);
+if (version.name !== release.name) throw new Error('The program was packed as ' + version.name + ', and release.json says ' + release.name);
+const four = release.number;
+fs.writeFileSync(numbers, `[assembly: System.Reflection.AssemblyVersion("${four}")]\n[assembly: System.Reflection.AssemblyFileVersion("${four}")]\n[assembly: System.Reflection.AssemblyInformationalVersion("${release.name}")]\n[assembly: System.Reflection.AssemblyDescription("Velm ${release.name}, ${version.build}, engine ${version.version}")]\n`);
 // Without the manifest Windows would ask for administrator rights because of the name, and draw the window blurred.
 const manifest = path.join(work, 'app.manifest');
 fs.writeFileSync(manifest, `<?xml version="1.0" encoding="utf-8"?>

@@ -123,6 +123,9 @@ static class Work
         foreach (string name in new[] { "Velm.exe", "Uninstall.exe" })
             using (Stream from = Assembly.GetExecutingAssembly().GetManifestResourceStream(name))
             using (FileStream file = File.Create(Path.Combine(Root, name))) from.CopyTo(file);
+        // The ready copy of the old interface which the engine keeps must not meet the new files, whichever way Velm is opened next. The engine makes it again.
+        string ready = Path.Combine(Root, "profile", "startupCache");
+        try { if (Directory.Exists(ready)) Directory.Delete(ready, true); } catch (Exception) { } // Velm.exe takes care of it too
         File.WriteAllText(Path.Combine(Root, "Velm.cmd"), "@echo off\r\nstart \"\" \"%~dp0Velm.exe\"\r\n");
         if (Bare) return;
         Shortcut(Link(Environment.SpecialFolder.Programs));
@@ -132,7 +135,7 @@ static class Work
             string remover = "\"" + Path.Combine(Root, "Uninstall.exe") + "\"";
             key.SetValue("DisplayName", "Velm");
             key.SetValue("DisplayIcon", Path.Combine(Root, "Velm.exe"));
-            key.SetValue("DisplayVersion", FileVersionInfo.GetVersionInfo(Path.Combine(program, "velm.exe")).ProductVersion ?? "");
+            key.SetValue("DisplayVersion", Application.ProductVersion);
             key.SetValue("Publisher", "Velm");
             key.SetValue("InstallLocation", Root);
             key.SetValue("UninstallString", remover);
@@ -270,7 +273,7 @@ class Window : Form
     {
         AutoScaleDimensions = new SizeF(96, 96);
         AutoScaleMode = AutoScaleMode.Dpi;
-        Text = "Velm";
+        Text = "Velm " + Application.ProductVersion;
         Icon = Icon.ExtractAssociatedIcon(Application.ExecutablePath);
         ClientSize = new Size(420, 380);
         FormBorderStyle = FormBorderStyle.FixedSingle;
@@ -296,7 +299,7 @@ class Window : Form
         go.Text = Words.Say("Удалить");
 #else
         title.Text = "Velm";
-        line.Text = Words.Say("Быстрый и спокойный браузер");
+        line.Text = Words.Say("Быстрый и спокойный браузер") + "\n" + Application.ProductVersion;
         tick.Text = Words.Say("Значок на рабочем столе");
         tick.Checked = true;
         go.Text = Words.Say("Установить");

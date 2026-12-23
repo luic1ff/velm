@@ -13,11 +13,15 @@ const INSIDE = {
 // Servers and tools of Mozilla's tests, the reports, the updater service and the agent, which Velm does not have.
 const LEFT = /^(.*Server(?=\.exe)|GenerateOCSPResponse|certutil|pk12util|content_analysis_sdk_agent|crashreporter|crashhelper|minidumpwriter|pingsender|default-browser-agent|maintenanceservice.*|http3server|xpcshell|ssltunnel|screentopng|screenshot|.*-test|test_.*|Test.*)\.(exe|ini|com|dll)$|^(gmp-fake.*|fix_stacks\.py|jogfile\.json|.*ArtifactDefinitions\.json|installation_dir_layout|desktop-launcher|.*\.pdb|\.purgecaches|_tests)$/i;
 
+// Windows App SDK: only for the title bar of Firefox, switched off here (widget.windows.windowsappsdk.enabled), never loaded.
+const UNUSED = /^(Microsoft\..*|CoreMessagingXP|marshal)\.dll$/i;
+
 const table = Array.from({ length: 256 }, (_, n) => { for (let k = 0; k < 8; k++) n = n & 1 ? 0xedb88320 ^ (n >>> 1) : n >>> 1; return n >>> 0; });
 const crc = zlib.crc32 || ((data) => { let c = ~0; for (const b of data) c = table[(c ^ b) & 255] ^ (c >>> 8); return ~c >>> 0; });
 function archive(root, names, file) {
   const parts = [], index = []; let at = 0, count = 0;
   const add = (name) => {
+    if (name.endsWith('/builtin-addons/newtab')) return; // the new tab page of Firefox, see lean.js
     const full = path.join(root, name);
     if (fs.statSync(full).isDirectory()) { for (const n of fs.readdirSync(full).sort()) add(name + '/' + n); return; }
     let data = fs.readFileSync(full);
@@ -43,7 +47,7 @@ const gone = [];
 for (const dir of ['', 'browser']) {
   for (const name of fs.readdirSync(path.join(from, dir))) {
     if (INSIDE[dir].includes(name) || (!dir && name === 'browser')) continue;
-    if (LEFT.test(name) || name.startsWith("private_browsing.")) { // that one looks for firefox.exe
+    if (LEFT.test(name) || UNUSED.test(name) || name.startsWith("private_browsing.")) { // that one looks for firefox.exe
       gone.push(name); continue; }
     // The program is called Velm in the folder and in the task manager too. The engine starts its other processes by the name it was started with.
     fs.cpSync(path.join(from, dir, name), path.join(to, dir, dir ? name : name.replace(/^firefox(?=\.(exe|VisualElementsManifest\.xml)$)/, 'velm')), { recursive: true, dereference: true });
@@ -54,6 +58,6 @@ console.log('left behind:', gone.join(', '));
 
 // What VelmUpdate compares: a later package is a newer one, even with the same engine.
 const version = /^Version=(.+)$/m.exec(fs.readFileSync(path.join(to, 'application.ini'), 'utf8'))[1].trim();
-fs.writeFileSync(path.join(to, 'velm.json'), JSON.stringify({ version, build: Number(new Date().toISOString().replace(/\D/g, '').slice(0, 14)) }));
+fs.writeFileSync(path.join(to, 'velm.json'), JSON.stringify({ version, name: require('./release.json').name, build: Number(new Date().toISOString().replace(/\D/g, '').slice(0, 14)) }));
 const opener = path.join(to, '..', 'Velm.cmd');
 if (path.basename(to) === 'program' && !fs.existsSync(opener)) fs.writeFileSync(opener, '@echo off\r\nif not exist "%~dp0profile" mkdir "%~dp0profile"\r\nstart "" "%~dp0program\\velm.exe" -profile "%~dp0profile"\r\n');
