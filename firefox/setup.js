@@ -53,6 +53,8 @@ compile('Velm.cs', velm);
 compile('Setup.cs', remover, '/define:UNINSTALL', logo);
 fs.mkdirSync(path.dirname(out), { recursive: true });
 compile('Setup.cs', out, logo, '/resource:' + zip + ',program.zip', '/resource:' + velm + ',Velm.exe', '/resource:' + remover + ',Uninstall.exe');
+// For a person whose Velm hangs: says where, and nothing about the person (setup/Doctor.cs). Not a part of the installer.
+compile('Doctor.cs', path.join(path.dirname(out), 'Velm-diagnostics.exe'), '/r:System.Management.dll');
 for (const f of [zip, numbers, manifest, velm, remover]) fs.unlinkSync(f);
 fs.rmdirSync(work);
 console.log(out, Math.round(fs.statSync(out).size / 2 ** 20) + ' MB,', files.length, 'files, Velm', version.version, version.build);

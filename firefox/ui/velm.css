@@ -153,6 +153,8 @@ tooltip { appearance: none; padding: 5px 10px; border: 1px solid var(--velm-rule
 :root#main-window:not([customizing]) {
   #navigator-toolbox { position: fixed; inset: 0 0 auto 0; height: 0; overflow: visible; visibility: hidden; pointer-events: none; }
   #navigator-toolbox * { -moz-window-dragging: default !important; }
+  /* Nobody sees the engine's own tabs, yet with every new name or loading sign they were laid out again and the whole window was painted for them. */
+  #TabsToolbar { content-visibility: hidden; }
   /* The bars of the engine (a blocked popup, a slow page) lie over the top of the page: without them one could not answer. */
   #navigator-toolbox { z-index: 2; }
   #notifications-toolbar {

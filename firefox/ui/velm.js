@@ -197,10 +197,12 @@ Object.assign(velm, (() => {
     if (!/^(data:image|https?:|moz-remote-image:|page-icon:)/.test(data)) return (/^https?:/.test(url) && iconAt.get(host)) || 0; // a site seen before keeps its icon while the page is on its way
     let n = icons.get(data);
     if (!n) {
-      if (icons.size > 300) { // of the sites that are long gone
-        const used = new Set(gBrowser.tabs.map((t) => icons.get(gBrowser.getIcon(t) || t.getAttribute("image"))));
-        for (const [text, k] of icons) if (!used.has(k)) icons.delete(text);
+      // Of the sites that are long gone. Some sites draw a new icon many times a minute: the interface has to forget the old ones too, or the memory grows without end.
+      if (icons.size > 100 + gBrowser.tabs.length) {
+        const used = new Set(gBrowser.tabs.map((t) => icons.get(gBrowser.getIcon(t) || t.getAttribute("image")))), gone = [];
+        for (const [text, k] of icons) if (!used.has(k)) { icons.delete(text); gone.push(k); }
         for (const [h, k] of iconAt) if (!used.has(k)) iconAt.delete(h);
+        for (const part of WITH_TABS) velm.emit(part, "icon", { gone });
       }
       icons.set(data, (n = nextIcon++));
       for (const part of WITH_TABS) velm.emit(part, "icon", { n, data });
@@ -1553,8 +1555,15 @@ Object.assign(velm, (() => {
       setTimeout(() => { for (const tab of gBrowser.tabs) if (more(tab).choosing && tab.splitview && !tab.splitview.hasActiveTab && !tab.closing && isStart(tab)) gBrowser.removeTab(tab, { animate: false }); });
        if (finding && finding.tab != gBrowser.selectedTab) closeFind(false); translateItself(gBrowser.selectedTab); push(); });
     tabContainer.addEventListener("TabAttrModified", ({ target, detail }) => {
-      if (detail.changed.includes("image")) favicon(target);
+      if (detail.changed.includes("image") && !(more(target).renames > 5)) favicon(target);
       if (detail.changed.some((c) => c == "soundplaying" || c == "muted")) listenTo(target);
+      // Some sites change their name or icon many times a second without end (running titles, counters). The first five are shown at once, those after them are gathered.
+      if (detail.changed.every((c) => c == "label" || c == "image")) {
+        const it = more(target), now = Date.now();
+        it.renames = now - (it.renamedAt || 0) > 1000 ? 1 : it.renames + 1;
+        it.renamedAt = now;
+        if (it.renames > 5) { it.renaming ||= setTimeout(() => { it.renaming = 0; push(); }, detail.changed.includes("image") ? 1000 : 250); return; }
+      }
       push();
     });
     gBrowser.addTabsProgressListener({

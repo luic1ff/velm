@@ -23,6 +23,7 @@ const site = http.createServer((ask, reply) => {
   else if (ask.url === '/long') page('Длинная', '<h1>Длинная страница</h1>' + '<p>слово и ещё слово</p>'.repeat(200));
   else if (ask.url === '/english') page('Bread', '<p>' + 'Bread is a baked food made from water, flour and often yeast. People all over the world have eaten it for thousands of years. '.repeat(6) + '</p>');
   else if (ask.url.startsWith('/slow')) setTimeout(() => page('Медленная', '<h1>Наконец-то</h1>'), 900);
+  else if (ask.url === '/restless') page('n 0', '<link rel=icon href=data:,><canvas width=32 height=32></canvas><script>let n=0;const c=document.querySelector("canvas"),g=c.getContext("2d"),l=document.querySelector("link");setInterval(()=>{document.title="n "+ ++n;g.fillStyle="hsl("+n*7+" 80% 50%)";g.fillRect(0,0,32,32);g.fillText(n,2,20);l.remove();l.href=c.toDataURL();document.head.append(l)},60)</script>');
   else if (ask.url === '/pop') page('Окно', '<h1>Окно</h1><script>setTimeout(()=>open("/one","x","width=300,height=200"),300)</script>');
   else if (ask.url === '/menu') page('Меню', '<h1>Текст</h1><p><a id=l href=/one>ссылка</a></p>');
   else page('Страница ' + ask.url.slice(1), '<h1>Привет</h1><script>window.keys=[];addEventListener("keydown",(e)=>keys.push(e.code))</script>');
@@ -156,6 +157,18 @@ const site = http.createServer((ask, reply) => {
         const what = await drag(two, 2); for (let i = 0; i < 3; i++) { cmd('moveTab', what); await wait(80); } await until(() => windows().some((x) => !before.has(x) && x.velm?.started && names(x) === 'two')); await wait(1500);
         const fresh = windows().filter((x) => !before.has(x)); out.pulled = [fresh.length, names(fresh[0]), one.splitview === null, gBrowser.selectedTab === one, gBrowser.tabs.some((t) => t.label === 'Страница two')]; for (const x of fresh) x.close(); await wait(600); return out`, [home]);
       assert.deepEqual(r, { own: [true, 0], swap: [true, 0], pulled: [1, 'two', true, true, false] });
+    });
+    await step('вкладку держат за значок: картинка не отрывается', async () => {
+      await open(home + '/one');
+      const r = await run(`const w = velm.parts.main.win, start = (el) => { const e = new w.DragEvent('dragstart', { bubbles: true, cancelable: true }); el.dispatchEvent(e); return e.defaultPrevented; }; const pic = $('main', '.tabs-side .tab .pic'), field = w.document.createElement('input'), file = w.document.createElement('p'); file.draggable = true; w.document.body.append(field, file);
+        const r = [start(pic.querySelector('img')), start(pic), start($('main', '.new-side')), start(field), start(file)]; field.remove(); file.remove(); return r`);
+      assert.deepEqual(r, [true, true, true, false, false]);
+    });
+    await step('сайт без конца меняет значок и имя: лишнего не копится', async () => {
+      await open(home + '/restless');
+      const r = await run(`const n = { icon: 0, gone: 0, state: 0 }, { emit } = velm, kept = new Set(); velm.emit = function (part, name, x) { if (part === 'main') { if (name === 'state') n.state++; if (name === 'icon') { if (x.gone) x.gone.forEach((k) => kept.delete(k)); else { n.icon++; kept.add(x.n); } } } return emit.apply(this, arguments); };
+        await wait(5000); velm.emit = emit; const last = $('main', '.tabs-side .tab .name').textContent; cmd('go', args[0]); return { n, kept: kept.size, last }`, [home + '/one']);
+      assert.ok(r.n.state <= 30 && r.n.icon <= 12, JSON.stringify(r)); assert.match(r.last, /^n \d+/); return JSON.stringify(r);
     });
     await step('адрес, Назад, вкладки', async () => {
       await run(`cmd('go', args[0]); await until(() => url() === 'http://' + args[0], url());`, [home.slice(7) + '/zero']);

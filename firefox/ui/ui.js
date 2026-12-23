@@ -616,7 +616,8 @@ if (part === 'side') {
 
 // ---- icons of the sites
 const icons = new Map(); // number → { src, plate }
-window.velm.on('icon', ({ n, data }) => {
+window.velm.on('icon', ({ n, data, gone }) => {
+  if (gone) return gone.forEach((k) => icons.delete(k));
   const it = { src: data, plate: '' }, image = new Image();
   icons.set(n, it);
   // A black sign is lost on the dark glass, and a white one on the light: those get a plate under them.
@@ -647,6 +648,8 @@ function drawPic(el, t) {
 // Elements are kept between updates, so a click is never lost while a page is loading.
 // A tab is taken with the mouse and carried: along the list to another place, or away from it into a window of its own.
 let held = null;
+// Taken by the icon of its site, a tab would become a picture carried by Windows, and Velm would lose hold of it. Only files from the downloads and words in fields may be carried so.
+addEventListener('dragstart', (event) => { if (!(event.target.nodeType === Node.ELEMENT_NODE ? event.target : event.target.parentElement)?.closest('input,textarea,[draggable=true]')) event.preventDefault(); }, true);
 const AWAY = 70; // this far from the list it leaves the window
 function carry(list, top) {
   if (list.carry) return;
@@ -1061,7 +1064,7 @@ function drawPanes() {
 let toldField = '';
 function tellField() {
   const el = state && !finishPair && panesNow()[state.panes.indexOf(state.active)]?.querySelector('.search');
-  const r = el?.getBoundingClientRect();
+  const r = el ? el.getBoundingClientRect() : null; // while the screens are moving "el" is false
   const rect = r ? { x: r.x, y: r.y, width: r.width } : null;
   if (JSON.stringify(rect) === toldField) return;
   toldField = JSON.stringify(rect);
