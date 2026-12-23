@@ -1,0 +1,21 @@
+/* This is put at the end of the sheet which all pages and inner windows of the engine share (errors, extensions, settings, printing, clearing the history). */
+@font-face { font-family: "Velm Onest"; font-weight: 100 900; src: url(chrome://browser/content/velm/onest-latin-ext.woff2); unicode-range: U+0100-02FF, U+1E00-1EFF, U+20A0-20CF; }
+@font-face { font-family: "Velm Onest"; font-weight: 100 900; src: url(chrome://browser/content/velm/onest-cyrillic.woff2); unicode-range: U+0301, U+0400-045F, U+0490-0491, U+04B0-04B1, U+2116; }
+@font-face { font-family: "Velm Onest"; font-weight: 100 900; src: url(chrome://browser/content/velm/onest-latin.woff2); unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215; }
+@media not (forced-colors) {
+  :root {
+    --background-color-canvas: light-dark(#e6eff2, #1a2428);
+    --background-color-box: light-dark(#f7fbfc, #243136);
+    --text-color: light-dark(#0e1d25, #e8eff2);
+    --border-color: light-dark(rgba(14, 29, 37, .14), rgba(255, 255, 255, .14));
+    --color-accent-primary: light-dark(#2b5a66, #8cc3d2);
+    --color-accent-primary-hover: light-dark(#234b55, #a3d0dc);
+    --color-accent-primary-active: light-dark(#1b3b43, #b9dce5);
+    --border-radius-small: 11px;
+    --border-radius-medium: 14px;
+    --button-border-radius: 12px;
+    --button-background-color-primary-disabled: var(--color-accent-primary);
+  }
+  :root { font-family: "Velm Onest", "Segoe UI", sans-serif; }
+  :is(button, input, select, textarea, menulist, label, description, richlistbox, tree, treecol, tab):not(.monospace) { font-family: inherit; }
+}

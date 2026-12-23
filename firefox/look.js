@@ -231,21 +231,21 @@ const site = http.createServer((ask, reply) => {
       await open(home + '/long');
       await run(`await until(() => velm.parts.overlay.win.performance.now() > 1600 && !velm.parts.overlay.el.hasAttribute("warm"), "карточки готовы"); await wait(300)`); // in the first two seconds the cards are still being drawn in advance, a menu opened then may stumble once
       const r = await run(`const out = [], measure = async (name, p, ms, act) => {
-          const w = velm.parts[p].win, times = []; let on = true; const frame = (t) => { times.push(t); if (on) w.requestAnimationFrame(frame); };
-          w.requestAnimationFrame(frame); await wait(120); const from = w.performance.now(); act(); await wait(70); const moving = part(p).getAnimations().filter((a) => a.playState === 'running').length + part(p).querySelectorAll('.card[style*=scale], .card[style*=height]').length; /* cards are moved by ui.js itself */ await wait(ms); on = false;
-          const mine = times.filter((t) => t >= from - 20), gaps = mine.slice(1).map((t, i) => t - mine[i]); out.push([name, moving, mine.length, Math.round(Math.max(...gaps)), gaps.filter((g) => g > 34).length]); await wait(250); };
+          const w = velm.parts[p].win, times = []; let on = true, acted = 0, moving = 0, began = -1; const frame = (t) => { times.push(t); if (acted && moving < 1) { moving = part(p).getAnimations().filter((a) => a.playState === 'running').length + part(p).querySelectorAll('.card[style*=scale], .card[style*=height]').length; /* cards are moved by ui.js itself */ if (moving) began = Math.round(w.performance.now() - acted); } if (on) w.requestAnimationFrame(frame); };
+          w.requestAnimationFrame(frame); await wait(120); const from = w.performance.now(); acted = w.performance.now(); act(); await wait(ms + 70); on = false;
+          const mine = times.filter((t) => t >= from - 20), gaps = mine.slice(1).map((t, i) => t - mine[i]); out.push([name, moving, mine.length, Math.round(Math.max(...gaps)), gaps.filter((g) => g > 34).length, began]); await wait(250); };
         const twice = async (...a) => { await measure(...a); };
         for (const round of [1, 2]) {
           await measure('меню ' + round, 'overlay', 500, () => cmd('popup', 'menu')); await measure('меню прочь ' + round, 'overlay', 250, () => cmd('closePopup'));
           await measure('настройки ' + round, 'overlay', 500, () => cmd('popup', 'library:settings')); cmd('closePopup'); await wait(400);
           await measure('Google ' + round, 'overlay', 500, () => cmd('popup', 'google')); cmd('closePopup'); await wait(400);
           await measure('поиск ' + round, 'overlay', 500, () => cmd('popup', 'palette')); cmd('closePopup'); await wait(400);
-          await measure('новая вкладка ' + round, 'main', 700, () => cmd('new')); await measure('закрыть вкладку ' + round, 'main', 600, () => cmd('close', $('main', '.tab.on').dataset.id));
+          await measure('новая вкладка ' + round, 'main', 700, () => cmd('new')); await measure('закрыть вкладку ' + round, 'main', 600, () => cmd('close', $$('main', '.tab.on').find((x) => x.offsetWidth).dataset.id));
           await measure('капля ' + round, 'island', 900, () => cmd('timer', 90)); await measure('капля открывается ' + round, 'island', 500, () => $('island', '.drip').dispatchEvent(new (velm.parts.island.win.PointerEvent)('pointerenter')));
           await measure('капля прочь ' + round, 'island', 450, () => cmd('live', { kind: 'timer', act: 'stop' })); await wait(300);
           await measure('без панелей ' + round, 'island', 700, () => cmd('layout', 'none')); await wait(300); cmd('layout', 'side'); await wait(600);
         } return out`);
-      for (const [name, moving, frames, worst, late] of r) console.log('    ' + name + ': движений ' + moving + ', кадров ' + frames + ', худший ' + worst + ' мс, опозданий ' + late);
+      for (const [name, moving, frames, worst, late, began] of r) console.log('    ' + name + ': движений ' + moving + ', кадров ' + frames + ', худший ' + worst + ' мс, опозданий ' + late + ', началось через ' + began + ' мс');
       assert.ok(r[0][3] < 70, 'первое меню: ' + r[0][3]); const second = r.filter(([n]) => n.endsWith('2')); assert.ok(second.every(([, m]) => m > 0), 'без движения: ' + second.filter(([, m]) => !m).map(([n]) => n)); assert.ok(second.every(([, , , w]) => w < 70), 'рывки: ' + second.filter(([, , , w]) => w >= 70).map(([n, , , w]) => n + ' ' + w));
     });
     await step('тёмная тема и цвет', async () => {
@@ -391,6 +391,18 @@ const site = http.createServer((ask, reply) => {
       await sleep(2500);
       const d = await run(`await until(() => window.velmSeen, 'диалог измерен', 150); const seen = window.velmSeen; delete window.velmSeen; return seen`) ?? [];
       assert.equal(d.join(), "true,true,true");
+    });
+    await step('редкие окна и ни одной лисы', async () => {
+      await open(home + '/one');
+      // The pictures of the engine carry our mark; its rare windows carry our sheet.
+      const r = await run(`const get = async (u) => (await fetch(u)).text(), bad = [];
+        for (const u of ['chrome://global/content/megalist/icons/cpm-fox-illustration.svg', 'chrome://global/skin/illustrations/kit-holding-lock.svg', 'chrome://browser/skin/trustpanel-graphic-enabled.svg', 'chrome://browser/skin/addons/extensions-panel-empty.svg', 'chrome://browser/content/firefoxview/history-empty.svg', 'chrome://browser/content/kit-signed-out.svg', 'resource://content-accessible/illustrations/no-connection.svg', 'resource://content-accessible/illustrations/security-error.svg']) if (!(await get(u).catch(() => '')).includes('<!-- Velm -->')) bad.push(u);
+        for (const u of ['chrome://global/skin/datetimeinputpickers.css', 'chrome://mozapps/skin/downloads/unknownContentType.css', 'chrome://browser/skin/pageInfo.css', 'chrome://browser/skin/places/organizer.css', 'chrome://mozapps/content/handling/handler.css', 'chrome://pippki/content/clientauthask.css', 'chrome://browser/skin/webRTC-indicator.css', 'chrome://global/skin/in-content/common-shared.css']) if (!(await get(u).catch(() => '')).includes('Velm: from here')) bad.push(u);
+        const seen = async (name, start) => { start(); let w; await until(() => (w = [...Services.wm.getEnumerator(null)].find((x) => x.location.href.includes(name)))?.document.readyState == 'complete', name); await wait(400); const s = w.getComputedStyle(w.document.documentElement).fontFamily; w.close(); if (!s.includes('Velm')) bad.push(name + ' ' + s); };
+        await seen('pageInfo', () => BrowserCommands.pageInfo()); await seen('places.xhtml', () => PlacesCommandHook.showPlacesOrganizer('AllBookmarks')); return bad`);
+      assert.deepEqual(r, []);
+      const p = await run(`cmd('goNew', 'about:logins'); await until(() => gBrowser.selectedBrowser.contentTitle && url() == 'about:logins'); await wait(800); return gBrowser.selectedBrowser.contentTitle`);
+      shot('shell-passwords'); assert.ok(p);
     });
     // Only the card: the translation itself needs the internet and is looked at in check.js.
     await step('карточка перевода', async () => {

@@ -122,24 +122,7 @@ patch('content/browser.xhtml', 'content/velm/', '<script src="chrome://browser/c
 
 // ---- the engine's own pages (errors, extensions, settings) in the colours of Velm
 const look = path.join(source, 'toolkit/themes/shared/in-content/common-shared.css'), START = '/* Velm: from here */', was = fs.readFileSync(look, 'utf8');
-const now = was.split(START)[0].trimEnd() + `
-
-${START}
-@media not (forced-colors) {
-  :root {
-    --background-color-canvas: light-dark(#e6eff2, #1a2428);
-    --background-color-box: light-dark(#f7fbfc, #243136);
-    --text-color: light-dark(#0e1d25, #e8eff2);
-    --border-color: light-dark(rgba(14, 29, 37, .14), rgba(255, 255, 255, .14));
-    --color-accent-primary: light-dark(#2b5a66, #8cc3d2);
-    --color-accent-primary-hover: light-dark(#234b55, #a3d0dc);
-    --color-accent-primary-active: light-dark(#1b3b43, #b9dce5);
-    --border-radius-small: 11px;
-    --border-radius-medium: 14px;
-    --button-border-radius: 12px;
-  }
-}
-`;
+const now = was.split(START)[0].trimEnd() + '\n\n' + START + '\n' + fs.readFileSync(path.join(__dirname, 'pages.css'), 'utf8');
 if (now !== was) fs.writeFileSync(look, now);
 
 // ---- only what Velm does not have itself stays in the engine's settings; its mascot and logos give way to the logo of Velm
@@ -163,6 +146,9 @@ for (const name of ['toolkit/themes/shared/extensions/kit-addons', 'toolkit/them
   const next = '<!-- Velm -->\n' + head + '<svg width="100%" height="100%" viewBox="0 0 20 20" fill="' + (/context-fill/.test(head) ? 'context-fill' : '#3f8494') + '">' + SIGN + '</svg></svg>\n';
   if (!old.startsWith('<!-- Velm -->')) fs.writeFileSync(file, next);
 }
+
+// ---- rare windows, the page of passwords, and no foxes in the pictures
+require('./dress.js')(['browser', 'toolkit', 'security/manager'].map((name) => path.join(source, name)));
 
 // ---- parts of Firefox which Velm does not have are not even started
 const lean = require('./lean.js');
