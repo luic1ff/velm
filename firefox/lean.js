@@ -38,7 +38,39 @@ const cut = (text, from, to, why) => {
   if (at < 0 || end < 0) throw new Error('has changed: ' + why);
   return text.slice(0, at) + '// Velm: ' + why + text.slice(end + to.length);
 };
+// Lists of Mozilla for what Velm does not have: experiments (a megabyte), instructions of the AI assistant (two), the new tab page, counting of searches, advice, leaks (switched off). The lists for safety and for sites stay, all of them.
+exports.LISTS = ['nimbus-desktop-experiments', 'nimbus-secure-experiments', 'normandy-recipes-capabilities', 'ai-window-prompts', 'newtab-section-layouts', 'newtab-sections-ordering', 'newtab-wallpapers-v2', 'top-sites',
+  'search-telemetry-v2', 'search-categorization', 'urlbar-persisted-search-terms', 'cfr', 'message-groups', 'whats-new-panel', 'ms-language-packs', 'fxmonitor-breaches'];
 const FILES = {
+  // A profile of an earlier Velm still has these lists, and the engine renews what it has.
+  'remote-settings.sys.mjs': (text) => {
+    const line = '  async function _client(bucketName, collectionName) {\n';
+    if (text.includes('// Velm: not asked for')) return text;
+    if (text.split(line).length !== 2) throw new Error('has changed: remote-settings.sys.mjs');
+    return text.replace(line, line + '    // Velm: not asked for\n    if (' + JSON.stringify(exports.LISTS) + '.includes(collectionName)) return null;\n');
+  },
+  // The lists come once a day, in the first minute after the start, and keep the processor and the disk busy for seconds. Now this waits until nobody touches the computer, three minutes at most.
+  // Closed before that: the engine asks again at the next start, not in a day.
+  'RemoteSettingsComponents.sys.mjs': (text) => {
+    if (text.includes('// Velm: in a quiet moment')) return text;
+    const from = '  notify() {\n    lazy.RemoteSettings.pollChanges({ trigger: "timer" }).catch(e =>\n      console.error(e)\n    );\n  },';
+    if (!text.includes(from)) throw new Error('has changed: RemoteSettingsComponents.sys.mjs');
+    return text.replace(from, `  // Velm: in a quiet moment
+  async notify() {
+    const idle = Cc["@mozilla.org/widget/useridleservice;1"].getService(Ci.nsIUserIdleService), { setTimeout } = ChromeUtils.importESModule("resource://gre/modules/Timer.sys.mjs");
+    let closed = false;
+    const again = () => { closed = true; Services.prefs.clearUserPref("app.update.lastUpdateTime.services-settings-poll-changes"); };
+    Services.obs.addObserver(again, "quit-application-granted");
+    for (let i = 0; i < 36 && !closed; i++) {
+      let quiet = 0;
+      try { quiet = idle.idleTime; } catch { /* no such service here */ }
+      if (i > 1 && quiet > 20000) break;
+      await new Promise(done => setTimeout(done, 5000));
+    }
+    Services.obs.removeObserver(again, "quit-application-granted");
+    if (!closed) lazy.RemoteSettings.pollChanges({ trigger: "timer" }).catch(e => console.error(e));
+  },`);
+  },
   // The messages and advice of Mozilla: loads forty modules to find that every source of them is switched off.
   // And the list of other programs' libraries inside the browser, which was made for the same reports.
   // Its offer to become the default browser and the button of its greeting bring the same messages in again, with the experiments of Mozilla.

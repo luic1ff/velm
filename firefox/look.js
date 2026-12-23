@@ -74,6 +74,20 @@ const site = http.createServer((ask, reply) => {
       const style = await run(`const { ctypes: c } = ChromeUtils.importESModule('resource://gre/modules/ctypes.sys.mjs'), lib = c.open('user32.dll'), get = lib.declare('GetWindowLongPtrW', c.winapi_abi, c.intptr_t, c.uintptr_t, c.int); const h = c.uintptr_t(window.docShell.treeOwner.QueryInterface(Ci.nsIInterfaceRequestor).getInterface(Ci.nsIBaseWindow).nativeHandle), read = () => (Number(get(h, -16)) & 0x80000) !== 0; const out = [read()]; cmd('maximize'); await wait(700); out.push(read()); cmd('maximize'); await wait(700); out.push(read()); window.fullScreen = true; await wait(900); window.fullScreen = false; await wait(900); out.push(read()); lib.close(); return out`);
       assert.deepEqual(style, [false, false, false, false], 'под стеклом видны кнопки Windows');
     });
+    await step('окошко сразу после запуска не показывает чужих', async () => {
+      const seen = await run(`const o = velm.parts.overlay.win, out = new Set(); cmd('popup', 'menu'); for (let i = 0; i < 25; i++) { for (const c of $$('overlay', '.card')) if (!c.hidden && o.getComputedStyle(c).visibility == 'visible' && +o.getComputedStyle(c).opacity > 0.02) out.add(c.classList[1]); await wait(20); } cmd('popup', 'menu'); await wait(500); return [...out]`);
+      assert.equal(seen.length, 1, seen.join(' | '));
+    });
+    await step('островок уходит вниз и после покоя', async () => {
+      await run(`cmd('layout', 'none'); await until(() => velm.parts.island.el.hasAttribute('shown') && !$('island', '.island').hidden); await wait(1500)`);
+      const seen = [];
+      for (let i = 0; i < 4; i++) {
+        await sleep(700);
+        seen.push(await run(`cmd('layout', 'side'); await wait(150); const there = velm.parts.island.el.hasAttribute('shown') && !!$('island', '.island').sinking; await until(() => !velm.parts.island.el.hasAttribute('shown'), 'островок ушёл'); cmd('layout', 'none'); await wait(1300); return there`));
+      }
+      await run(`cmd('layout', 'side'); await wait(800)`);
+      assert.deepEqual(seen, [true, true, true, true]);
+    });
     await step('поиск вырастает на месте поля', async () => {
       const r = await run(`$('main', '.search').click(); await wait(700); const f = $('main', '.search').getBoundingClientRect(), p = $('overlay', '.palette').getBoundingClientRect();
         const input = $('overlay', '#query'); input.value = 'вики'; input.oninput(); await wait(1500);

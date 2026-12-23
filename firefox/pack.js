@@ -14,10 +14,10 @@ const INSIDE = {
 const LEFT = /^(.*Server(?=\.exe)|GenerateOCSPResponse|certutil|pk12util|content_analysis_sdk_agent|crashreporter|crashhelper|minidumpwriter|pingsender|default-browser-agent|maintenanceservice.*|http3server|xpcshell|ssltunnel|screentopng|screenshot|.*-test|test_.*|Test.*)\.(exe|ini|com|dll)$|^(gmp-fake.*|fix_stacks\.py|jogfile\.json|.*ArtifactDefinitions\.json|installation_dir_layout|desktop-launcher|.*\.pdb|\.purgecaches|_tests)$/i;
 
 // Windows App SDK: only for the title bar of Firefox, switched off here (widget.windows.windowsappsdk.enabled), never loaded.
-const UNUSED = /^(Microsoft\..*|CoreMessagingXP|marshal)\.dll$/i;
+// onnxruntime, mozinference: models of the AI features, which are switched off (the translator does not need them). updater: Velm has its own. nmhproxy: opens Firefox from an extension of Chrome.
+const UNUSED = /^((Microsoft\..*|CoreMessagingXP|marshal|onnxruntime|mozinference)\.dll|(updater|nmhproxy)\.exe|updater\.ini)$/i;
 
-// Lists of Mozilla for what Velm does not have: instructions of its AI assistant (two megabytes), its new tab page, counting of searches. With a list inside, the engine unpacks it at the first start and asks the net for a newer one every day.
-const LISTS = ['ai-window-prompts', 'newtab-section-layouts', 'newtab-sections-ordering', 'newtab-wallpapers-v2', 'top-sites', 'search-telemetry-v2', 'urlbar-persisted-search-terms'];
+const { LISTS } = lean; // these lists are not asked for either
 
 const table = Array.from({ length: 256 }, (_, n) => { for (let k = 0; k < 8; k++) n = n & 1 ? 0xedb88320 ^ (n >>> 1) : n >>> 1; return n >>> 0; });
 const crc = zlib.crc32 || ((data) => { let c = ~0; for (const b of data) c = table[(c ^ b) & 255] ^ (c >>> 8); return ~c >>> 0; });

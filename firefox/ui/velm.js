@@ -12,7 +12,17 @@ var velm = {
   BASE: "chrome://browser/content/velm/",
   START: "chrome://browser/content/velm/start.html",
   parts: {},
+  // A resting window has a resting clock: it shows the time of the last frame, perhaps minutes ago. A movement which starts
+  // by such a clock may be over before its first frame, so it waits for the next one.
+  steady(win, movement) {
+    if (win.performance.now() - win.document.timeline.currentTime < 34) return movement;
+    movement.pause();
+    win.requestAnimationFrame(() => { if (movement.playState == "paused") movement.play(); });
+    return movement;
+  },
   connect(win) {
+    const { steady } = this, { animate } = win.Element.prototype;
+    win.Element.prototype.animate = function (...how) { return steady(win, animate.apply(this, how)); };
     const part = win.location.hash.slice(1);
     const it = (this.parts[part] = { ...this.parts[part], win, on: {}, ready: false, sent: "" });
     win.docShell.windowDraggingAllowed = true; // only top windows may have places to drag them by; ours is drawn inside
@@ -791,6 +801,8 @@ Object.assign(velm, (() => {
   }
   // Every popup is drawn once out of sight, in a quiet moment: otherwise the graphics card gets ready for them in the middle of the first animation.
   function warm(on) {
+    // Without a video card the processor draws everything: then the big card is painted in one colour while it moves, see [plain] in ui.css.
+    parts.overlay.win?.document.documentElement.toggleAttribute("plain", /software/i.test(window.windowUtils.layerManagerType));
     if (on && popup) return;
     parts.overlay.el.toggleAttribute("warm", on);
     if (!popup) parts.overlay.el.toggleAttribute("shown", on);
@@ -1030,7 +1042,7 @@ Object.assign(velm, (() => {
       splitview.reverseTabs();
       putSeam();
       velm.emit("main", "pairing", { swap: true });
-      if (get("motion") && !quiet.matches) pages.forEach((p, i) => p.animate([{ transform: `translateX(${was[i] - p.getBoundingClientRect().x}px)` }, { transform: "none" }], { duration: 420, easing: "cubic-bezier(.3,.9,.3,1)" }));
+      if (get("motion") && !quiet.matches) pages.forEach((p, i) => velm.steady(window, p.animate([{ transform: `translateX(${was[i] - p.getBoundingClientRect().x}px)` }, { transform: "none" }], { duration: 420, easing: "cubic-bezier(.3,.9,.3,1)" })));
       pushNow();
     },
     seam: ({ pages = [], share, soft, settle, done }) => {
@@ -1242,7 +1254,14 @@ Object.assign(velm, (() => {
   let islandBox = null, lastBox = null, islandKey = "", islandUntil = 0, cornerUntil = 0, near = false, cornerOn = false, watching = 0, placed = "";
   const isCompact = () => !!more(gBrowser.selectedTab).scrolled && !near && !popup && !finding;
   const islandWanted = () => get("layout") == "none" || !!finding || live.length > 0;
+  // No longer needed: its place is kept until it has gone down, whoever notices it first.
+  function leaveIsland() {
+    const wanted = islandWanted();
+    if (islandWas && !wanted) { liveUntil = Date.now() + 1500; setTimeout(placeIsland, 1520); } // it says itself when it is down ("sunk"), this is for the case it cannot
+    islandWas = wanted;
+  }
   function placeIsland() {
+    leaveIsland();
     const width = window.innerWidth, none = get("layout") == "none", { el } = parts.island;
     const shown = (islandWanted() || Date.now() < liveUntil) && !(none && popup?.kind == "palette");
     // Until the page tells its new size, the view does not get smaller: what is still moving there would be cut.
@@ -1365,9 +1384,7 @@ Object.assign(velm, (() => {
     const tab = gBrowser.selectedTab, layout = get("layout");
     live = liveNow();
     // The last drop sinks before its page goes.
-    const wanted = islandWanted();
-    if (islandWas && !wanted) { liveUntil = Date.now() + 1500; setTimeout(placeIsland, 1520); } // it says itself when it is down ("sunk"), this is for the case it cannot
-    islandWas = wanted;
+    leaveIsland();
     const cramped = window.innerWidth < (layout == "none" ? 400 + quick().length * 36 : 40) + live.length * 250;
     const tight = window.innerWidth < 360 + quick().length * 36 + live.length * 60; // no room for the quick buttons
     const key = [idOf(tab), hostOf(urlOf(tab)), isCompact(), cramped, tight, quick().join("+"), finding?.n, layout, ...live.map((i) => [i.kind, i.id, i.title, i.state, i.paused, i.ringing])].join();

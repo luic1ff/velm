@@ -80,10 +80,12 @@ aside .tabs-side{margin:-8px;padding:8px}
 .carrying .tab .shut{opacity:0}
 .carrying .drop,.settling .drop{opacity:0}
 .carrying .tab.on:not(.held),.settling .tab.on{background-color:var(--pick);box-shadow:var(--lift)}
-.tab.held,.tab.held:active{position:relative;z-index:3;background-color:var(--card);box-shadow:var(--lift),0 4px 14px color-mix(in srgb,var(--shade) 50%,transparent);scale:1.025;cursor:grabbing;transition:scale .25s var(--settle),opacity .16s,background-color .15s,box-shadow .2s}
+.tab.held,.tab.held:active{position:relative;z-index:3;background-color:var(--card);box-shadow:var(--lift),0 4px 14px color-mix(in srgb,var(--shade) 50%,transparent);scale:1.025;cursor:grabbing;transition:scale .25s var(--settle),opacity .16s,background-color .04s,box-shadow .2s}
 .tab.held.away,.tab.held.away:active{opacity:0;scale:.9}
 .tab.on:not(.held,.landing){transition:scale .3s var(--spring)} /* the highlight takes over at once, not twice for a moment */
 .tab.landing{position:relative;z-index:3;transition:scale .3s var(--spring),background-color .4s,box-shadow .4s}
+.tab.landing:not(.on){animation:land .48s} /* its neighbours are still on their way under it: it stays solid until they are gone */
+@keyframes land{0%,50%{background-color:var(--card);box-shadow:var(--lift)}}
 .tab .open{flex:1;min-width:0;height:40px;padding-left:12px;display:flex;align-items:center;gap:10px;text-align:left}
 .tabs-top .tab .open,.tabs-top .tab .shut{height:34px}
 /* The sign of a site: its icon, else its first letter on its colour. Whoever likes the dots better gets them (.mark-dots). */
@@ -339,6 +341,9 @@ body:not(.wall) .wall-tools .ic,body.wall .wall-tools .add,.private .wall-tools{
 /* The big card: a wide soft shadow would be blurred anew for every size on the way, too slow for 200 frames a second. It comes up when the card has arrived. */
 .library,.welcome,.feedback{box-shadow:inset 0 0 0 1px var(--edge),0 0 0 .5px var(--rim)}
 :is(.library,.welcome,.feedback).rested::after{content:"";position:absolute;inset:0;border-radius:inherit;box-shadow:0 12px 36px color-mix(in srgb,var(--shade) 55%,transparent);pointer-events:none;animation:appear .28s ease-out}
+/* No video card: every frame is painted by the processor. The tint and the thin edge of a big card cost half of the frames, so they come up when it has arrived, like its shadow. */
+[plain] :is(.library,.welcome,.feedback):not(.rested){background:color-mix(in srgb,var(--sheet) 45%,hsl(var(--h),var(--gs,var(--s)),calc(var(--l) + 4%)));box-shadow:none}
+[plain] :is(.library,.welcome,.feedback).rested::before{content:"";position:absolute;inset:0;z-index:-1;border-radius:inherit;background:color-mix(in srgb,var(--sheet) 45%,hsl(var(--h),var(--gs,var(--s)),calc(var(--l) + 4%)));opacity:0;pointer-events:none;animation:appear .28s ease-out reverse}
 .card button{border-radius:11px}
 .card button:hover{background:var(--press)}
 .card .chosen,.card .chosen:hover{background:none}

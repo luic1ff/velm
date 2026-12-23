@@ -1333,6 +1333,7 @@ function drawSite() {
 // On a new tab the search is the field itself, grown in place. Over a page it hangs at the top, or grows from the island.
 function placePalette() {
   const field = state.field, card = $('.palette');
+  if (card.classList.contains('leaving')) return; // it goes from where it is seen: the next page has another place for it
   document.body.classList.toggle('at-field', !!field);
   for (const [name, value] of [['--x', field?.x], ['--y', field?.y], ['--w', field?.width]]) card.style.setProperty(name, (value || 0) + 'px');
 }
@@ -1572,9 +1573,12 @@ if (part === 'overlay') {
     document.body.classList.toggle('show-palette', popup?.kind === 'palette');
     for (const card of document.querySelectorAll('.card')) {
       const wanted = card.classList.contains(popup?.kind), was = card.classList.contains('leaving');
-      const gone = () => { card.hidden = true; card.classList.remove('leaving'); };
+      const gone = () => { card.hidden = true; card.classList.remove('leaving'); if (card.classList.contains('palette')) placePalette(); };
       card.classList.remove('leaving');
+      // It was just getting ready out of sight: nobody has seen it, so there is nothing to draw back.
+      if (card === warming) { card.playing = null; Object.assign(card.style, looks); card.classList.remove('rested'); card.hidden = true; }
       if (wanted) {
+        if (was) placePalette();
         const comes = card.hidden || was || card === warming, inField = card.classList.contains('palette') && state.field;
         card.hidden = false;
         if (!comes) continue;
