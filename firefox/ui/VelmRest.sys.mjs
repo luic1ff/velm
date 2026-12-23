@@ -5,9 +5,9 @@
 /* The engine keeps a lot of what it no longer needs, most of all after the start. When nobody has touched the computer for a while,
    and nothing plays, it is asked to give the memory back: then nobody sees the short pause. */
 const QUIET = 60, OFTEN = 5 * 60 * 1000;
-/* With eight gigabytes or less, pages nobody has looked at for half an hour are put to sleep: the tab stays, a click loads the page again where it was.
+/* Pages nobody has looked at for two hours are put to sleep, with eight gigabytes or less after half an hour: the tab stays, a click loads the page again where it was.
    Not the pinned ones, not those with sound or a call, and the engine itself refuses where something would be lost. */
-const SMALL = 8.6e9, FORGOTTEN = 30 * 60 * 1000;
+const SMALL = 8.6e9, FORGOTTEN = 2 * 60 * 60 * 1000, SOONER = 30 * 60 * 1000;
 let started = false, last = 0, timer = null;
 
 export const VelmRest = {
@@ -22,11 +22,10 @@ export const VelmRest = {
         VelmRest.now();
       },
     }, QUIET);
-    if (Services.sysinfo.getProperty("memsize") > SMALL) return;
     timer = Cc["@mozilla.org/timer;1"].createInstance(Ci.nsITimer);
     timer.initWithCallback(() => VelmRest.sleep(), OFTEN, Ci.nsITimer.TYPE_REPEATING_SLACK);
   },
-  async sleep(longer = FORGOTTEN) {
+  async sleep(longer = Services.sysinfo.getProperty("memsize") > SMALL ? FORGOTTEN : SOONER) {
     for (const w of Services.wm.getEnumerator("navigator:browser")) for (const tab of [...(w.gBrowser?.tabs ?? [])]) {
       const b = tab.linkedBrowser;
       if (tab.selected || !tab.linkedPanel || tab.pinned || tab.splitview || tab.soundPlaying || tab.hasAttribute("busy") || tab.hasAttribute("pictureinpicture") || b._sharingState?.webRTC?.sharing || !/^https?:/.test(b.currentURI.spec) || Date.now() - tab.lastAccessed < longer) continue;

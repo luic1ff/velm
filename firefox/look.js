@@ -102,6 +102,13 @@ const site = http.createServer((ask, reply) => {
       const v = await run(`key('', 'KeyH', {}, 'р'); await until(() => velm.popup?.kind === 'palette'); await wait(200); return $('overlay', '#query').value`);
       assert.equal(v, 'р'); await run(`cmd('closePopup'); await wait(300)`);
     });
+    await step('Ctrl+V на новой вкладке вставляет в поиск', async () => {
+      // The clipboard of the person is not touched: the words are given here.
+      const r = await run(`const own = velm.copied, out = []; velm.copied = () => ' два\\n слова ';
+        for (const [code, mods] of [['KeyV', { ctrlKey: true }], ['Insert', { shiftKey: true }]]) { key('main', code, mods, code === 'KeyV' ? 'v' : code); await until(() => $('overlay', '#query').value === 'два слова' && !$('overlay', '.palette').hidden, 'вставилось'); await until(() => $$('overlay', '#results button').length, 'подсказки'); out.push($('overlay', '#query').value); cmd('popup', 'palette'); await wait(500); }
+        velm.copied = () => ''; key('main', 'KeyV', { ctrlKey: true }, 'v'); await wait(300); out.push($('overlay', '.palette').hidden); velm.copied = own; return out`);
+      assert.deepEqual(r, ['два слова', 'два слова', true]);
+    });
     await step('адрес, Назад, вкладки', async () => {
       await run(`cmd('go', args[0]); await until(() => url() === 'http://' + args[0], url());`, [home.slice(7) + '/zero']);
       await open(home + '/one'); await open(home + '/two');

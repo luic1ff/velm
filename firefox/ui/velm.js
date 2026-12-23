@@ -1236,6 +1236,17 @@ Object.assign(velm, (() => {
     window.addEventListener("unload", () => ui.removeListener(listener), { once: true });
     for (const area of ui.areas) if (area != ui.AREA_ADDONS) for (const id of ui.getWidgetIdsInArea(area)) gather(id);
   }
+  // The words of the clipboard, in one line as in any address field.
+  velm.copied = () => {
+    const box = Cc["@mozilla.org/widget/transferable;1"].createInstance(Ci.nsITransferable), out = {};
+    box.init(null);
+    box.addDataFlavor("text/plain");
+    try {
+      Services.clipboard.getData(box, Ci.nsIClipboard.kGlobalClipboard);
+      box.getTransferData("text/plain", out);
+      return out.value.QueryInterface(Ci.nsISupportsString).data;
+    } catch { return ""; } // empty, or a picture
+  };
   function onKey(event) {
     if (event.defaultPrevented || event.isReplyEventFromRemoteContent || event.getModifierState("AltGraph") || event.metaKey || document.fullscreenElement) return;
     const { ctrlKey: ctrl, shiftKey: shift, altKey: alt, code } = event;
@@ -1243,6 +1254,11 @@ Object.assign(velm, (() => {
     if (code == "Escape" && !ctrl && !alt) run = popup ? () => parts.overlay.win.velmEscape?.() || closePopup() : finding ? () => closeFind() : isChoosing(gBrowser.selectedTab) ? commands.unchoose : null;
     // On a new tab one can just start typing.
     if (!run && !popup && !finding && !ctrl && !alt && event.key.length == 1 && event.key != " " && isStart(gBrowser.selectedTab) && !panelOpen()) run = () => openPopup("palette", "", event.key);
+    // The same with what was copied.
+    if (!run && !popup && !finding && !alt && isStart(gBrowser.selectedTab) && !panelOpen() && (ctrl ? code == "KeyV" : shift && code == "Insert")) {
+      const text = velm.copied().replace(/\s+/g, " ").trim().slice(0, 4000);
+      if (text) run = () => openPopup("palette", "", text);
+    }
     if (!run) return;
     event.preventDefault();
     event.stopImmediatePropagation();
