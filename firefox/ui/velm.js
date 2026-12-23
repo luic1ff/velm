@@ -117,7 +117,7 @@ Object.assign(velm, (() => {
     layout: ["velm.layout", ["side", "top", "none"]], language: ["velm.language", ["auto", "ru", "uk", "en", "de", "es", "fr", "pl"]], engine: ["velm.engine", ["google", "duckduckgo"]],
     accentLight: ["velm.accent.light", ACCENTS], accentDark: ["velm.accent.dark", ACCENTS],
     mark: ["velm.tabs.mark", ["icons", "dots"]], narrow: ["velm.side.narrow", YES], peek: ["velm.side.peek", YES],
-    motion: ["velm.motion", YES], pass: ["velm.pass", YES], live: ["velm.live", YES], google: ["velm.google", YES], ai: ["velm.ai", YES], hints: ["velm.hints", YES],
+    motion: ["velm.motion", YES], pass: ["velm.pass", YES], pet: ["velm.pet", YES], live: ["velm.live", YES], google: ["velm.google", YES], ai: ["velm.ai", YES], hints: ["velm.hints", YES],
     shield: ["privacy.trackingprotection.enabled", YES], dark: ["velm.dark", YES], renew: ["velm.update.auto", YES],
   };
   const THEME = "ui.systemUsesDarkTheme", PLACE = "browser.download.useDownloadDir";
@@ -885,6 +885,7 @@ Object.assign(velm, (() => {
   const commands = {
     set,
     find: (text) => {
+      if (popup?.kind == "palette") velm.emit("main", "typed", String(text).length); // Rostok reads along: he is told only how long the words are
       text = String(text).slice(0, 4000);
       hint(text);
       const q = text.trim().toLowerCase().slice(0, 200), site = q.length > 1 && !/\s/.test(q) ? siteFor(q) : null;
@@ -1421,7 +1422,7 @@ Object.assign(velm, (() => {
       translate: translation(tab), phrase: phrase && { from: phrase.from, to: phrase.to, state: phrase.state, result: phrase.result },
       shield: get("shield"), spared: spared(), shieldReady: true, feedback: fixedPref("url") ? aboutHere() : "", shieldFailed: false, stopped, site: popup?.kind == "guard" ? siteNow() : null, extensions: !!window.gUnifiedExtensions?.getActivePolicies?.().length,
       active: idOf(tab), panes: panesOf(tab).map(idOf), seam: seamNow(), choice: choosing() && all().filter((t) => canJoin(t) && !isStart(t)).sort((a, b) => b.lastAccessed - a.lastAccessed).map(idOf), canBack: gBrowser.canGoBack, popup: popup?.kind || null,
-      accentLight: secret ? "lavender" : get("accentLight"), accentDark: secret ? "lavender" : get("accentDark"), theme: theme(), engine: get("engine"), ask: !Services.prefs.getBoolPref(PLACE, true), folder, ownFolder: ownFolder(), hints: get("hints"), dark: get("dark"), motion: get("motion"), pass: get("pass"), passing: !!more(tab).passing, google: get("google"), ai: get("ai"), favourites: favourites(), quick: quick(), wall: !!Services.prefs.getStringPref(WALL, ""),
+      accentLight: secret ? "lavender" : get("accentLight"), accentDark: secret ? "lavender" : get("accentDark"), theme: theme(), engine: get("engine"), ask: !Services.prefs.getBoolPref(PLACE, true), folder, ownFolder: ownFolder(), hints: get("hints"), dark: get("dark"), motion: get("motion"), pass: get("pass"), pet: get("pet"), passing: !!more(tab).passing, google: get("google"), ai: get("ai"), favourites: favourites(), quick: quick(), wall: !!Services.prefs.getStringPref(WALL, ""),
       corner: cornerOn, field: isStart(tab) ? field : null, compact: isCompact(), islandKey, starred: starred.has(url), marks: marks.slice(0, 8).map((m) => ({ url: m.url, title: m.title, color: colors.get(hostOf(m.url)) || null })),
       downloads: { shown: loads.fresh, progress: progress() }, tabs: all().map(describe),
     };

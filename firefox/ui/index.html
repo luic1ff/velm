@@ -116,6 +116,24 @@ file, You can obtain one at http://mozilla.org/MPL/2.0/. -->
   <div class="wall-tools"><button class="add" data-cmd="wallpaper"><svg><use href="#plus"/></svg><span>Свой фон</span></button><button class="ic change" data-cmd="wallpaper" aria-label="Сменить фон" title="Сменить фон"><svg><use href="#pen"/></svg></button><button class="ic off" data-cmd="wallpaperOff" aria-label="Убрать фон" title="Убрать фон"><svg><use href="#x"/></svg></button></div>
 </template>
 
+<template id="t-pet"><div class="pet" aria-hidden="true">
+  <svg class="pet-back" viewBox="0 0 72 50"><g class="pet-who"><path data-p="rod" class="pet-rod"/><g data-p="body">
+    <path data-p="la" class="pet-l1" d="M24.8 8.9c5.75 1.15 8.05 6.9 9.2 16.1C28.25 22.7 24.8 16.95 24.8 8.9Z"/>
+    <path data-p="lb" class="pet-l2" d="M46.2 8.9c-1.15 6.9-3.45 11.5-9.5 15.5C36.7 16.95 40.45 11.2 46.2 8.9Z"/>
+    <path class="pet-b" d="M17 40c0-12 7-18 19-18s19 6 19 18c0 9-4 12-19 12s-19-3-19-12Z"/>
+    <ellipse cx="24.5" cy="43" rx="3" ry="1.8" class="pet-cheek"/><ellipse cx="47.5" cy="43" rx="3" ry="1.8" class="pet-cheek"/>
+    <g data-p="open"><rect data-p="e1" x="-2" y="-4" width="4" height="8" rx="2"/><rect data-p="e2" x="-2" y="-4" width="4" height="8" rx="2"/></g>
+    <path data-p="arcs" class="pet-line" stroke-width="1.7"/><path data-p="mouth" class="pet-line" stroke-width="1.4"/><ellipse data-p="oh" cx="36" cy="44"/>
+    <g data-p="shades"><path d="M23.5 33.6h11.5c0 5.6-1.9 8-5.8 8s-5.7-2.4-5.7-8ZM37 33.6h11.5c0 5.6-1.8 8-5.7 8s-5.8-2.4-5.8-8Z"/><path class="pet-line" stroke-width="1.6" d="M18.5 33.2q17.5 1.2 35 0"/><path d="M26 35.7h3M39.5 35.7h3" fill="none" stroke="#fff" stroke-opacity=".5" stroke-width="1.1" stroke-linecap="round"/></g>
+    <g data-p="phones"><path class="pet-band" d="M17 37c0-22 38-22 38 0"/><rect x="12.5" y="33" width="7" height="12" rx="3.5" class="pet-toy"/><rect x="52.5" y="33" width="7" height="12" rx="3.5" class="pet-toy"/></g>
+    <g data-p="book"><path d="M36 44.5c-4-2.5-9-2.5-14-1.5v11c5-1 10-1 14 1.5 4-2.5 9-2.5 14-1.5V43c-5-1-10-1-14 1.5Z" class="pet-cover"/><path d="M36 45c4-2.2 8-2.2 12.5-1.4v9C44 52 40 52 36 54.5Z" fill="#efe4d0"/><path data-p="page" d="M0 0c4-2.2 8-2.2 12.5-1.4v9C8 7 4 7 0 9.5Z"/></g>
+    <g data-p="mug"><path d="M59 39.5h2.5a3 3 0 0 1 0 6H59" class="pet-handle"/><path d="M49 36.5h11v8a4 4 0 0 1-4 4h-3a4 4 0 0 1-4-4Z" class="pet-toy"/></g>
+    <rect data-p="a1" class="pet-d" x="-3.5" y="-5" width="7" height="10" rx="3.5"/><rect data-p="a2" class="pet-d" x="-3.5" y="-5" width="7" height="10" rx="3.5"/>
+  </g></g></svg>
+  <svg class="pet-front" viewBox="0 50 72 30"><g data-p="legs"><rect data-p="g1" class="pet-d" x="-3" width="6" height="12" rx="3"/><rect data-p="g2" class="pet-d" x="-3" width="6" height="12" rx="3"/></g>
+    <g data-p="tackle"><path data-p="line" class="pet-string"/><circle data-p="float" r="2.8" class="pet-toy"/><g data-p="catch"><path d="M0-1c3.5 1.5 3.5 7 0 9.5-3.5-2.5-3.5-8 0-9.5Z" fill="#6f9fd8"/><path d="M0 7.5 3 11.5h-6Z" fill="#5585c0"/><circle cx="-.9" cy="2" r=".7"/></g></g><g class="pet-bits"></g></svg>
+</div></template>
+
 <template id="t-choice">
   <button class="ic unchoose" data-cmd="unchoose" aria-label="Отменить" title="Отменить (Esc)"><svg><use href="#x"/></svg></button>
   <h2>Что открыть рядом?</h2>
@@ -212,6 +230,7 @@ file, You can obtain one at http://mozilla.org/MPL/2.0/. -->
       <button class="line only-side" role="switch" data-set="narrow"><span>Узкая полоска вкладок<small>Ширину можно менять и мышью: потяните край панели</small></span><span class="switch"><i></i></span></button>
       <button class="line only-narrow" role="switch" data-set="peek"><span>Раскрывать полоску под курсором<small>Иначе рядом со значком видна карточка с названием</small></span><span class="switch"><i></i></span></button>
       <div class="line"><span>Фон<small>Картинка остаётся на этом компьютере</small></span><span class="links"><button class="plain" id="wall-off" data-cmd="wallpaperOff">Убрать фон</button><button class="plain" data-cmd="wallpaper">Выбрать картинку</button></span></div>
+      <button class="line" role="switch" data-set="pet"><span>Росток на новой вкладке<small>Малыш на строке поиска: читает, рыбачит, слушает с вами музыку</small></span><span class="switch"><i></i></span></button>
       <div class="line"><span>Быстрые кнопки<small>В островке. Если вкладки сбоку или сверху — рядом с ними</small></span><div class="picks" role="group" aria-label="Быстрые кнопки"></div></div>
       <button class="line" role="switch" data-set="motion"><span>Анимации<small>Без них всё открывается мгновенно</small></span><span class="switch"><i></i></span></button>
       <button class="line" role="switch" data-set="pass"><span>Плавный переход между страницами<small>Пока медленная страница загружается, старая мягко размывается</small></span><span class="switch"><i></i></span></button>
@@ -295,6 +314,7 @@ file, You can obtain one at http://mozilla.org/MPL/2.0/. -->
 <script src="sites.js"></script>
 <script src="apps.js"></script>
 <script src="motion.js"></script>
+<script src="pet.js"></script>
 <script src="ui.js"></script>
 </body>
 </html>

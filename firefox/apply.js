@@ -58,7 +58,7 @@ const PREFS = {
   'sidebar.revamp': false, 'sidebar.verticalTabs': false, 'browser.tabs.splitView.enabled': true, 'browser.tabs.closeWindowWithLastTab': false, 'browser.newtab.preload': false, 'browser.download.alwaysOpenPanel': false, 'browser.download.panel.shown': true, // otherwise the first download of a profile brings out the panel of Firefox
   'velm.quick': 'bookmarks,history,downloads,settings', 'velm.background': '',
   'browser.tabs.hoverPreview.enabled': false, 'browser.toolbars.bookmarks.visibility': 'never', 'privacy.trackingprotection.enabled': true,
-  'velm.layout': 'side', 'velm.side.width': 216, 'velm.side.narrow': false, 'velm.side.peek': false, 'velm.tabs.mark': 'icons', 'velm.language': 'auto', 'velm.engine': 'google', 'velm.motion': true, 'velm.pass': true, 'velm.live': true, 'velm.google': true, 'velm.ai': true, 'velm.hints': true, 'velm.dark': false,
+  'velm.layout': 'side', 'velm.side.width': 216, 'velm.side.narrow': false, 'velm.side.peek': false, 'velm.tabs.mark': 'icons', 'velm.language': 'auto', 'velm.engine': 'google', 'velm.motion': true, 'velm.pass': true, 'velm.pet': true, 'velm.live': true, 'velm.google': true, 'velm.ai': true, 'velm.hints': true, 'velm.dark': false,
   // The page is translated by the engine, the card for it is Velm's own.
   'browser.translations.automaticallyPopup': false, 'velm.translate.always': '',
   'velm.favourites': 'account,search,maps,youtube,play,mail,meet,contacts,drive', 'widget.windows.mica': true, 'widget.windows.mica.toplevel-backdrop': 2,

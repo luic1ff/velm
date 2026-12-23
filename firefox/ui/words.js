@@ -4,6 +4,8 @@
 
 // Words only this Velm needs, in the order of lang.js: Russian (the key), Ukrainian, English, German, Spanish, French, Polish.
 for (const line of `
+Росток на новой вкладке|Паросток на новій вкладці|Sprout on the new tab|Keimling auf dem neuen Tab|Brote en la pestaña nueva|Petite pousse sur le nouvel onglet|Kiełek na nowej karcie
+Малыш на строке поиска: читает, рыбачит, слушает с вами музыку|Малюк на рядку пошуку: читає, рибалить, слухає з вами музику|A little one on the search field: reads, fishes, listens to music with you|Ein Kleiner auf dem Suchfeld: liest, angelt, hört mit Ihnen Musik|Un pequeño sobre el campo de búsqueda: lee, pesca y escucha música con usted|Un petit sur le champ de recherche : il lit, pêche, écoute la musique avec vous|Maluch na polu wyszukiwania: czyta, łowi ryby, słucha z tobą muzyki
 Расширения|Розширення|Extensions|Erweiterungen|Extensiones|Extensions|Rozszerzenia
 Дополнительные настройки|Додаткові налаштування|More settings|Weitere Einstellungen|Más ajustes|Autres réglages|Więcej ustawień
 Пароли, разрешения сайтов, прокси|Паролі, дозволи сайтів, проксі|Passwords, site permissions, proxy|Passwörter, Website-Berechtigungen, Proxy|Contraseñas, permisos de sitios, proxy|Mots de passe, autorisations des sites, proxy|Hasła, uprawnienia stron, proxy

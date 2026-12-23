@@ -1049,6 +1049,8 @@ function drawPanes() {
   });
   panesNow().slice(state.panes.length).forEach((el) => el.remove());
   begin?.();
+  const field = document.querySelector('.pane.start:not(.choosing) .ask');
+  window.VelmPet.tell(state, field, field && state.panes[panesNow().indexOf(field.closest('.pane'))]);
   tellField();
 }
 
