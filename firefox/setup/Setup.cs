@@ -63,6 +63,7 @@ static class Work
     const string ENTRY = @"Software\Microsoft\Windows\CurrentVersion\Uninstall\Velm";
     public static string Root = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Velm");
     public static bool Quiet, Bare, Shut;
+    static bool closed;
     static readonly Stopwatch since = Stopwatch.StartNew();
 
     static string Link(Environment.SpecialFolder where) { return Path.Combine(Environment.GetFolderPath(where), "Velm.lnk"); }
@@ -83,6 +84,7 @@ static class Work
     // As Windows itself does before an update: the program is asked to save everything and leave, all windows at once. One that hangs is ended; its tabs come back as after a power cut.
     public static void Close()
     {
+        closed = Running();
         // Windows would wait half a minute for a program that hangs, and it has nothing more to save.
         if (Hangs()) foreach (Process p in Open()) try { p.Kill(); } catch { }
         // The engine writes down new tabs every 15 seconds. Closed earlier, it would lose those opened just before the installer.
@@ -176,6 +178,7 @@ static class Work
             using (FileStream file = File.Create(Path.Combine(Root, name))) from.CopyTo(file);
         // Whichever way Velm is opened next. Velm.exe looks once more, and it notes down that it is done.
         Tidy.Profile(Root, false);
+        if (closed) Tidy.TabsOnce(Root); // promised, also to those who always start with a clean tab
         File.WriteAllText(Path.Combine(Root, "Velm.cmd"), "@echo off\r\nstart \"\" \"%~dp0Velm.exe\"\r\n");
         if (Bare) return;
         Shortcut(Link(Environment.SpecialFolder.Programs));

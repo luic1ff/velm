@@ -32,6 +32,21 @@ static class Tidy
         return true;
     }
 
+    // The tabs come back at the next start, whatever is chosen in the settings. The engine forgets this by itself.
+    public static void TabsOnce(string root)
+    {
+        string file = Path.Combine(root, "profile", "prefs.js");
+        try
+        {
+            if (!File.Exists(file)) return;
+            // Closed at the wish of Windows, the engine notes a restart of the computer, and because of that note it would drop the wish below.
+            string next = file + ".velm", text = File.ReadAllText(file, Bytes).Replace("user_pref(\"browser.sessionstore.resuming_after_os_restart\", true);", "");
+            File.WriteAllText(next, text + "\nuser_pref(\"browser.sessionstore.resume_session_once\", true);\n", Bytes);
+            File.Replace(next, file, null);
+        }
+        catch (Exception) { }
+    }
+
     // A value written into a profile once is stronger than what a new Velm brings. So the settings that nobody chooses in Velm are taken out, and the new ones count.
     static void Settings(string root, string file)
     {
