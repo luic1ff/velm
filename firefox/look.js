@@ -164,6 +164,12 @@ const site = http.createServer((ask, reply) => {
         const r = [start(pic.querySelector('img')), start(pic), start($('main', '.new-side')), start(field), start(file)]; field.remove(); file.remove(); return r`);
       assert.deepEqual(r, [true, true, true, false, false]);
     });
+    await step('в паре осталась одна вкладка: экран делится снова', async () => {
+      await open(home + '/one');
+      const r = await run(`const one = gBrowser.selectedTab, two = gBrowser.addTrustedTab('about:license'); await wait(500); gBrowser.addTabSplitView([one, two], { insertBefore: one }); await wait(400); gBrowser.removeTab(two, { animate: false }); gBrowser.selectedTab = one;
+        cmd('split'); await wait(1300); const r = [one.splitview?.tabs.length]; cmd('unchoose'); await wait(900); r.push(!!one.splitview); return r`);
+      assert.deepEqual(r, [2, false]);
+    });
     await step('сайт без конца меняет значок и имя: лишнего не копится', async () => {
       await open(home + '/restless');
       const r = await run(`const n = { icon: 0, gone: 0, state: 0 }, { emit } = velm, kept = new Set(); velm.emit = function (part, name, x) { if (part === 'main') { if (name === 'state') n.state++; if (name === 'icon') { if (x.gone) x.gone.forEach((k) => kept.delete(k)); else { n.icon++; kept.add(x.n); } } } return emit.apply(this, arguments); };

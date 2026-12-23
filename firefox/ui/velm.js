@@ -367,7 +367,9 @@ Object.assign(velm, (() => {
     flush();
     const tab = gBrowser.selectedTab, empty = choosing();
     if (empty) return part(empty, true);
-    if (tab.splitview) return part(tab.splitview.tabs.find((t) => t != tab));
+    const mate = tab.splitview?.tabs.find((t) => t != tab);
+    if (mate) return part(mate);
+    tab.splitview?.unsplitTabs(); // its other half is gone already: a pair of one, from which nothing could be made
     const other = openTab(velm.START, { background: true });
     more(other).choosing = true;
     pair(tab, other);
