@@ -113,7 +113,7 @@ const site = http.createServer((ask, reply) => {
       const r = await run(`const w = velm.parts.main.win, pet = w.VelmPet, out = {}, at = (n) => $('main', '.pet [data-p=' + n + ']');
         await until(() => $('main', '.pane.start .pet') && !pet.ducked, 'сидит'); await wait(2800);
         const seat = $('main', '.pet').getBoundingClientRect(), field = $('main', '.pane.start .search').getBoundingClientRect(); out.seat = Math.abs(seat.y - field.y) + Math.abs(seat.right - field.right);
-        cmd('address'); await until(() => velm.popup); await wait(900); out.hid = pet.ducked && +at('legs').getAttribute('opacity') === 0; cmd('closePopup'); await wait(1500); out.back = !pet.ducked && +at('legs').getAttribute('opacity') === 1;
+        cmd('address'); await until(() => velm.popup); await wait(900); out.hid = pet.ducked && +at('legs').style.opacity === 0; cmd('closePopup'); await wait(1500); out.back = !pet.ducked && +at('legs').style.opacity === 1;
         for (const m of ['read', 'tea', 'fish', 'music']) { pet.change(m); await wait(1900); out[m] = +at({ read: 'book', tea: 'mug', fish: 'rod', music: 'phones' }[m]).getAttribute('opacity'); }
         return out`);
       assert.ok(r.seat < 1, 'мимо строки ' + r.seat); assert.ok(r.hid && r.back, JSON.stringify(r));
@@ -125,10 +125,10 @@ const site = http.createServer((ask, reply) => {
         let n = 0; const real = w.requestAnimationFrame; w.requestAnimationFrame = (f) => { n++; return real.call(w, f); };
         let frames = 0, on = true; real.call(w, function f() { frames++; if (on) real.call(w, f); }); pet.act('nod'); await wait(1500); on = false; w.requestAnimationFrame = real; out.once = n / frames;
         // A click: he hops, and no leg may jump from one frame to the next.
-        pet.change('sit'); await wait(1800); const turns = []; let film = true; real.call(w, function f() { turns.push(+at('g1').getAttribute('transform').split('rotate(')[1].split(')')[0]); if (film) real.call(w, f); });
+        pet.change('sit'); await wait(1800); const turns = []; let film = true; real.call(w, function f() { turns.push(+at('g1').style.transform.split('rotate(')[1].split('deg')[0]); if (film) real.call(w, f); });
         $('main', '.pet-who').dispatchEvent(new w.MouseEvent('click')); await wait(1500); film = false; out.jerk = Math.max(...turns.slice(1).map((v, i) => Math.abs(v - turns[i])));
         cmd('set', { key: 'pet', value: false }); await wait(400); out.off = !$('main', '.pet'); cmd('set', { key: 'pet', value: true }); await wait(400); out.on = !!$('main', '.pet');
-        cmd('set', { key: 'motion', value: false }); await wait(500); out.still = !pet.busy && +at('legs').getAttribute('opacity') === 1; cmd('set', { key: 'motion', value: true }); await wait(300); pet.change('sit'); await wait(1500); return out`);
+        cmd('set', { key: 'motion', value: false }); await wait(500); out.still = !pet.busy && +at('legs').style.opacity === 1; cmd('set', { key: 'motion', value: true }); await wait(300); pet.change('sit'); await wait(1500); return out`);
       assert.ok(r.off && r.on && r.still, JSON.stringify(r));
       assert.ok(r.jerk < 6, 'нога прыгает на ' + r.jerk);
       assert.ok(r.once < 1.2, 'рисуется ' + r.once + ' раз за кадр');

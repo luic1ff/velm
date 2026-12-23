@@ -16,7 +16,7 @@
   // ---- springs
   const P = {};
   const spring = (k, c, ...names) => names.forEach((n) => { P[n] = { x: 0, v: 0, to: 0, k, c, fine: /^(sq|lid|joy|oh|smile|duck|book|mug|phones|rod|sip|page|fish)$/.test(n) ? .002 : .02 }; });
-  spring(190, 17, 'y', 'rot', 'sq'); spring(150, 9, 'la', 'lb'); spring(130, 14, 'l1', 'l2'); spring(230, 26, 'ex', 'ey');
+  spring(190, 17, 'y', 'rot', 'sq'); spring(150, 9, 'la', 'lb'); spring(160, 24, 'l1', 'l2'); spring(230, 26, 'ex', 'ey');
   spring(1500, 72, 'lid'); spring(420, 38, 'joy', 'oh', 'smile'); spring(210, 21, 'ax', 'ay', 'bx', 'by'); spring(170, 20, 'duck');
   spring(240, 22, 'book', 'mug', 'phones', 'rod'); spring(110, 17, 'sip', 'page'); spring(130, 12, 'cast'); spring(120, 9, 'bob', 'swing'); spring(200, 24, 'fish');
   const HOME = { y: 0, rot: 0, sq: 0, la: 0, lb: 0, l1: 0, l2: 0, ex: 0, ey: 0, lid: 1, joy: 0, oh: 0, smile: 1, ax: 17, ay: 42, bx: 55, by: 42, book: 0, mug: 0, phones: 0, rod: 0, sip: 0, page: 0, cast: 0, bob: 0, swing: 0, fish: 0 };
@@ -32,24 +32,29 @@
 
   // ---- drawing
   const cap = (v, most) => Math.max(-most, Math.min(most, v)), unit = (v) => Math.max(0, Math.min(1, v)), f = (n) => n.toFixed(2);
+  const tilt = (n) => (Math.abs(n) < .02 ? '.02' : f(n)); // never quite straight: a shape that stands straight is moved to whole pixels by the engine, and at the end of every movement he jumped aside by one
   const put = (name, key, value) => { const it = parts[name]; value = String(value); if (it[key] !== value) { it[key] = value; it.el.setAttribute(key, value); } };
-  const at = (name, x, y, r = 0, sx = 1, sy = sx) => put(name, 'transform', `translate(${f(x)} ${f(y)}) rotate(${f(r)}) scale(${f(sx)} ${f(sy)})`);
+  // The legs and the eyes are plain boxes and not a drawing: the engine draws a picture in steps of a quarter of a pixel, and their slow last swing showed it.
+  const style = (name, key, value) => { const it = parts[name]; value = String(value); if (it[key] !== value) { it[key] = value; it.el.style[key] = value; } };
+  const at = (name, x, y, r = 0, sx = 1, sy = sx) => put(name, 'transform', `translate(${f(x)} ${f(y)}) rotate(${tilt(r)}) scale(${f(sx)} ${f(sy)})`);
   const around = (name, x, y, r, s = 1, first = '', then = '') => put(name, 'transform', `${first}translate(${f(x)} ${f(y)}) rotate(${f(r)}) scale(${f(s)}) translate(${-x} ${-y})${then}`);
 
   function draw() {
     const v = (k) => P[k].x, up = v('duck') * 17 - v('y'), sq = v('sq') + cap(pull * .0007, .07);
-    put('body', 'transform', `translate(0 ${f(up)}) translate(36 52) rotate(${f(v('rot'))}) scale(${f(1 - sq * .8)} ${f(1 + sq)}) translate(-36 -52)`);
+    const lying = tilt(v('rot')), wide = f(1 - sq * .8), tall = f(1 + sq), all = `translate(0 ${f(up)}) translate(36 52) rotate(${lying}) scale(${wide} ${tall}) translate(-36 -52)`;
+    put('body', 'transform', all);
+    put('things', 'transform', all);
+    style('face', 'transform', `translateY(${(up * 1.5).toFixed(3)}px) rotate(${lying}deg) scale(${wide},${tall})`);
     const lag = cap(pull * .11, 24), lean = cap(-turn * .16, 16); // the petals come after the body
     around('la', 34, 25, v('la') - lag + lean);
     around('lb', 36.7, 24.4, v('lb') + lag + lean);
 
     const lid = Math.max(.1, v('lid')), shut = mood === 'sleep' && v('lid') < .25, joy = v('joy') > .5, o = Math.max(0, v('oh'));
-    put('open', 'opacity', secret || shut || joy ? 0 : 1);
+    style('open', 'opacity', secret || shut || joy ? 0 : 1);
     put('arcs', 'opacity', !secret && (shut || joy) ? 1 : 0);
     put('arcs', 'd', joy ? 'M26.5 38.5q3-4 6 0M39.5 38.5q3-4 6 0' : 'M26.5 37.5q3 2.4 6 0M39.5 37.5q3 2.4 6 0');
     put('shades', 'opacity', secret ? 1 : 0);
-    at('e1', 29.5 + v('ex'), 37 + v('ey'), 0, 1, lid);
-    at('e2', 42.5 + v('ex'), 37 + v('ey'), 0, 1, lid);
+    for (const [name, x] of [['e1', 44.25], ['e2', 63.75]]) style(name, 'transform', `translate(${(x + v('ex') * 1.5).toFixed(3)}px,${((37 + v('ey')) * 1.5).toFixed(3)}px) scaleY(${f(lid)})`);
     put('mouth', 'd', `M33.8 42.5q2.2 ${f(2.2 * v('smile'))} 4.4 0`);
     put('mouth', 'opacity', o > .25 ? 0 : 1);
     put('oh', 'rx', f(2.3 * o));
@@ -80,10 +85,14 @@
       at('catch', fx, fy + 2, cap(P.swing.v * .5, 30) - v('swing') * 3);
     }
 
-    const hid = unit(v('duck') * 3.4), high = Math.min(0, up), fling = cap(pull * .1, 16), short = Math.max(.2, 1 - hid * .6);
-    put('legs', 'opacity', f(1 - hid));
-    at('g1', 30, 49 + high, v('l1') + fling, 1, short);
-    at('g2', 42, 49 + high, v('l2') - fling, 1, short);
+    // The legs hang on the body: wherever it leans or stretches, the hips go along. Only behind the field they stay at its edge.
+    const hid = unit(v('duck') * 3.4), fling = cap(pull * .1, 16), short = 1 - hid, slope = v('rot') * Math.PI / 180;
+    style('legs', 'opacity', hid < 1 ? 1 : 0);
+    for (const [name, x, turned] of [['g1', 30, v('l1') + fling], ['g2', 42, v('l2') - fling]]) {
+      const dx = (x - 36) * (1 - sq * .8), dy = -3 * (1 + sq);
+      const px = 36 + dx * Math.cos(slope) - dy * Math.sin(slope), py = Math.min(49.6, 52 + up + dx * Math.sin(slope) + dy * Math.cos(slope)) - 50;
+      style(name, 'transform', `translate(${(px * 1.5).toFixed(3)}px,${(py * 1.5).toFixed(3)}px) rotate(${tilt(turned)}deg) scaleY(${f(short)})`);
+    }
   }
   function tick(now) {
     if (!root.isConnected) { frame = 0; return; }
@@ -101,6 +110,7 @@
       for (let i = 0; i < n; i++) { p.v += ((p.to - p.x) * p.k - p.v * p.c) * step; p.x += p.v * step; }
       if (Math.abs(p.to - p.x) > p.fine || Math.abs(p.v) > p.fine * 12) live = true; else { p.x = p.to; p.v = 0; }
     }
+    if (P.y.x < 0) P.y.x = P.y.v = 0; // he lands on the field and stays there, no sinking and floating up
     const soft = 1 - Math.exp(-dt / .05);
     pull += (P.y.v - pull) * soft;
     turn += (P.rot.v - turn) * soft;
@@ -166,7 +176,7 @@
   }
   const ACTS = {
     sit: {
-      swing: async (wait) => { wave(2600, (k, e) => { const s = Math.sin(k * Math.PI * 6) * 17 * e; go({ l1: s, l2: -s, rot: s * .09 }); }); await wait(2650); pose(); },
+      swing: async (wait) => { wave(2600, (k, e) => { const s = Math.sin(k * Math.PI * 6) * 21 * e; go({ l1: s, l2: -s, rot: s * .09 }); }); await wait(2650); pose(); },
       look: async (wait) => { go({ ex: -2.5, rot: -3 }); await wait(850); blink(); go({ ex: 2.5, rot: 3 }); await wait(950); pose(); },
       leaves: async (wait) => { kick({ la: -190 }); await wait(140); kick({ lb: 190 }); go({ ey: -1.8 }); await wait(600); pose(); },
       stretch: async (wait) => { go({ sq: -.07, lid: 0 }); await wait(280); go({ sq: .13, la: -20, lb: 20, ax: 14, ay: 35, bx: 58, by: 35, l1: 14, l2: -14, oh: .5 }); await wait(900); pose(); kick({ sq: -1 }); },
@@ -195,7 +205,7 @@
     },
     music: {
       nod: async (wait) => {
-        wave(3200, (k, e) => { const s = Math.sin(k * Math.PI * 10) * Math.min(1, e * 3); go({ rot: s * 4.5, l1: Math.max(0, s) * 13, l2: Math.min(0, s) * 13, sq: -Math.abs(s) * .03 }); });
+        wave(3200, (k, e) => { const s = Math.sin(k * Math.PI * 10) * Math.min(1, e * 3); go({ rot: s * 4.5, l1: Math.max(0, s) * 18, l2: Math.min(0, s) * 18, sq: -Math.abs(s) * .03 }); });
         for (let i = 0; i < 3; i++) { bit('note', i % 2 ? 6 : 64, 18, i % 2 ? -5 : 6, -13, 1500); await wait(1050); }
         await wait(80); pose();
       },
@@ -254,7 +264,7 @@
       set({ ...HOME, duck: 2.9 });
       await wait(300); go({ duck: 1.75 }); await wait(420); kick({ la: -120, lb: 120 });
       go({ duck: PEEK, ex: -2.5, ey: -.5 }); await wait(480); blink(); go({ ex: 2.5 }); await wait(480); go({ ex: 0 }); await wait(160);
-      go({ duck: .8, sq: -.06 }); await wait(130); go({ duck: 0, sq: 0, ey: 0 }); kick({ y: 165 }); await wait(430); kick({ sq: -1.6, l1: -120, l2: 120 }); await wait(500);
+      go({ duck: .8, sq: -.06 }); await wait(130); go({ duck: 0, sq: 0, ey: 0 }); kick({ y: 165 }); await wait(430); kick({ sq: -1.6 }); await wait(500);
       if (then !== 'sit') setTimeout(() => { if (mood === 'sit' && sound) change(then); });
     }, true);
   }
@@ -278,7 +288,7 @@
     if (still.matches) return settle();
     act(async (wait) => {
       go({ sq: -.08 }); await wait(90);
-      pose({ duck: 0, joy: glad ? 1 : 0, ...(glad ? { la: -20, lb: 20 } : {}) }); kick({ y: glad ? 190 : 90 }); await wait(420); kick({ l1: -120, l2: 120 });
+      pose({ duck: 0, joy: glad ? 1 : 0, ...(glad ? { la: -20, lb: 20 } : {}) }); kick({ y: glad ? 190 : 90 }); await wait(420);
       if (glad) { bit('heart', 55, 18, 4, -13); await wait(700); }
       pose(); await wait(400);
     }, true);
@@ -329,9 +339,7 @@
     root = document.getElementById('t-pet').content.firstElementChild.cloneNode(true);
     for (const el of root.querySelectorAll('[data-p]')) parts[el.dataset.p] = { el };
     bits = root.querySelector('.pet-bits');
-    const who = root.querySelector('.pet-who');
-    who.addEventListener('click', pat);
-    who.addEventListener('mousemove', stroke);
+    for (const who of root.querySelectorAll('.pet-who')) { who.addEventListener('click', pat); who.addEventListener('mousemove', stroke); }
   }
 
   // Told about every change of the window. `field` is the field he sits on, none when there is no new tab in sight.
