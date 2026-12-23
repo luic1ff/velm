@@ -95,6 +95,42 @@ menupopup {
 }
 panel :is(description, label, button, toolbarbutton, checkbox, div, span, p, h1, h2) { font-family: "Velm Onest", "Segoe UI", sans-serif; }
 #statuspanel-label { margin: 0 0 6px 6px !important; padding: 3px 10px !important; border: 0 !important; border-radius: 9px !important; background: var(--velm-sheet) !important; color: var(--velm-ink) !important; font: 12.5px "Velm Onest", "Segoe UI", sans-serif; }
+
+/* Questions of sites (camera, place, passwords, extensions): one card, wide buttons, the answer "yes" is the filled one. */
+#notification-popup, #appMenu-notification-popup {
+  --popup-notification-body-width: 340px; --panel-padding: 18px; --panel-border-radius: 20px;
+  --button-min-height: 40px; --button-border-radius: 12px; --button-font-size: 14px;
+  --button-background-color: var(--velm-press); --button-background-color-hover: var(--velm-hover); --button-border: 0; --button-border-color: transparent; --button-text-color: var(--velm-ink);
+  popupnotification { font: 14px/1.45 "Velm Onest", "Segoe UI", sans-serif; }
+  .popup-notification-icon { --icon-size: 20px; padding: 9px; box-sizing: content-box; border-radius: 12px; background: var(--velm-press); -moz-context-properties: fill; fill: var(--velm-accent); margin-inline-end: 12px; }
+  .popup-notification-description { font-size: 15px; font-weight: 550; line-height: 1.35; margin-block: 2px 0 !important; }
+  .popup-notification-description b { font-weight: 650; }
+  .popup-notification-hint-text, .popup-notification-origin { font-size: 12.5px; font-weight: 400; color: var(--velm-quiet); }
+  .popup-notification-learnmore-link { font-size: 12.5px; color: var(--velm-quiet); }
+  .popup-notification-closebutton { border-radius: 10px; }
+  .panel-footer { padding: 0 var(--panel-padding) var(--panel-padding); margin: 0; border: 0; background: none; gap: 8px; }
+  .panel-footer > moz-button { flex: 1; margin: 0; }
+  .panel-footer > moz-button[type="split"] { flex: none; }
+  .login-doorhanger-field { display: block; margin-bottom: 10px; --input-text-min-height: 40px; --input-text-border-radius: 12px; }
+  .popup-notification-body-container { padding-bottom: 14px; }
+}
+
+/* Windows over a page: the page steps back softly instead of going grey, the window comes up on a spring. */
+.dialogOverlay[topmost="true"] { border-radius: 14px !important; }
+.dialogOverlay[topmost="true"]:not([hideContent="true"]) { background-color: light-dark(rgba(14,29,37,.2), rgba(4,9,12,.5)) !important; animation: velm-dim .18s ease-out; }
+.dialogBox:not(.spotlightBox) { border-radius: 22px !important; outline: 0 !important; border: 0; background-color: var(--velm-sheet) !important; box-shadow: 0 0 0 1px var(--velm-rule), 0 18px 50px rgba(10,24,32,.22) !important; animation: velm-rise .42s var(--velm-spring); }
+@keyframes velm-dim { from { background-color: transparent; } }
+@keyframes velm-rise { from { transform: translateY(14px) scale(.96); opacity: 0; } 35% { opacity: 1; } }
+
+/* The developer tools are a card of their own under (or beside) the page, with a gap of glass between. */
+.browserContainer:has(> .devtools-toolbox-iframe) {
+  background: none !important;
+  > .browserStack { border-radius: 14px; overflow: clip; background: var(--velm-solid); }
+  > .devtools-toolbox-iframe { border-radius: 14px; overflow: clip; animation: velm-tools .24s cubic-bezier(.2,.8,.2,1); }
+  > .devtools-toolbox-splitter { appearance: none; border: 0 !important; margin: 0 !important; background: none !important; min-width: 8px; min-height: 8px; }
+}
+@keyframes velm-tools { from { opacity: 0; } }
+@media (prefers-reduced-motion) { .dialogBox, .dialogOverlay, .devtools-toolbox-iframe { animation: none !important; } }
 #contentAreaContextMenu > [velm-gone] { display: none !important; }
 
 /* The window about a site: words only, without the big coloured shield. */

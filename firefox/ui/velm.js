@@ -546,6 +546,32 @@ Object.assign(velm, (() => {
     push();
   }
 
+  // The engine's own windows in the clothes of Velm: the questions of sites, and a sheet for both themes of the developer tools.
+  function dress() {
+    // "Not now (T)": a letter that is not in the word is only noise on a button.
+    document.getElementById("notification-popup").addEventListener("popupshowing", (event) => {
+      if (event.target.id != "notification-popup") return;
+      for (const card of event.target.querySelectorAll("popupnotification")) for (const kind of ["button", "secondarybutton"]) {
+        const key = card.getAttribute(kind + "accesskey");
+        const own = kind == "button" ? card.button : card.secondaryButton;
+        if (key && !card.getAttribute(kind + "label")?.toLowerCase().includes(key.toLowerCase())) { card.removeAttribute(kind + "accesskey"); if (own) own.accessKey = ""; }
+      }
+    });
+    // The tools are loaded only when somebody opens them: by F12, by "Inspect" or by a shortcut of theirs. The sheet must be there before the first panel.
+    const startup = Cc["@mozilla.org/devtools/startup-clh;1"].getService(Ci.nsICommandLineHandler).wrappedJSObject;
+    if (startup.velmDressed) return;
+    startup.velmDressed = true;
+    const load = startup.initDevTools, url = velm.BASE + "tools.css";
+    startup.initDevTools = function (...how) {
+      const require = load.apply(this, how);
+      if (require) try {
+        const { gDevTools } = require("devtools/client/framework/devtools");
+        for (const id of ["light", "dark"]) { const list = gDevTools.getThemeDefinition(id).stylesheets; if (!list.includes(url)) list.push(url); }
+      } catch (e) { console.error("velm: tools", e); }
+      return require;
+    };
+  }
+
   // F12 opens and closes them; the search has them by name too.
   function tools() {
     closePopup();
@@ -1207,6 +1233,7 @@ Object.assign(velm, (() => {
 
     window.addEventListener("keydown", onKey, true);
     engineKeys();
+    delayedStartupPromise.then(dress);
     window.addEventListener("mousemove", (event) => onMove(event.clientX, event.clientY), { capture: true, passive: true });
     window.addEventListener("resize", () => { placed = ""; push(); });
     window.addEventListener("sizemodechange", () => { ownButtons(); push(); });

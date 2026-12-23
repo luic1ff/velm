@@ -1,0 +1,132 @@
+/* This Source Code Form is subject to the terms of the Mozilla Public
+ * License, v. 2.0. If a copy of the MPL was not distributed with this
+ * file, You can obtain one at http://mozilla.org/MPL/2.0/. */
+
+/* The developer tools in the clothes of Velm. velm.js adds this sheet to both themes of the tools, so every panel loads it. Only looks: nothing is hidden. */
+@font-face { font-family: "Velm Onest"; font-weight: 100 900; src: url(onest-cyrillic.woff2); unicode-range: U+0301, U+0400-045F, U+0490-0491, U+04B0-04B1, U+2116; }
+@font-face { font-family: "Velm Onest"; font-weight: 100 900; src: url(onest-latin-ext.woff2); unicode-range: U+0100-02FF, U+1E00-1EFF, U+20A0-20CF; }
+@font-face { font-family: "Velm Onest"; font-weight: 100 900; src: url(onest-latin.woff2); unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215; }
+
+@media not (forced-colors) {
+  :root:is(.theme-light, .theme-dark) {
+    --v-ink: light-dark(#0e1d25, #e8eff2);
+    --v-quiet: light-dark(#4a5c65, #a0b2b9);
+    --v-page: light-dark(hsl(192 40% 99%), hsl(196 17% 12%));
+    --v-bar: light-dark(hsl(192 30% 95%), hsl(196 17% 15%));
+    --v-raised: light-dark(#fff, rgba(255,255,255,.12));
+    --v-hover: light-dark(rgba(14,29,37,.07), rgba(255,255,255,.08));
+    --v-rule: light-dark(rgba(14,29,37,.09), rgba(255,255,255,.08));
+    --v-accent: light-dark(hsl(192 60% 27%), hsl(192 45% 68%));
+    --v-pick: light-dark(hsl(192 42% 88%), hsl(192 28% 26%));
+
+    --theme-body-font-size: 12px;
+    --theme-code-font-size: 12px;
+    --theme-code-line-height: calc(17 / 12);
+    --theme-toolbar-height: 30px;
+    --theme-toolbar-tall-height: 34px;
+    --theme-focus-outline-color: var(--v-accent);
+    --tab-line-selected-color: var(--v-accent);
+
+    --theme-body-background: var(--v-page);
+    --theme-sidebar-background: var(--v-page);
+    --theme-body-emphasized-background: var(--v-bar);
+    --theme-body-alternate-emphasized-background: var(--v-pick);
+    --theme-body-color: var(--v-ink);
+    --theme-text-color-strong: var(--v-ink);
+    --theme-text-color-alt: var(--v-quiet);
+    --theme-text-color-inactive: var(--v-quiet);
+    --theme-comment: var(--v-quiet);
+
+    --theme-tab-toolbar-background: var(--v-bar);
+    --theme-toolbar-background: var(--v-page);
+    --theme-toolbar-alternate-background: var(--v-page);
+    --theme-toolbar-background-alt: var(--v-bar);
+    --theme-toolbar-color: var(--v-quiet);
+    --theme-toolbar-selected-color: var(--v-ink);
+    --theme-toolbar-hover: var(--v-hover);
+    --theme-toolbar-hover-color: var(--v-ink);
+    --theme-toolbar-hover-active: var(--v-hover);
+    --theme-toolbar-background-hover: var(--v-hover);
+    --theme-toolbar-alternate-hover: var(--v-hover);
+    --theme-toolbar-background-highlighted: var(--v-pick);
+    --theme-toolbar-separator: var(--v-rule);
+    --theme-splitter-color: var(--v-rule);
+    --theme-emphasized-splitter-color: var(--v-rule);
+    --theme-emphasized-splitter-color-hover: var(--v-quiet);
+
+    --toolbarbutton-background: transparent;
+    --toolbarbutton-hover-background: var(--v-hover);
+    --toolbarbutton-checked-background: var(--v-pick);
+    --toolbarbutton-checked-color: var(--v-accent);
+    --theme-toolbarbutton-color: var(--v-quiet);
+    --theme-toolbarbutton-hover-background: var(--v-hover);
+    --theme-toolbarbutton-checked-color: var(--v-accent);
+    --theme-toolbarbutton-checked-background: var(--v-pick);
+    --theme-toolbarbutton-checked-hover-color: var(--v-accent);
+    --theme-icon-color: var(--v-quiet);
+    --theme-icon-checked-color: var(--v-accent);
+    --theme-button-background: var(--v-hover);
+    --theme-select-background: var(--v-hover);
+    --theme-select-color: var(--v-ink);
+
+    --theme-selection-background: light-dark(hsl(192 48% 30%), hsl(192 38% 34%));
+    --theme-selection-background-hover: var(--v-hover);
+    --theme-selection-focus-background: var(--v-hover);
+    --theme-text-selection-background: light-dark(hsl(192 50% 82%), hsl(192 35% 32%));
+    --theme-link-color: var(--v-accent);
+    --theme-internal-link-color: var(--v-accent);
+
+    --theme-popup-background: light-dark(#fff, hsl(196 16% 19%));
+    --theme-popup-color: var(--v-ink);
+    --theme-popup-border-color: var(--v-rule);
+    --theme-popup-dimmed: var(--v-hover);
+    --table-zebra-background: light-dark(rgba(14,29,37,.025), rgba(255,255,255,.025));
+
+    /* Code: calm colours that keep apart on both backgrounds. */
+    --theme-highlight-blue: light-dark(#0a66b8, #7cc0f5);
+    --theme-highlight-red: light-dark(#b0246e, #f58fc4);
+    --theme-highlight-purple: light-dark(#6a3fb5, #c0a2f7);
+    --theme-highlight-green: light-dark(#1f7a45, #8bd6a0);
+    --theme-highlight-orange: light-dark(#b8500f, #eda06b);
+  }
+
+  :root:is(.theme-light, .theme-dark) :is(body, .theme-body, button, input, select, .devtools-toolbar, .devtools-tab, .devtools-button, .accordion-header, .tooltip-panel):not(.devtools-monospace, .cm-editor, .cm-editor *, .CodeMirror *) { font-family: "Velm Onest", "Segoe UI", sans-serif; }
+
+  /* The row of tools: a pill under the chosen one, as in the menu of Velm. */
+  .devtools-tabbar { min-height: 42px; padding: 0 6px; border-bottom-color: var(--v-rule); align-items: center; }
+  .toolbox-tabs-wrapper { height: 30px; }
+  .toolbox-tabs { gap: 2px; }
+  .devtools-tab {
+    min-height: 30px; border-radius: 10px;
+    .devtools-tab-line { display: none; }
+    > img { margin-inline: 10px 6px; }
+    .devtools-tab-label { font-size: 12.5px; padding-inline-end: 11px; mask-image: none; }
+    &.selected, &.selected:hover { background-color: var(--v-raised); color: var(--v-ink); box-shadow: 0 0 0 1px var(--v-rule); outline-offset: -2px; }
+    &.selected .devtools-tab-label { font-weight: 550; }
+    &.selected > img { fill: var(--v-accent); }
+  }
+  /* Beside a page there is little room: signs only, with the word under the chosen one. So nearly all tools stay in sight. */
+  @media (max-width: 860px) {
+    .devtools-tab:not(.selected) { > img { margin-inline: 8px; } .devtools-tab-label { display: none; } }
+  }
+  :is(#toolbox-buttons-start, #toolbox-buttons-end, #toolbox-controls) { align-items: center; gap: 2px; }
+  .devtools-tabbar-button { min-width: 30px; height: 30px; border-radius: 10px; }
+  .devtools-tabbar .devtools-separator { height: 16px; margin-inline: 5px !important; }
+
+  /* Buttons, filters and fields inside the panels. */
+  .devtools-toolbar { padding-inline: 6px; }
+  .devtools-button:not(.devtools-tabbar *) { border-radius: 8px; }
+  .devtools-togglebutton { border-radius: 8px !important; border-color: transparent !important; padding-inline: 8px !important; }
+  .devtools-searchbox { border-radius: 8px; }
+  .devtools-popup-menu, .menu { border-radius: 12px; }
+  .tooltip-panel, .tooltip-container[type="doorhanger"] > .tooltip-panel { border-radius: 12px !important; }
+  .devtools-autocomplete-popup { border-radius: 10px; }
+  :is(select, button.devtools-button-standalone) { border-radius: 8px; }
+  input:is([type=checkbox], [type=radio]) { accent-color: var(--v-accent); }
+
+  /* The chosen side panel: a soft pill, no line. */
+  .tabs-menu-item { border-radius: 8px; border-color: transparent !important; }
+  .tabs-menu-item .devtools-tab-line { display: none; }
+  .tabs .tabs-menu-item.is-active { background-color: var(--v-pick); color: var(--v-ink); }
+  * { scrollbar-width: thin; scrollbar-color: light-dark(rgba(14,29,37,.25), rgba(255,255,255,.22)) transparent; }
+}

@@ -93,7 +93,9 @@ const PREFS = {
   'velm.feedback.fields': 'entry.1073762271,entry.1141735032,entry.123886746,entry.1798716058',
   // Velm must not update itself into Firefox.
   'app.update.auto': false, 'app.update.interval': 86400, 'app.update.promptWaitTime': 86400, 'app.update.badgeWaitTime': 0, 'app.update.checkInstallTime': false, 'app.update.checkInstallTime.days': 9999,
-  'app.update.url.manual': '', 'app.update.url.details': '', 'devtools.selfxss.count': 5
+  'app.update.url.manual': '', 'app.update.url.details': '', 'devtools.selfxss.count': 5,
+  // The developer tools: taller, and the ones used every day come first.
+  'devtools.toolbox.footer.height': 360, 'devtools.toolbox.tabsOrder': 'inspector,webconsole,jsdebugger,netmonitor,storage,styleeditor,performance,memory,accessibility,application,dom'
 };
 put('pref/firefox-branding.js', `/* ${LICENCE} */\n\n// Written by firefox/apply.js of Velm.\n` + Object.entries(PREFS).map(([name, value]) => `pref("${name}", ${JSON.stringify(value)});`).join('\n') + '\n');
 
@@ -147,6 +149,7 @@ append('browser/themes/shared/preferences/preferences.css', `:root { --backgroun
   #category-tabs-browsing, #addonsButton, #searchInput, setting-group:is([groupid="securityPrivacyStatus"], [groupid="dataCollection"]),
   #setting-control-protectionsDashboardLink, #setting-control-relayIntegration, #setting-control-keyboardCustomkeysLink, #setting-control-addressBarNavigationLink) { display: none !important; }
 `);
+append('toolkit/content/commonDialog.css', fs.readFileSync(path.join(__dirname, 'dialog.css'), 'utf8'));
 append('toolkit/mozapps/extensions/content/aboutaddons.css', `moz-page-nav-button:is(#category-theme, #preferencesButton, [data-l10n-id="sidebar-help-button-title"]) { display: none !important; }
 `);
 const SIGN = '<path d="M2 3c5 1 7 6 8 14C5 15 2 10 2 3Z"/><path d="M18 3c-1 6-3 10-6.5 13C11.5 10 13 5 18 3Z" opacity=".5"/>';

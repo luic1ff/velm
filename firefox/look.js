@@ -375,6 +375,23 @@ const site = http.createServer((ask, reply) => {
       await run(`cmd('new'); await wait(500)`); assert.deepEqual(await press(), ['1', true], 'новая вкладка'); assert.equal(await press(), null);
       await run('gBrowser.removeCurrentTab({ animate: false })');
     });
+    await step('окна движка в виде Velm', async () => {
+      await open(home + '/one');
+      const r = await run(`const { gDevTools } = ChromeUtils.importESModule('resource://devtools/shared/loader/Loader.sys.mjs').require('resource://devtools/client/framework/devtools.js');
+        cmd('tools'); await until(() => gDevTools.getToolboxes()[0]?.isReady, 'инструменты', 200); const t = gDevTools.getToolboxes()[0], seen = [];
+        for (const id of ['webconsole', 'netmonitor', 'inspector']) { await t.selectTool(id); await wait(300); const w = t.doc.getElementById('toolbox-panel-iframe-' + id).contentWindow; seen.push(w.getComputedStyle(w.document.documentElement).getPropertyValue('--v-ink') != ''); }
+        for (const side of ['right', 'bottom']) { await t.switchHost(side); await wait(500); const f = document.querySelector('.devtools-toolbox-iframe').getBoundingClientRect(), b = gBrowser.selectedBrowser.getBoundingClientRect(); seen.push(side == 'right' ? f.left >= b.right : f.top >= b.bottom); }
+        cmd('tools'); await until(() => !document.querySelector('.devtools-toolbox-iframe'), 'закрылись'); return seen`);
+      assert.equal(r.join(), "true,true,true,true,true");
+      // A window that measures itself wrongly cuts off its words or buttons.
+      // The remote control answers null while a question is open, so the findings are left in the window and read afterwards.
+      await run(`window.velmSeen = null; (async () => { const ask = Services.prompt.asyncPromptUsernameAndPassword(gBrowser.selectedBrowser.browsingContext, Services.prompt.MODAL_TYPE_CONTENT, 'x', 'Вопрос страницы', '', ''); let f; const all = () => { const b = gBrowser.getTabDialogBox(gBrowser.selectedBrowser); return [...b.getContentDialogManager()._dialogs, ...b.getTabDialogManager()._dialogs]; };
+        await until(() => (f = all()[0]?._frame)?.contentDocument?.getElementById('infoBody')?.textContent && f.getBoundingClientRect().height > 100, 'диалог'); await wait(500); const doc = f.contentDocument, box = doc.querySelector('dialog'), out = [box.getBoundingClientRect().height <= f.getBoundingClientRect().height + 1, doc.getElementById('infoBody').getBoundingClientRect().height > 15, doc.defaultView.getComputedStyle(box.getButton('accept')).fontFamily.includes('Velm')];
+        box.getButton('cancel').click(); await ask.catch(() => {}); window.velmSeen = out; })().catch((e) => { window.velmSeen = [String(e)]; })`);
+      await sleep(2500);
+      const d = await run(`await until(() => window.velmSeen, 'диалог измерен', 150); const seen = window.velmSeen; delete window.velmSeen; return seen`) ?? [];
+      assert.equal(d.join(), "true,true,true");
+    });
     // Only the card: the translation itself needs the internet and is looked at in check.js.
     await step('карточка перевода', async () => {
       await open(home + '/english');
