@@ -1634,8 +1634,18 @@ Object.assign(velm, (() => {
     Object.defineProperty(window, "SelectTranslationsPanel", { value: forPhrase, configurable: true });
     window.openLocation = editAddress; // other code of the browser asks for the address too
     soon();
+    delayedStartupPromise.then(letGo);
     delayedStartupPromise.then(() => Promise.all([readFolder(), watchDownloads(), sameEngine(), greet()])).catch(console.error);
     for (const tab of gBrowser.tabs) if (tab.soundPlaying) listenTo(tab);
+  }
+
+  // The engine counts itself for Mozilla. Velm never started that, and the counts waited in the memory for somebody to take them: 16 MB a minute on a lively page.
+  // Started with sending off, they are thrown away at once and nothing leaves the computer.
+  function letGo() {
+    const send = "datareporting.healthreport.uploadEnabled";
+    if (Services.fog.initialized) return;
+    if (Services.prefs.getBoolPref(send, false)) Services.prefs.setBoolPref(send, false);
+    Services.fog.initializeFOG();
   }
 
   // From the pages (VelmChild).

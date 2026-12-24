@@ -98,7 +98,7 @@ require('./dress.js')(['browser', 'toolkit', 'security/manager'].map((name) => p
 // ---- parts of Firefox which Velm does not have are not even started
 const lean = require('./lean.js');
 const remake = (name, change) => { const file = path.join(source, name), old = fs.readFileSync(file, 'utf8'), next = change(old); if (next !== old) fs.writeFileSync(file, next); };
-lean.trim(['browser/components', 'browser/modules', 'toolkit/components/telemetry', 'toolkit/profile', 'services/settings'].map((name) => path.join(source, name)));
+lean.trim(['browser/components', 'browser/modules', 'toolkit/components/telemetry', 'toolkit/profile', 'toolkit/mozapps/extensions', 'services/settings'].map((name) => path.join(source, name)));
 remake('toolkit/components/processsingleton/CustomElementsListener.sys.mjs', lean.listener);
 
 // ---- a new profile starts without the bookmarks of Mozilla

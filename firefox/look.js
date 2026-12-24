@@ -164,6 +164,16 @@ const site = http.createServer((ask, reply) => {
         const r = [start(pic.querySelector('img')), start(pic), start($('main', '.new-side')), start(field), start(file)]; field.remove(); file.remove(); return r`);
       assert.deepEqual(r, [true, true, true, false, false]);
     });
+    await step('подсветка крайней вкладки не обрезается', async () => {
+      const r = await run(`const w = velm.parts.main.win, list = $('main', '.tabs-side'), mine = []; for (let i = 0; i < 6; i++) mine.push(gBrowser.addTrustedTab('about:license')); await wait(900); const all = gBrowser.tabs, was = gBrowser.selectedTab; gBrowser.selectedTab = all[0]; await wait(900);
+        let over = 0, frames = 0, far = 0; const go = async (n) => { gBrowser.selectedTab = all[n]; const t = w.performance.now(), box = list.getBoundingClientRect(), from = list.drop.getBoundingClientRect().top; while (w.performance.now() - t < 650) { await new Promise((d) => w.requestAnimationFrame(d)); const d = list.drop.getBoundingClientRect(); over = Math.max(over, box.top - d.top, d.bottom - box.bottom); far = Math.max(far, Math.abs(d.top - from)); frames++; } };
+        await go(all.length - 1); await go(0); gBrowser.selectedTab = was; mine.forEach((t) => gBrowser.removeTab(t, { animate: false })); await wait(700); return [over <= 0.5, far > 150, frames > 20]`);
+      assert.deepEqual(r, [true, true, true]);
+    });
+    await step('подсчёты Mozilla не копятся в памяти и никуда не уходят', async () => {
+      const r = await run(`await until(() => Services.fog.initialized, 'подсчёты'); return [Services.prefs.getBoolPref('datareporting.healthreport.uploadEnabled'), (await IOUtils.getChildren(PathUtils.join(PathUtils.profileDir, 'datareporting', 'glean', 'pending_pings'), { ignoreAbsent: true })).length]`);
+      assert.deepEqual(r, [false, 0]);
+    });
     await step('в паре осталась одна вкладка: экран делится снова', async () => {
       await open(home + '/one');
       const r = await run(`const one = gBrowser.selectedTab, two = gBrowser.addTrustedTab('about:license'); await wait(500); gBrowser.addTabSplitView([one, two], { insertBefore: one }); await wait(400); gBrowser.removeTab(two, { animate: false }); gBrowser.selectedTab = one;

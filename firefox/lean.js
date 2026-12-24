@@ -89,6 +89,15 @@ const FILES = {
   'TelemetryStartup.sys.mjs': (text) => cut(text, 'if (aTopic == "profile-after-change") {\n    annotateEnvironment();', '.then(() => annotateEnvironment());\n  }', 'nothing is gathered about the computer'),
   // Before it knows what to open, the engine begins a process for the pages of Firefox. The first page of Velm is its own and needs none; a site gets its process anyway.
   'Tabbrowser.sys.mjs': (text) => cut(text, 'remoteType = lazy.E10SUtils.PRIVILEGED', 'ABOUT_REMOTE_TYPE;', 'the first tab begins without a process\n        remoteType = lazy.E10SUtils.NOT_REMOTE;'),
+  // The address bar of Firefox is hidden and never asked, yet it began with its twenty-five helpers. Two are left, others in the engine look for them by name.
+  'UrlbarProvidersManager.sys.mjs': (text) => {
+    if (text.includes('// Velm: only what is asked for')) return text;
+    const from = 'info =>\n      info.supportedSAPs.includes(sapName)\n';
+    if (text.split(from).length !== 2) throw new Error('has changed: UrlbarProvidersManager.sys.mjs');
+    return text.replace(from, 'info => // Velm: only what is asked for\n      ["UrlbarProviderHeuristicFallback", "UrlbarProviderGlobalActions", "UrlbarProviderSearchSuggestions"].includes(info.name) &&\n      info.supportedSAPs.includes(sapName)\n');
+  },
+  // The list of downloaded AI models among the extensions: Velm has none, and it brought half of the AI code with it.
+  'extensions.manifest': (text) => text.split('\n').filter((line) => !line.includes('ModelHubProvider')).join('\n'),
   'aiwindow.manifest': (text) => exports.manifest(text).text,
   'tabnotes.manifest': (text) => exports.manifest(text).text,
   'ProfileComponents.manifest': (text) => exports.manifest(text).text,

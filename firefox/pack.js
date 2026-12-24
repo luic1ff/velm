@@ -14,8 +14,9 @@ const INSIDE = {
 const LEFT = /^(.*Server(?=\.exe)|GenerateOCSPResponse|certutil|pk12util|content_analysis_sdk_agent|crashreporter|crashhelper|minidumpwriter|pingsender|default-browser-agent|maintenanceservice.*|http3server|xpcshell|ssltunnel|screentopng|screenshot|.*-test|test_.*|Test.*)\.(exe|ini|com|dll)$|^(gmp-fake.*|fix_stacks\.py|jogfile\.json|.*ArtifactDefinitions\.json|installation_dir_layout|desktop-launcher|.*\.pdb|\.purgecaches|_tests)$/i;
 
 // Windows App SDK: only for the title bar of Firefox, switched off here (widget.windows.windowsappsdk.enabled), never loaded.
+// uninstall: Velm has its own. msixcomserver: only for the Microsoft Store. mozwer: hands crashes to the reporter, which is not here.
 // onnxruntime, mozinference: models of the AI features, which are switched off (the translator does not need them). updater: Velm has its own. nmhproxy: opens Firefox from an extension of Chrome.
-const UNUSED = /^((Microsoft\..*|CoreMessagingXP|marshal|onnxruntime|mozinference)\.dll|(updater|nmhproxy)\.exe|updater\.ini)$/i;
+const UNUSED = /^((Microsoft\..*|CoreMessagingXP|marshal|onnxruntime|mozinference)\.dll|(updater|nmhproxy)\.exe|updater\.ini|uninstall|msixcomserver\.dll|mozwer\.dll)$/i;
 
 const { LISTS } = lean; // these lists are not asked for either
 
@@ -26,6 +27,7 @@ function archive(root, names, file) {
   const add = (name) => {
     if (name.endsWith('/builtin-addons/newtab')) return; // the new tab page of Firefox, see lean.js
     if (LISTS.some((list) => name.endsWith('/settings/main/' + list + '.json') || name.endsWith('/settings/main/' + list))) return;
+    if (name.endsWith('/activity-stream/data')) return; // its pictures
     const full = path.join(root, name);
     if (fs.statSync(full).isDirectory()) { for (const n of fs.readdirSync(full).sort()) add(name + '/' + n); return; }
     let data = fs.readFileSync(full);

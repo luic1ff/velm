@@ -9,7 +9,38 @@ document.body.classList.add('part-' + part);
 
 const $ = (selector, root = document) => root.querySelector(selector);
 const send = window.velm.send;
-const { flow, places, shift, burst, grow, squeeze, move, spring, enable, still } = window.VelmMotion;
+const { places, shift, burst, grow, squeeze, move, spring, enable, still } = window.VelmMotion;
+
+// The highlight is a drop on a spring, and the longer its way, the farther it swings past its item. At the first and the last item the edge of the list cut it off.
+// Here the edge is a wall: the drop comes up against it, is pressed a little and springs back. On the way it stretches backwards, like a tail.
+let swing;
+function flow(box, target) {
+  const was = box.drop?.at, before = was && getComputedStyle(box.drop).scale.split(' ').map(Number);
+  window.VelmMotion.flow(box, target);
+  const { drop } = box, to = drop.at;
+  if (!was || !to || to === was || still.matches) return;
+  const old = drop.getAnimations().find((a) => a.effect.getKeyframes()[0].translate); if (!old) return;
+  const start = old.effect.getKeyframes()[0], [x, y = 0] = start.translate.split(' ').map(parseFloat);
+  const flat = Math.abs(to.x - was.x) > Math.abs(to.y - was.y), way = flat ? to.x - x : to.y - y, far = Math.abs(way), size = flat ? to.w : to.h;
+  if (far < 1) return;
+  swing ||= spring().match(/[\d.]+/g).map(Number);
+  // Upright lists are already scrolled to the item, those that lie are still on their way: for them the end is where the items end.
+  const room = Math.max(0, (flat ? (way > 0 ? box.scrollWidth - to.x - to.w : to.x) : way > 0 ? box.scrollTop + box.clientHeight - to.y - to.h : to.y - box.scrollTop) - 2);
+  const pull = Math.min(0.22, Math.hypot(to.x - was.x, to.y - was.y) / 500) + 0.04, last = swing.length - 1, path = [], shape = [];
+  const [sx, sy = sx] = before[0] ? before : [1, 1], ease = (k) => k * k * (3 - 2 * k);
+  swing.forEach((v, i) => {
+    const over = (v - 1) * far, at = way > 0 ? Math.min(over, room) : -Math.min(over, room), ms = i / last * 460, u = ms / 170;
+    const long = u < 1 ? ease(u) : u < 2 ? ease(2 - u) : 0, press = Math.min(Math.max(0, over - room) * 0.6 / size, 0.2), stay = Math.max(0, 1 - ms / 120);
+    const along = 1 + pull * (flat ? 0.5 : 1) * long - press, thick = 1 - pull * 0.5 * long + press * 0.15;
+    path.push({ translate: flat ? to.x + at + 'px ' + (y + (to.y - y) * v) + 'px' : x + (to.x - x) * v + 'px ' + (to.y + at) + 'px' });
+    shape.push({ scale: flat ? along + (sx - 1) * stay + ' ' + (thick + (sy - 1) * stay) : thick + (sx - 1) * stay + ' ' + (along + (sy - 1) * stay) });
+  });
+  drop.getAnimations().forEach((a) => a.cancel());
+  drop.style.transformOrigin = flat ? (way > 0 ? '100% 50%' : '0 50%') : way > 0 ? '50% 100%' : '50% 0';
+  move(drop, path, { duration: 460 }); // where it is and its shape only: these two the video card moves itself
+  move(drop, shape, { duration: 460 });
+  if (parseFloat(start.width) !== to.w || parseFloat(start.height) !== to.h) move(drop, [{ width: start.width, height: start.height }, { width: to.w + 'px', height: to.h + 'px' }], { duration: 460, easing: spring() });
+}
 const { say } = window.VelmLang;
 let state = null;
 // Markup of our own only: a privileged page strips what innerHTML gets.
