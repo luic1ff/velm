@@ -103,12 +103,14 @@
       style(name, 'transform', `translate(${(px * 1.5).toFixed(3)}px,${(py * 1.5).toFixed(3)}px) rotate(${tilt(turned)}deg) scaleY(${f(short)})`);
     }
   }
+  let weak = false;
   function tick(now) {
     if (!root.isConnected) { frame = 0; return; }
     // Jumps go at the full rate of the screen; small quiet movements on a fast one take every second frame, which looks the same and costs half.
     pace += (Math.min(30, now - beat) - pace) * .1;
     beat = now;
-    if (!swift && pace < 7.5 && (odd = !odd)) { frame = requestAnimationFrame(tick); return; }
+    // Where the processor draws instead of a video card, they take thirty frames a second.
+    if (!swift && (weak ? now - last < 30 : pace < 7.5 && (odd = !odd))) { frame = requestAnimationFrame(tick); return; }
     const dt = Math.max(.001, Math.min(.034, (now - last) / 1000)), n = Math.ceil(dt / .004), step = dt / n;
     let live = false;
     last = now;
@@ -250,12 +252,13 @@
       dream: async (wait) => { kick({ l1: 120 }); await wait(260); kick({ l1: 90, la: 60 }); go({ smile: 1.3 }); await wait(800); pose(); },
     },
   };
-  const REST = navigator.hardwareConcurrency > 4 ? 1 : 2; // on a small computer he is lazier
+  const rest = () => (weak || navigator.hardwareConcurrency <= 4 ? 2.2 : 1); // on a small computer, or without a video card, he is lazier
   // What next. No timer at all while nobody could see it.
   const seen = () => root?.isConnected && !still.matches && !ducked && !covered && root.offsetWidth > 330 && window.parent.document.hasFocus(); // narrower than that ui.css hides him
   function later() {
     clearTimeout(timer);
     if (!seen() || Date.now() - moved > DEEP) return;
+    weak = /software/i.test(window.parent.windowUtils.layerManagerType);
     timer = setTimeout(() => {
       if (!seen()) return;
       const now = Date.now();
@@ -268,7 +271,7 @@
       did = festive && fresh && mood === 'sit' ? 'snow' : any(Object.keys(list), did);
       if (mood === 'sit') fresh = false;
       act(list[did]);
-    }, (4000 + Math.random() * 6000) * REST);
+    }, (4000 + Math.random() * 6000) * rest());
   }
 
   const yawn = async (wait) => { go({ oh: 1, lid: .35, sq: .07, la: -12, lb: 12 }); await wait(900); go({ oh: 0, lid: 0, sq: -.04 }); await wait(350); go({ lid: .6 }); await wait(400); };
