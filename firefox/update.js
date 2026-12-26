@@ -1,5 +1,6 @@
 // Velm renews itself: the whole way, with an own server instead of GitHub. To be run before every release.
 //   node firefox/update.js <VelmSetup.exe of an older build> <folder made by release.js>
+//   LIVE=1: from GitHub itself, after release.js upload; the spoilt answers are left out then.
 // First everything that must not get through (another signature, another file, a broken connection, an older list), then the update by the button and by closing the window.
 const { spawnSync, execFileSync } = require('child_process'), fs = require('fs'), path = require('path'), http = require('http'), zlib = require('zlib');
 const { Remote, sleep } = require('./remote.js');
@@ -45,7 +46,7 @@ const shut = () => mine('ForEach-Object { Stop-Process -Id $_.ProcessId -Force -
 function stop(code) { shut(); process.exit(code); }
 (async () => {
   await new Promise((done) => server.listen(0, '127.0.0.1', done));
-  here = `Services.prefs.getDefaultBranch('velm.update.').setStringPref('url', 'http://127.0.0.1:${server.address().port}/');`;
+  if (!process.env.LIVE) here = `Services.prefs.getDefaultBranch('velm.update.').setStringPref('url', 'http://127.0.0.1:${server.address().port}/');`;
   spawnSync(setup, ['/S', '/N', '/D=' + root]);
   const first = build();
   ok('поставлена старая сборка', first < told.build, first + ' → ' + told.build);
@@ -54,7 +55,7 @@ function stop(code) { shut(); process.exit(code); }
   let run = await open();
   const address = await run("const b = Services.prefs.getDefaultBranch('velm.update.'); Services.prefs.setStringPref('velm.update.url', 'http://127.0.0.1:1/'); const r = [b.getStringPref('url'), b.getStringPref('key').length]; Services.prefs.clearUserPref('velm.update.url'); return r");
   ok('адрес и ключ внутри, из профиля их не сменить', address[0].startsWith('https://github.com/') && address[1] === 44, address[0]);
-  for (const [kind, name] of [['list', 'подделанный список не принят'], ['page', 'чужая страница вместо списка не принята'], ['file', 'подменённый файл не принят'], ['cut', 'обрыв связи: старая сборка цела']]) {
+  if (!process.env.LIVE) for (const [kind, name] of [['list', 'подделанный список не принят'], ['page', 'чужая страница вместо списка не принята'], ['file', 'подменённый файл не принят'], ['cut', 'обрыв связи: старая сборка цела']]) {
     bad = kind;
     const s = await look(run);
     ok(name, s.state === 'failed' && !inside('program-next') && build() === first, JSON.stringify(s));
