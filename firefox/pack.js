@@ -1,13 +1,13 @@
 // Makes the program for people out of a build: thousands of loose files go into two archives, as in a released browser, and what is only for tests stays behind.
 //   node firefox/pack.js C:\mozilla-source\velm\obj-velm\dist\bin C:\somewhere\program
-const fs = require('node:fs'), path = require('node:path'), zlib = require('node:zlib'), lean = require('./lean.js');
+const fs = require('node:fs'), path = require('node:path'), zlib = require('node:zlib'), lean = require('./lean.js'), { compiler, logo } = require('./setup/compile.js');
 const [from, to] = process.argv.slice(2).map((p) => path.resolve(p));
 if (!to || !fs.existsSync(path.join(from, 'firefox.exe'))) throw new Error('node firefox/pack.js <folder with firefox.exe> <new folder>');
 if (fs.existsSync(to) && fs.readdirSync(to).length) throw new Error('Not empty: ' + to);
 
 // Parts of the engine which live in the archives.
 const INSIDE = {
-  '': ['actors', 'chrome', 'chrome.manifest', 'components', 'contentaccessible', 'greprefs.js', 'hyphenation', 'localization', 'modules', 'moz-src', 'default.locale', 'res'],
+  '': ['actors', 'chrome', 'chrome.manifest', 'components', 'contentaccessible', 'dictionaries', 'greprefs.js', 'hyphenation', 'localization', 'modules', 'moz-src', 'default.locale', 'res'],
   browser: ['actors', 'blank.pdf', 'chrome', 'chrome.manifest', 'components', 'confused_fox.pdf', 'defaults', 'localization', 'modules', 'moz-src'],
 };
 // Servers and tools of Mozilla's tests, the reports, the updater service and the agent, which Velm does not have.
@@ -17,6 +17,9 @@ const LEFT = /^(.*Server(?=\.exe)|GenerateOCSPResponse|certutil|pk12util|content
 // uninstall: Velm has its own. msixcomserver: only for the Microsoft Store. mozwer: hands crashes to the reporter, which is not here.
 // onnxruntime, mozinference: models of the AI features, which are switched off (the translator does not need them). updater: Velm has its own. nmhproxy: opens Firefox from an extension of Chrome.
 const UNUSED = /^((Microsoft\..*|CoreMessagingXP|marshal|onnxruntime|mozinference)\.dll|(updater|nmhproxy)\.exe|updater\.ini|uninstall|msixcomserver\.dll|mozwer\.dll)$/i;
+
+// Ours, beside those of the engine; the list of them is lean.builtIn. The engine looks for them only in the archive: beside it, every word is wrong.
+const WORDS = fs.readdirSync(path.join(__dirname, 'dictionaries')).filter((name) => /\.(aff|dic)$/.test(name)).sort();
 
 const { LISTS } = lean; // these lists are not asked for either
 
@@ -28,8 +31,8 @@ function archive(root, names, file) {
     if (name.endsWith('/builtin-addons/newtab')) return; // the new tab page of Firefox, see lean.js
     if (LISTS.some((list) => name.endsWith('/settings/main/' + list + '.json') || name.endsWith('/settings/main/' + list))) return;
     if (name.endsWith('/activity-stream/data')) return; // its pictures
-    const full = path.join(root, name);
-    if (fs.statSync(full).isDirectory()) { for (const n of fs.readdirSync(full).sort()) add(name + '/' + n); return; }
+    const own = name.startsWith('dictionaries/') && WORDS.includes(name.slice(13)), full = own ? path.join(__dirname, name) : path.join(root, name);
+    if (fs.statSync(full).isDirectory()) { for (const n of [...new Set([...fs.readdirSync(full), ...(name === 'dictionaries' ? WORDS : [])])].sort()) add(name + '/' + n); return; }
     let data = fs.readFileSync(full);
     if (name.endsWith('/built_in_addons.json')) data = Buffer.from(lean.builtIn(data.toString())); // the build makes this list by itself, so it is made shorter here
     if (name.endsWith('/settings/last_modified.json')) data = Buffer.from(JSON.stringify(Object.fromEntries(Object.entries(JSON.parse(data)).filter(([list]) => !LISTS.includes(list.replace('main/', ''))))));
@@ -68,6 +71,13 @@ console.log('left behind:', gone.join(', '));
 // What VelmUpdate compares: a later package is a newer one, even with the same engine.
 const version = /^Version=(.+)$/m.exec(fs.readFileSync(path.join(to, 'application.ini'), 'utf8'))[1].trim();
 fs.writeFileSync(path.join(to, 'velm.json'), JSON.stringify({ version, name: require('./release.json').name, build: Number(new Date().toISOString().replace(/\D/g, '').slice(0, 14)) }));
+// The opener and the remover lie beside the program. They are here too, so that an update can bring new ones (VelmHome).
+const { work, compile, done } = compiler(JSON.parse(fs.readFileSync(path.join(to, 'velm.json'), 'utf8')), require('./release.json'));
+fs.mkdirSync(path.join(to, 'setup'));
+compile('Velm.cs', path.join(to, 'setup', 'Velm.exe'));
+compile('Setup.cs', path.join(to, 'setup', 'Uninstall.exe'), '/define:UNINSTALL', logo);
+done();
+fs.rmdirSync(work);
 fs.writeFileSync(path.join(to, 'velm-fixed.txt'), require('./prefs.js').FIXED.join('\n') + '\n'); // for setup/Tidy.cs
 const opener = path.join(to, '..', 'Velm.cmd');
 if (path.basename(to) === 'program' && !fs.existsSync(opener)) fs.writeFileSync(opener, '@echo off\r\nif not exist "%~dp0profile" mkdir "%~dp0profile"\r\nstart "" "%~dp0program\\velm.exe" -profile "%~dp0profile"\r\n');

@@ -66,7 +66,12 @@ export class VelmChild extends JSWindowActorChild {
     this.darkened = on;
   }
   darkened = false;
-  receiveMessage({ name, data }) { if (name == "dark") this.darken(); else if (name == "laid") return this.laid(data); }
+  receiveMessage({ name, data }) { if (name == "dark") this.darken(); else if (name == "laid") return this.laid(data); else if (name == "sheet") return this.sheet(); }
+  // How large the whole page is and which part of it is seen, for a picture of it.
+  sheet() {
+    const { document: d, contentWindow: w } = this, e = d.scrollingElement || d.documentElement;
+    return { x: w.scrollX, y: w.scrollY, w: Math.min(w.innerWidth, d.documentElement.clientWidth || w.innerWidth), h: w.innerHeight, width: Math.max(e.scrollWidth, e.clientWidth), height: Math.max(e.scrollHeight, w.innerHeight), dpr: w.devicePixelRatio };
+  }
   // Answers when the page has its new width and has been drawn with it.
   async laid(width) {
     const { contentWindow: win } = this, frame = () => new Promise((done) => win.requestAnimationFrame(done));

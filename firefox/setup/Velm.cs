@@ -1,4 +1,5 @@
 // Velm.exe: opens the program with its own profile. Without it the engine would look for a profile in the folder of Firefox.
+//   -osint -url <address>   a link from another program (Browser.cs)     -tell   Windows learns that Velm is a browser     -default   and opens its settings for that
 using System;
 using System.Diagnostics;
 using System.IO;
@@ -30,6 +31,18 @@ static class Launcher
         string root = AppDomain.CurrentDomain.BaseDirectory.TrimEnd('\\'), profile = Path.Combine(root, "profile");
         try
         {
+            if (args.Length == 1 && (args[0] == "-tell" || args[0] == "-default"))
+            {
+                Browser.Tell(root);
+                if (args[0] == "-default") Process.Start(new ProcessStartInfo("ms-settings:defaultapps?registeredAppUser=Velm") { UseShellExecute = true });
+                return 0;
+            }
+            if (Array.IndexOf(args, "-osint") >= 0)
+            {
+                string address = Browser.Address(args);
+                if (address == null) return 1;
+                args = new[] { "-url", address };
+            }
             Directory.CreateDirectory(profile);
             var line = new StringBuilder("-profile " + Quote(profile));
             if (Tidy.Profile(root, true)) line.Append(" -purgecaches");

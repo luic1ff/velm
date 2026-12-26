@@ -4,6 +4,25 @@
 
 // Words only this Velm needs, in the order of lang.js: Russian (the key), Ukrainian, English, German, Spanish, French, Polish.
 for (const line of `
+Закрепить|Закріпити|Pin|Anheften|Fijar|Épingler|Przypnij
+Открепить|Відкріпити|Unpin|Lösen|Desfijar|Désépingler|Odepnij
+Дублировать|Дублювати|Duplicate|Duplizieren|Duplicar|Dupliquer|Duplikuj
+Выключить звук|Вимкнути звук|Mute|Stummschalten|Silenciar|Couper le son|Wycisz
+Включить звук|Увімкнути звук|Unmute|Ton einschalten|Activar sonido|Rétablir le son|Włącz dźwięk
+Закрыть остальные|Закрити інші|Close others|Andere schließen|Cerrar las demás|Fermer les autres|Zamknij pozostałe
+Снимок страницы|Знімок сторінки|Picture of the page|Bildschirmfoto der Seite|Captura de la página|Capture de la page|Zrzut strony
+Выделите мышью нужную часть|Виділіть мишею потрібну частину|Select a part with the mouse|Bereich mit der Maus auswählen|Selecciona una parte con el ratón|Sélectionnez une partie à la souris|Zaznacz myszą fragment
+Видимая часть|Видима частина|What is seen|Sichtbarer Teil|Parte visible|Partie visible|Widoczna część
+Вся страница|Уся сторінка|Whole page|Ganze Seite|Página completa|Page entière|Cała strona
+Снимаю…|Знімаю…|Taking the picture…|Wird aufgenommen…|Capturando…|Capture en cours…|Robię zrzut…
+Снимок скопирован|Знімок скопійовано|Picture copied|Bild kopiert|Captura copiada|Capture copiée|Zrzut skopiowany
+Снимок сохранён|Знімок збережено|Picture saved|Bild gespeichert|Captura guardada|Capture enregistrée|Zrzut zapisany
+Сохранить снимок|Зберегти знімок|Save the picture|Bild speichern|Guardar la captura|Enregistrer la capture|Zapisz zrzut
+Не получилось сделать снимок|Не вдалося зробити знімок|The picture could not be taken|Das Bild konnte nicht aufgenommen werden|No se pudo hacer la captura|La capture a échoué|Nie udało się zrobić zrzutu
+Сделать основным|Зробити основним|Make default|Als Standard festlegen|Hacer predeterminado|Définir par défaut|Ustaw jako domyślną
+Основной браузер|Основний браузер|Default browser|Standardbrowser|Navegador predeterminado|Navigateur par défaut|Domyślna przeglądarka
+Windows откроет свои настройки, выберите в них Velm|Windows відкриє свої налаштування, виберіть у них Velm|Windows will open its settings, choose Velm there|Windows öffnet seine Einstellungen, wählen Sie dort Velm|Windows abrirá sus ajustes, elige Velm allí|Windows ouvrira ses paramètres, choisissez-y Velm|Windows otworzy swoje ustawienia, wybierz w nich Velm
+Ссылки из других программ открываются здесь|Посилання з інших програм відкриваються тут|Links from other programs open here|Links aus anderen Programmen öffnen sich hier|Los enlaces de otros programas se abren aquí|Les liens des autres programmes s’ouvrent ici|Odnośniki z innych programów otwierają się tutaj
 Вперёд (Alt + →)|Вперед (Alt + →)|Forward (Alt + →)|Vorwärts (Alt + →)|Adelante (Alt + →)|Suivant (Alt + →)|Dalej (Alt + →)
 Росток на новой вкладке|Паросток на новій вкладці|Sprout on the new tab|Keimling auf dem neuen Tab|Brote en la pestaña nueva|Petite pousse sur le nouvel onglet|Kiełek na nowej karcie
 Малыш на строке поиска: читает, рыбачит, слушает с вами музыку|Малюк на рядку пошуку: читає, рибалить, слухає з вами музику|A little one on the search field: reads, fishes, listens to music with you|Ein Kleiner auf dem Suchfeld: liest, angelt, hört mit Ihnen Musik|Un pequeño sobre el campo de búsqueda: lee, pesca y escucha música con usted|Un petit sur le champ de recherche : il lit, pêche, écoute la musique avec vous|Maluch na polu wyszukiwania: czyta, łowi ryby, słucha z tobą muzyki

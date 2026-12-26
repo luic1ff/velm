@@ -84,6 +84,7 @@ if (document.documentElement.getAttribute("windowtype") == "navigator:browser") 
   ChromeUtils.importESModule(velm.BASE + "VelmAds.sys.mjs").VelmAds.start();
   ChromeUtils.importESModule(velm.BASE + "VelmRest.sys.mjs").VelmRest.start();
   ChromeUtils.importESModule(velm.BASE + "VelmUpdate.sys.mjs").VelmUpdate.start().catch(console.error);
+  ChromeUtils.importESModule(velm.BASE + "VelmHome.sys.mjs").VelmHome.start().catch(console.error);
   // Before the window is shown: the first thing seen is Velm. (The window waits for the pages put into it.)
   window.addEventListener("DOMContentLoaded", () => velm.start(), { once: true });
 }
@@ -95,6 +96,7 @@ Object.assign(velm, (() => {
     ContentBlockingAllowList: "moz-src:///toolkit/components/antitracking/ContentBlockingAllowList.sys.mjs",
     DownloadHistory: "resource://gre/modules/DownloadHistory.sys.mjs",
     Downloads: "resource://gre/modules/Downloads.sys.mjs",
+    BrowserUtils: "resource://gre/modules/BrowserUtils.sys.mjs",
     DownloadsCommon: "moz-src:///browser/components/downloads/DownloadsCommon.sys.mjs",
     PlacesUtils: "resource://gre/modules/PlacesUtils.sys.mjs",
     PrivateBrowsingUtils: "resource://gre/modules/PrivateBrowsingUtils.sys.mjs",
@@ -110,6 +112,7 @@ Object.assign(velm, (() => {
   const say = (...a) => VelmLang.say(...a);
   const { VelmVoice } = ChromeUtils.importESModule(velm.BASE + "VelmVoice.sys.mjs");
   const { VelmUpdate } = ChromeUtils.importESModule(velm.BASE + "VelmUpdate.sys.mjs");
+  const { VelmHome } = ChromeUtils.importESModule(velm.BASE + "VelmHome.sys.mjs");
 
   // ---- settings
   const ACCENTS = ["auto", "mint", "sea", "sky", "lavender", "rose", "peach", "sand", "graphite"], YES = [true, false];
@@ -159,6 +162,13 @@ Object.assign(velm, (() => {
       for (const el of document.querySelectorAll("stringbundle")) el.src = el.src; // these remember the old words
     }
     if (Services.prefs.getStringPref("intl.accept_languages", "") != list) Services.prefs.setStringPref("intl.accept_languages", list);
+    // Spelling of all the languages people here write in at once. What was chosen in the menu of a field stays.
+    const near = [VelmLang.current, ...os.map((l) => l.split("-")[0])];
+    const words = near.includes("ru") || near.includes("uk") ? "x-velm-ru,x-velm-uk,x-velm-en" : "x-velm-en", { prefs } = Services;
+    if (["", "en-US", prefs.getStringPref("velm.spelling", "")].includes(prefs.getStringPref("spellchecker.dictionary", "")) && prefs.getStringPref("velm.spelling", "") != words) {
+      prefs.setStringPref("spellchecker.dictionary", words); // a default would not do: the engine reads it as an address of a file
+      prefs.setStringPref("velm.spelling", words);
+    }
   }
 
   // "Search for ..." in the menu of a page uses the same search engine.
@@ -228,7 +238,7 @@ Object.assign(velm, (() => {
     const start = isStart(tab), url = start ? null : urlOf(tab);
     return {
       id: idOf(tab), url, host: url == "about:blank" && tab.hasAttribute("busy") ? showHost(more(tab).going || "") : url ? showHost(url) : "", title: start ? "" : tab.label, color: url ? colors.get(hostOf(url)) || null : null, theme: url && more(tab).theme?.host == hostOf(url) ? more(tab).theme.color : null,
-      icon: url ? iconOf(tab, url) : 0, sound: !!tab.soundPlaying && !tab.muted,
+      icon: url ? iconOf(tab, url) : 0, sound: !!tab.soundPlaying && !tab.muted, muted: !!tab.muted || undefined, pinned: tab.pinned || undefined,
       choosing: isChoosing(tab) || undefined, asleep: !tab.linkedPanel || tab.hasAttribute("pending"), loading: tab.hasAttribute("busy") && !start, error: null, blocked: 0,
     };
   }
@@ -377,6 +387,36 @@ Object.assign(velm, (() => {
 
   function shut(tab) {
     if (tab.splitview?.hasActiveTab && !tab.splitview.tabs.some(isChoosing)) part(tab, true); else gBrowser.removeTab(tab, { animate: false });
+  }
+
+  // The menu of a tab, drawn by the engine like the menu of a page.
+  let tabMenu = null;
+  function openTabMenu(tab, x, y) {
+    if (!tabMenu) {
+      tabMenu = document.createXULElement("menupopup");
+      tabMenu.id = "velm-tab-menu";
+      document.getElementById("mainPopupSet").append(tabMenu);
+    }
+    const start = isStart(tab), others = all().filter((t) => t != tab && !t.pinned && !panesOf(tab).includes(t) && !isLeaving(t));
+    const lines = [
+      [say(tab.pinned ? "Открепить" : "Закрепить"), () => (tab.pinned ? gBrowser.unpinTab(tab) : gBrowser.pinTab(tab)), !tab.splitview && (tab.pinned || !start)],
+      [say("Дублировать"), () => { gBrowser.selectedTab = gBrowser.duplicateTab(tab, true, { tabIndex: tab.index + 1 }); }, !start],
+      [say(tab.muted ? "Включить звук" : "Выключить звук"), () => { tab.toggleMuteAudio(); push(); }, !start],
+      null,
+      [say("Закрыть вкладку"), () => shut(tab), true],
+      [say("Закрыть остальные"), () => { if (!tab.selected) gBrowser.selectedTab = tab; gBrowser.removeTabs(others, { animate: false }); }, !!others.length],
+      null,
+      [say("Вернуть закрытую вкладку"), () => commands.reopen(), true],
+    ];
+    tabMenu.replaceChildren(...lines.map((line) => {
+      if (!line) return document.createXULElement("menuseparator");
+      const [text, run, able] = line, item = document.createXULElement("menuitem");
+      item.setAttribute("label", text);
+      item.toggleAttribute("disabled", !able);
+      item.addEventListener("command", () => { if (tab.isConnected && !tab.closing) run(); });
+      return item;
+    }));
+    tabMenu.openPopupAtScreen(x, y, true);
   }
 
   const SLEEP = 15 * 60 * 1000;
@@ -564,6 +604,7 @@ Object.assign(velm, (() => {
       if (d) { const e = entry(d); list.push({ kind: "download", id: e.id, title: e.name, state: e.state, paused: e.paused, progress: active ? progress() : 1, more: Math.max(0, going().length - 1) }); }
     }
     list.splice(3);
+    if (shot) list.push({ kind: "shot", id: shot.id, state: shot.state, pic: shot.pic });
     // How large the page is, for a moment after it was changed.
     if (zoomed && zoomed.tab == gBrowser.selectedTab) list.push({ kind: "zoom", id: 1, percent: zoomed.percent, least: zoomed.percent <= Math.round(ZoomManager.MIN * 100), most: zoomed.percent >= Math.round(ZoomManager.MAX * 100) });
     return list;
@@ -597,7 +638,94 @@ Object.assign(velm, (() => {
     }
   }
 
+  // ---- a picture of the page: what is seen, a part of it or all of it. It is in the clipboard at once, a drop offers to save it.
+  let shot = null, shots = 0, shotClock = 0;
+  const pageBox = () => { const { x, y, width, height } = gBrowser.selectedBrowser.getBoundingClientRect(); return { x, y, width, height }; };
+  async function drawPage(browser, kind, area) {
+    const page = browser.browsingContext.currentWindowGlobal, box = browser.getBoundingClientRect();
+    let sheet = await page.getActor("Velm").sendQuery("sheet").catch(() => null);
+    // The engine's own pages have no Velm beside them: only what is seen.
+    if (!sheet) { const zoom = browser.fullZoom || 1; sheet = { x: 0, y: 0, w: box.width / zoom, h: box.height / zoom, width: box.width / zoom, height: box.height / zoom, dpr: window.devicePixelRatio * zoom }; }
+    let rect = kind == "whole" ? [0, 0, sheet.width, sheet.height] : [sheet.x, sheet.y, sheet.w, sheet.h];
+    if (kind == "area") {
+      const k = window.devicePixelRatio / sheet.dpr, left = Math.max(0, area.x - box.x) * k, top = Math.max(0, area.y - box.y) * k;
+      rect = [sheet.x + left, sheet.y + top, Math.min(sheet.w, (area.x + area.width - box.x) * k) - left, Math.min(sheet.h, (area.y + area.height - box.y) * k) - top];
+    }
+    const [x, y, w, h] = rect.map(Math.round);
+    if (w < 2 || h < 2) return null;
+    // A very long page is drawn smaller: a picture has its limits, and so has the memory.
+    const scale = sheet.dpr * Math.min(1, 32000 / (w * sheet.dpr), 32000 / (h * sheet.dpr), Math.sqrt(60e6 / (w * h * sheet.dpr ** 2)));
+    const canvas = new OffscreenCanvas(Math.max(1, Math.floor(w * scale)), Math.max(1, Math.floor(h * scale))), c = canvas.getContext("2d"), PART = 1000;
+    c.fillStyle = "#fff";
+    c.fillRect(0, 0, canvas.width, canvas.height);
+    for (let top = 0; top < h; top += PART) for (let left = 0; left < w; left += PART) {
+      const part = await page.drawSnapshot(new DOMRect(x + left, y + top, Math.min(PART, w - left), Math.min(PART, h - top)), scale, "rgb(255,255,255)");
+      c.drawImage(part, Math.floor(left * scale), Math.floor(top * scale));
+      part.close();
+    }
+    return canvas;
+  }
+  async function snap({ kind, area }) {
+    const { selectedTab: tab, selectedBrowser: browser } = gBrowser;
+    if (isStart(tab) || shot?.state == "busy" || !["seen", "whole", "area"].includes(kind)) return;
+    closePopup();
+    clearTimeout(shotClock);
+    const mine = (shot = { id: ++shots, state: "busy", pic: "" });
+    push();
+    try {
+      const canvas = await drawPage(browser, kind, area);
+      if (!canvas) { shot = null; return push(); }
+      const small = document.createElementNS("http://www.w3.org/1999/xhtml", "canvas"), side = Math.min(canvas.width, canvas.height);
+      small.width = small.height = 56;
+      small.getContext("2d").drawImage(canvas, (canvas.width - side) / 2, 0, side, side, 0, 0, 56, 56);
+      mine.blob = await canvas.convertToBlob({ type: "image/png" });
+      lazy.BrowserUtils.copyImageToClipboard(await mine.blob.arrayBuffer());
+      Object.assign(mine, { state: "done", pic: small.toDataURL("image/jpeg", 0.8) });
+    } catch (e) { console.error("velm: picture", String(e)); mine.state = "failed"; }
+    leaveShot(8000);
+    push();
+  }
+  function leaveShot(ms) {
+    clearTimeout(shotClock);
+    shotClock = setTimeout(() => {
+      if (parts.island.win.document.querySelector("[data-kind=shot]:hover")) return leaveShot(1000);
+      shot = null; // the picture itself goes from the memory too
+      push();
+    }, ms);
+  }
+  async function saveShot() {
+    const mine = shot;
+    if (mine?.state != "done") return;
+    const now = new Date(), two = (n) => String(n).padStart(2, "0");
+    const name = `Velm ${now.getFullYear()}-${two(now.getMonth() + 1)}-${two(now.getDate())} ${two(now.getHours())}.${two(now.getMinutes())}.${two(now.getSeconds())}.png`;
+    try {
+      let path = "";
+      if (Services.prefs.getBoolPref(PLACE, true)) {
+        await IOUtils.makeDirectory(folder, { ignoreExisting: true });
+        path = await IOUtils.createUniqueFile(folder, name);
+      } else {
+        const picker = Cc["@mozilla.org/filepicker;1"].createInstance(Ci.nsIFilePicker);
+        picker.init(window.browsingContext, say("Сохранить снимок"), Ci.nsIFilePicker.modeSave);
+        picker.defaultString = name;
+        picker.defaultExtension = "png";
+        picker.appendFilter("PNG", "*.png");
+        clearTimeout(shotClock); // it waits as long as the person looks for the folder
+        path = await new Promise((done) => picker.open((result) => done(result == Ci.nsIFilePicker.returnCancel ? "" : picker.file.path)));
+        if (!path) return leaveShot(3000);
+      }
+      await IOUtils.write(path, new Uint8Array(await mine.blob.arrayBuffer()));
+      Object.assign(mine, { state: "saved", path, blob: null });
+    } catch (e) { console.error("velm: picture", String(e)); mine.state = "failed"; }
+    leaveShot(5000);
+    push();
+  }
+
   const liveActs = {
+    shot: ({ act }) => {
+      if (act == "save") saveShot().catch(console.error);
+      if (act == "folder" && shot?.path) new lazy.FileUtils.File(shot.path).reveal();
+      if (act == "hide" && shot?.state != "busy") { clearTimeout(shotClock); shot = null; push(); }
+    },
     zoom: ({ act }) => { if (["enlarge", "reduce", "reset"].includes(act)) FullZoom[act](); },
     capture: ({ id, act }) => {
       const tab = tabOf(id);
@@ -817,10 +945,11 @@ Object.assign(velm, (() => {
   // ---- popups
   let popup = null, field = null, section = "", secret = false, showTimer = 0, hideTimer = 0, stopped = 0;
   const { parts } = velm;
-  const POPUPS = ["palette", "menu", "guard", "tabs", "library", "google", "ai", "translate", "welcome", "feedback"];
+  const POPUPS = ["palette", "menu", "guard", "tabs", "library", "google", "ai", "translate", "welcome", "feedback", "snap"];
 
   function openPopup(kind, text = "", typed = "", at = null) {
     if (popup?.kind == kind) return closePopup();
+    if (kind == "snap") { if (isStart(gBrowser.selectedTab)) return; at = pageBox(); }
     closeFind(false);
     popup = { kind, text, at };
     if (!at) phrase = null;
@@ -1019,6 +1148,9 @@ Object.assign(velm, (() => {
     ownVoice: () => VelmVoice.toggle(window, VelmLang.current),
     renew: () => { if (VelmUpdate.state?.state == "ready") { closePopup(); VelmUpdate.restart(); } else VelmUpdate.look(true); },
     feedback: (what) => sendFeedback(what),
+    snap,
+    main: () => VelmHome.become(),
+    tabMenu: ({ id, x, y }) => { const tab = tabOf(id); if (tab && !isLeaving(tab)) openTabMenu(tab, x, y); },
     imports: async () => {
       if (secret) return;
       const found = (sources = await lazy.VelmImport.find());
@@ -1268,7 +1400,7 @@ Object.assign(velm, (() => {
   // Shortcuts of the engine which lead to its hidden sidebar or its own windows. A site still gets them first: Ctrl+B and Ctrl+I are bold and italic in editors.
   const ENGINE_KEYS = {
     viewBookmarksSidebarKb: () => openPopup("library", "bookmarks"), viewBookmarksToolbarKb: () => openPopup("library", "bookmarks"), showAllHistoryKb: () => openPopup("library", "history"),
-    key_viewInfo: () => openPopup("guard"), key_search: () => openPopup("palette"), key_search2: () => openPopup("palette"), key_searchTabs: () => openPopup("tabs"),
+    key_screenshot: () => openPopup("snap"), key_viewInfo: () => openPopup("guard"), key_search: () => openPopup("palette"), key_search2: () => openPopup("palette"), key_searchTabs: () => openPopup("tabs"),
     viewGenaiChatSidebarKb: () => {}, viewOpenTabsSidebarKb: () => {}, toggleSidebarKb: () => {},
   };
   function engineKeys() {
@@ -1478,7 +1610,7 @@ Object.assign(velm, (() => {
     const state = {
       mark: get("mark"), side: { width: sideWidth(), narrow: get("narrow") }, peek: get("peek"), peeking,
       private: secret, single: velm.single, video: !!more(tab).video, live, cramped, tight, finding: finding && { text: finding.text, at: finding.at, total: finding.total, n: finding.n }, liveOn: get("live"), voice: voice.able || VelmVoice.own, ownVoice: VelmVoice.own, model: VelmVoice.state,
-      language: get("language"), lang: VelmLang.current, version: named, update: VelmUpdate.state, renew: get("renew"), layout, maximized: window.windowState == window.STATE_MAXIMIZED,
+      language: get("language"), lang: VelmLang.current, version: named, home: popup && ["library", "welcome"].includes(popup.kind) ? VelmHome.main : null, update: VelmUpdate.state, renew: get("renew"), layout, maximized: window.windowState == window.STATE_MAXIMIZED,
       translate: translation(tab), phrase: phrase && { from: phrase.from, to: phrase.to, state: phrase.state, result: phrase.result },
       shield: get("shield"), spared: spared(), shieldReady: true, feedback: fixedPref("url") ? aboutHere() : "", shieldFailed: false, stopped, site: popup?.kind == "guard" ? siteNow() : null, extensions: !!window.gUnifiedExtensions?.getActivePolicies?.().length,
       active: idOf(tab), panes: panesOf(tab).map(idOf), seam: seamNow(), choice: choosing() && all().filter((t) => canJoin(t) && !isStart(t)).sort((a, b) => b.lastAccessed - a.lastAccessed).map(idOf), canBack: gBrowser.canGoBack, canForward: gBrowser.canGoForward, popup: popup?.kind || null,
@@ -1667,6 +1799,7 @@ Object.assign(velm, (() => {
       if (seen?.localName == "menuseparator") seen.toggleAttribute("velm-gone", true);
     });
     Object.defineProperty(window, "SelectTranslationsPanel", { value: forPhrase, configurable: true });
+    window.addEventListener("activate", () => { if (popup) push(); }); // back from the settings of Windows
     window.openLocation = editAddress; // other code of the browser asks for the address too
     soon();
     delayedStartupPromise.then(letGo);

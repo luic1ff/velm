@@ -21,7 +21,9 @@ exports.manifest = (text) => {
 
 // Extensions built into Firefox which only work for Mozilla: its paid VPN and the count of where people search; and its new tab page, instead of which Velm has its own. Each keeps a page open in the background.
 const NOT_BUILT_IN = ['ipp-activator@mozilla.com', 'addons-search-detection@mozilla.com', 'newtab@mozilla.org'];
-exports.builtIn = (text) => { const all = JSON.parse(text); all.builtins = all.builtins.filter((b) => !NOT_BUILT_IN.includes(b.addon_id)); return JSON.stringify(all); };
+// The engine checks a field only with the dictionary of the language of the page: on an English site every Russian word would be wrong. These names never match a language,
+// so it takes the list in "spellchecker.dictionary" (speak() in velm.js): all of them at once.
+exports.builtIn = (text) => { const all = JSON.parse(text); all.builtins = all.builtins.filter((b) => !NOT_BUILT_IN.includes(b.addon_id)); all.dictionaries = { 'x-velm-en': 'dictionaries/en-US.dic', 'x-velm-ru': 'dictionaries/ru.dic', 'x-velm-uk': 'dictionaries/uk.dic' }; return JSON.stringify(all); };
 
 // CustomElementsListener.sys.mjs: every inner page gets all the parts of which the windows of Firefox are made. The pages of Velm have none of them.
 const URLS = 'doc.URL != "about:blank"';
@@ -95,6 +97,13 @@ const FILES = {
     const from = 'info =>\n      info.supportedSAPs.includes(sapName)\n';
     if (text.split(from).length !== 2) throw new Error('has changed: UrlbarProvidersManager.sys.mjs');
     return text.replace(from, 'info => // Velm: only what is asked for\n      ["UrlbarProviderHeuristicFallback", "UrlbarProviderGlobalActions", "UrlbarProviderSearchSuggestions"].includes(info.name) &&\n      info.supportedSAPs.includes(sapName)\n');
+  },
+  // The names of the dictionaries of Velm (builtIn), as people should see them.
+  'InlineSpellChecker.sys.mjs': (text) => {
+    const from = 'getLocaleDisplayNames(undefined, list)', to = 'getLocaleDisplayNames(undefined, list.map(name => name.replace("x-velm-", "")))';
+    if (text.includes(to)) return text;
+    if (text.split(from).length !== 2) throw new Error('has changed: InlineSpellChecker.sys.mjs');
+    return text.replace(from, to);
   },
   // The list of downloaded AI models among the extensions: Velm has none, and it brought half of the AI code with it.
   'extensions.manifest': (text) => text.split('\n').filter((line) => !line.includes('ModelHubProvider')).join('\n'),

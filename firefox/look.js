@@ -619,6 +619,45 @@ const site = http.createServer((ask, reply) => {
       await run("FullZoom.reset(); cmd('layout', 'side'); await wait(600)");
       assert.deepEqual(quiet, [false, 1.1, true, 34]);
     });
+    await step('меню правой кнопки у вкладки', async () => {
+      await run(`gBrowser.removeAllTabsBut(gBrowser.selectedTab, { animate: false }); await wait(300)`);
+      await open(home + '/one'); await run(`for (const u of args[0]) { cmd('visit', { url: u, fresh: true }); await until(() => url() === u && !gBrowser.selectedTab.hasAttribute('busy'), u); } await wait(500)`, [[home + '/two', home + '/music']]);
+      const MENU = `const menu = () => document.getElementById('velm-tab-menu'), row = (n) => $$('main', '.tabs-side .tab')[n];
+        const pick = async (n, label) => { const r = row(n).getBoundingClientRect(), w = velm.parts.main.win; row(n).dispatchEvent(new w.MouseEvent('contextmenu', { bubbles: true, cancelable: true, button: 2, screenX: w.mozInnerScreenX + r.x + 20, screenY: w.mozInnerScreenY + r.y + 10, clientX: r.x + 20, clientY: r.y + 10 }));
+          await until(() => menu()?.state === 'open', 'меню открыто'); const item = [...menu().children].find((i) => i.label === label), out = [...menu().children].filter((i) => i.label).map((i) => i.label + (i.hasAttribute('disabled') ? ' -' : ''));
+          if (item) menu().activateItem(item); else menu().hidePopup(); await until(() => menu().state === 'closed', 'меню закрыто'); await wait(400); return out; };`;
+      const r = await run(`${MENU} const out = {}, names = () => gBrowser.visibleTabs.map((t) => t.linkedBrowser.currentURI.filePath + (t.pinned ? '*' : '') + (t.muted ? '!' : ''));
+        out.lines = await pick(0, 'нет такого'); await pick(2, 'Закрепить'); out.pinned = names(); out.sign = [row(0).classList.contains('pinned'), velm.parts.main.win.getComputedStyle(row(0).querySelector('.shut')).display];
+        await pick(1, 'Выключить звук'); out.muted = names(); out.hush = row(1).classList.contains('hushed'); await pick(1, 'Дублировать'); await until(() => gBrowser.visibleTabs.length === 4 && url().endsWith('/one'), 'копия'); out.copy = names();
+        return out;`);
+      shot('shell-tab-menu');
+      const z = await run(`${MENU} const names = () => gBrowser.visibleTabs.map((t) => t.linkedBrowser.currentURI.filePath + (t.pinned ? '*' : '')); await pick(3, 'Закрыть остальные'); const left = names(); await pick(0, 'Открепить'); const free = names(); await pick(0, 'Закрыть вкладку'); return [left, free, names()];`);
+      assert.deepEqual(r.lines, ['Закрепить', 'Дублировать', 'Выключить звук', 'Закрыть вкладку', 'Закрыть остальные', 'Вернуть закрытую вкладку']);
+      assert.deepEqual(r.pinned, ['/music*', '/one', '/two']); assert.deepEqual(r.sign, [true, 'none']); assert.deepEqual(r.muted, ['/music*', '/one!', '/two']); assert.equal(r.hush, true);
+      assert.equal(r.copy.length, 4); assert.ok(r.copy[2].startsWith('/one'), r.copy.join());
+      assert.deepEqual(z, [['/music*', '/two'], ['/music', '/two'], ['/two']]);
+    });
+    await step('орфография: русский, украинский, английский', async () => {
+      const r = await run(`const C = Cc['@mozilla.org/spellchecker/engine;1'].getService(Ci.mozISpellCheckingEngine), had = C.getDictionaryList();
+        cmd('popup', 'feedback'); await wait(500); const box = $('overlay', '#say'); box.spellcheck = true; box.focus(); const inline = box.editor.getInlineSpellChecker(true); inline.enableRealTimeSpell = true;
+        await until(() => inline.spellChecker?.getCurrentDictionaries().length, 'словари'); const check = inline.spellChecker, used = check.getCurrentDictionaries(), one = C; one.dictionaries = used; const bad = ['привет', 'превет', 'дякую', 'дякуюю', 'hello', 'helo'].map((w) => !one.check(w)); cmd('closePopup'); return { had, used, bad };`);
+      for (const name of ['x-velm-ru', 'x-velm-uk', 'x-velm-en']) assert.ok(r.had.includes(name) && r.used.includes(name), name + ': ' + r.had + ' / ' + r.used);
+      assert.equal(r.bad.join(), 'false,true,false,true,false,true');
+    });
+    await step('снимок страницы: часть, видимое, вся', async () => {
+      await open(home + '/long');
+      const TAKE = `const pics = async () => (await IOUtils.getChildren(args[0])).filter((f) => f.endsWith('.png')), drip = () => $$('island', '.drip[data-kind=shot]').find((d) => !d.sinking), said = () => drop = drip()?.querySelector('.text').textContent; let drop;
+        const save = async () => { await until(() => said() === 'Снимок скопирован', 'скопирован'); const had = await pics(); drip().querySelector('.ic[data-act=save]').click(); await until(() => said() === 'Снимок сохранён', 'сохранён'); const file = (await pics()).find((f) => !had.includes(f)), b = await createImageBitmap(new Blob([await IOUtils.read(file)])); drip().querySelector('[data-act=hide]').click(); await until(() => !drip(), 'капля ушла'); return [b.width, b.height]; };`;
+      const r = await run(`${TAKE} const { BrowserUtils: B } = ChromeUtils.importESModule('resource://gre/modules/BrowserUtils.sys.mjs'), real = B.copyImageToClipboard; let copied = 0; B.copyImageToClipboard = (b) => { copied += b.byteLength > 100; }; // the clipboard of the person stays as it is
+        try { const out = {}, D = devicePixelRatio, o = velm.parts.overlay.win, box = gBrowser.selectedBrowser.getBoundingClientRect(); out.box = [box.width * D, box.height * D].map(Math.round);
+        key('', 'KeyS', { ctrlKey: true, shiftKey: true }, 'S'); document.getElementById('key_screenshot').doCommand(); await until(() => part('overlay').body.classList.contains('show-snap'), 'открылось'); await wait(500);
+        const cut = $('overlay', '#cut'); cut.setPointerCapture = () => {}; const go = (t, x, y) => cut.dispatchEvent(new o.PointerEvent(t, { clientX: x, clientY: y, bubbles: true, button: 0, pointerId: 1 })); const x = box.x + 40, y = box.y + 40;
+        go('pointerdown', x, y); go('pointermove', x + 200, y + 100); go('pointerup', x + 200, y + 100); out.area = await save(); out.want = [200 * D, 100 * D].map(Math.round);
+        cmd('snap', { kind: 'seen' }); out.seen = await save(); cmd('snap', { kind: 'whole' }); out.whole = await save();
+        cmd('popup', 'snap'); await wait(400); key('overlay', 'Escape', {}, 'Escape'); await wait(400); out.closed = !part('overlay').body.classList.contains('show-snap'); out.clip = copied; return out; } finally { B.copyImageToClipboard = real; }`, [loads]);
+      const near = (a, b, d, what) => assert.ok(Math.abs(a[0] - b[0]) <= d && Math.abs(a[1] - b[1]) <= 3, what + ': ' + a + ' и ' + b);
+      near(r.area, r.want, 2, 'часть'); near(r.seen, r.box, 24, 'видимое'); assert.ok(r.whole[1] > r.seen[1] * 3, 'вся: ' + r.whole); assert.deepEqual([r.closed, r.clip], [true, 3]);
+    });
     await step('видео на весь экран и обратно', async () => {
       await open(home + '/full');
       const rect = `const b = gBrowser.selectedBrowser.getBoundingClientRect(); return [b.x, b.y, b.width - innerWidth, b.height - innerHeight].map(Math.round)`;

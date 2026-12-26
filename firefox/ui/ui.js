@@ -317,6 +317,20 @@ function drawFind() {
 
 const button = (act, icon, extra) => `<button class="ic${extra ? ' extra' : ''}" data-act="${act}"><svg><use href="#${icon}"/></svg></button>`;
 const DRIPS = {
+  shot: { html: '<i class="pic"></i><button class="text" data-act="save"></button>' + button('save', 'down') + button('folder', 'folder') + button('hide', 'x', true), draw: (el, item) => {
+    const { state: how } = item, words = { busy: 'Снимаю…', done: 'Снимок скопирован', saved: 'Снимок сохранён', failed: 'Не получилось сделать снимок' };
+    if (item.pic && el.pic !== item.pic) { el.pic = item.pic; $('.pic', el).style.backgroundImage = 'url(' + item.pic + ')'; }
+    $('.pic', el).classList.toggle('wait', how === 'busy');
+    $('.text', el).textContent = say(words[how]);
+    $('.text', el).dataset.act = how === 'saved' ? 'folder' : 'save';
+    label($('.text', el), say(how === 'saved' ? 'Показать в папке' : how === 'done' ? 'Сохранить снимок' : words[how]));
+    $('[data-act=save].ic', el).hidden = how !== 'done';
+    $('[data-act=folder].ic', el).hidden = how !== 'saved';
+    $('[data-act=hide]', el).hidden = how === 'busy';
+    label($('[data-act=save].ic', el), say('Сохранить снимок'));
+    label($('[data-act=folder].ic', el), say('Показать в папке'));
+    label($('[data-act=hide]', el), say('Скрыть'));
+  } },
   zoom: { html: button('reduce', 'minus') + '<button class="text" data-act="reset"></button>' + button('enlarge', 'plus'), draw: (el, item) => {
     $('.text', el).textContent = item.percent + '%';
     label($('.text', el), say('Обычный размер') + ' (Ctrl + 0)');
@@ -826,10 +840,11 @@ function drawTabs(list, top = false) {
     if (!el) {
       el = document.createElement('div');
       el.dataset.id = t.id;
-      html(el, '<button class="open"><span class="pic"><i class="dot"></i><b aria-hidden="true"></b><img alt=""><svg class="petals" viewBox="0 0 20 20"><path d="M2 3c5 1 7 6 8 14C5 15 2 10 2 3Z"/><path d="M18 3c-1 6-3 10-6.5 13C11.5 10 13 5 18 3Z" opacity=".5"/></svg><svg class="tune"><use href="#note"/></svg></span><span class="name"></span></button><svg class="moon" role="img"><use href="#moon"/></svg><button class="shut"><svg><use href="#x"/></svg></button>');
+      html(el, '<button class="open"><span class="pic"><i class="dot"></i><b aria-hidden="true"></b><img alt=""><svg class="petals" viewBox="0 0 20 20"><path d="M2 3c5 1 7 6 8 14C5 15 2 10 2 3Z"/><path d="M18 3c-1 6-3 10-6.5 13C11.5 10 13 5 18 3Z" opacity=".5"/></svg><svg class="tune"><use/></svg></span><span class="name"></span></button><svg class="pin"><use href="#pin"/></svg><svg class="moon" role="img"><use href="#moon"/></svg><button class="shut"><svg><use href="#x"/></svg></button>');
       $('.open', el).onclick = () => (top && state.active === t.id ? send('address') : send('pick', t.id));
       $('.shut', el).onclick = () => send('close', t.id);
       el.onauxclick = (event) => { if (event.button === 1) send('close', t.id); };
+      el.oncontextmenu = (event) => { event.preventDefault(); send('tabMenu', { id: t.id, x: event.screenX, y: event.screenY }); };
     }
     known.delete(t.id);
     const on = t.id === state.active;
@@ -838,12 +853,13 @@ function drawTabs(list, top = false) {
       if (top) list.show?.(el, !!list.dataset.on); else el.scrollIntoView({ block: 'nearest' });
       list.dataset.on = t.id;
     }
-    const look = [on, state.panes.includes(t.id), t.asleep, t.loading, t.url, t.title, t.host, t.color, t.theme, t.icon, t.sound, state.lang].join('|');
+    const look = [on, state.panes.includes(t.id), t.asleep, t.loading, t.url, t.title, t.host, t.color, t.theme, t.icon, t.sound, t.muted, t.pinned, state.lang].join('|');
     if (el.look === look) return;
     el.look = look;
-    el.className = ['tab', ...['held', 'away', 'landing'].filter((c) => el.classList.contains(c)), on && 'on', !on && state.panes.includes(t.id) && 'pane-on', t.asleep && 'asleep', t.loading && 'loading', t.sound && 'loud', !t.url && 'start'].filter(Boolean).join(' ');
+    el.className = ['tab', ...['held', 'away', 'landing'].filter((c) => el.classList.contains(c)), on && 'on', !on && state.panes.includes(t.id) && 'pane-on', t.asleep && 'asleep', t.loading && 'loading', t.sound && 'loud', t.muted && 'hushed', t.pinned && 'pinned', !t.url && 'start'].filter(Boolean).join(' ');
     el.style.setProperty('--dot', colorOf(t) || '#5b7a86');
     drawPic(el, t);
+    $('.tune use', el).setAttribute('href', t.muted ? '#hush' : '#note');
     $('.name', el).textContent = top && on && t.host ? t.host : nameOf(t);
     $('.open', el).title = nameOf(t);
     $('.moon', el).setAttribute('aria-label', say('Спит'));
@@ -1286,7 +1302,13 @@ function drawOverlay(current) {
   $('#star-button').hidden = !current?.url || !!current.error;
   $('#star-button span').textContent = state.starred ? say('Убрать из закладок') : say('Добавить в закладки');
   $('#pip-button').hidden = !state.video;
-  $('#find-button').hidden = !current?.url || !!current.error;
+  $('#find-button').hidden = $('#snap-button').hidden = !current?.url || !!current.error;
+  // Windows is asked only while the settings are open. Nothing is shown where Velm cannot be it (not installed).
+  if (state.home !== null) for (const el of document.querySelectorAll('.home')) {
+    el.classList.toggle('is', state.home);
+    $('small', el).textContent = say(state.home ? 'Ссылки из других программ открываются здесь' : 'Windows откроет свои настройки, выберите в них Velm');
+    el.hidden = false;
+  }
   $('#split-text').textContent = state.panes.length > 1 ? say('Убрать второй экран') : say('Два экрана');
   if (popup?.kind === 'tabs') drawTabs($('.tabs .tabs-side'));
   drawServices();
@@ -1484,6 +1506,30 @@ if (part === 'overlay') {
 
   $('.backdrop').onmousedown = () => { if (popup?.kind !== 'welcome') send('closePopup'); }; // a click past the greeting must not lose it
 
+  // ---- a picture of the page: a part of it is chosen with the mouse
+  const cut = $('#cut'), hole = $('i', cut), measure = $('b', cut);
+  let bounds = null, from = null;
+  const within = (event) => [Math.max(bounds.x, Math.min(bounds.x + bounds.width, event.clientX)), Math.max(bounds.y, Math.min(bounds.y + bounds.height, event.clientY))];
+  const cutter = (box) => { bounds = box; from = null; cut.classList.remove('on'); };
+  const chosenPart = (event) => { const [x, y] = within(event); return { x: Math.min(x, from[0]), y: Math.min(y, from[1]), width: Math.abs(x - from[0]), height: Math.abs(y - from[1]) }; };
+  cut.onpointerdown = (event) => { if (event.button || !bounds) return; from = within(event); cut.setPointerCapture(event.pointerId); };
+  cut.onpointermove = (event) => {
+    if (!from) return;
+    const { x, y, width, height } = chosenPart(event), scale = devicePixelRatio;
+    cut.classList.toggle('on', width > 4 || height > 4);
+    Object.assign(hole.style, { left: x + 'px', top: y + 'px', width: width + 'px', height: height + 'px' });
+    measure.textContent = Math.round(width * scale) + ' × ' + Math.round(height * scale);
+    Object.assign(measure.style, { left: x + width / 2 + 'px', top: (y + height + 34 > innerHeight ? y + height - 34 : y + height + 8) + 'px' });
+  };
+  cut.onpointerup = (event) => {
+    if (!from) return;
+    const area = chosenPart(event);
+    from = null;
+    if (area.width > 8 && area.height > 8) send('snap', { kind: 'area', area }); else cut.classList.remove('on');
+  };
+  cut.onpointercancel = () => cutter(bounds);
+  document.querySelectorAll('[data-snap]').forEach((b) => { b.onclick = () => send('snap', { kind: b.dataset.snap }); });
+
   // ---- feedback: what is written stays in the form until it is sent
   const form = $('.feedback form'), wordsOf = $('#say'), sendIt = $('#send-say');
   let going = false;
@@ -1626,6 +1672,8 @@ if (part === 'overlay') {
     openTongues('');
     if (popup?.kind === 'tabs') drawTabs($('.tabs .tabs-side'));
     document.body.classList.toggle('show-library', popup?.kind === 'library');
+    document.body.classList.toggle('show-snap', popup?.kind === 'snap');
+    if (popup?.kind === 'snap') cutter(popup.at);
     document.body.classList.toggle('show-palette', popup?.kind === 'palette');
     for (const card of document.querySelectorAll('.card')) {
       const wanted = card.classList.contains(popup?.kind), was = card.classList.contains('leaving');
@@ -1671,7 +1719,7 @@ if (part === 'overlay') {
     [say('Горячие клавиши'), 'popup', 'library:keys', 'gear'], [say('Экран приветствия'), 'popup', 'welcome', 'spark'], ...(state.feedback ? [[say('Оставить отзыв'), 'popup', 'feedback', 'talk']] : []),
     [state.panes.length > 1 ? say('Убрать второй экран') : say('Два экрана'), 'split', undefined, 'split'], ...(state.panes.length > 1 && !state.choice ? [[say('Поменять экраны местами'), 'swap', undefined, 'split']] : []),
     [say('Сервисы Google'), 'popup', 'google', 'google'], [say('ИИ-помощники'), 'popup', 'ai', 'spark'],
-    ...(state.tabs.find((t) => t.id === state.active)?.url ? [[say('Найти на странице'), 'openFind', undefined, 'lens']] : []),
+    ...(state.tabs.find((t) => t.id === state.active)?.url ? [[say('Найти на странице'), 'openFind', undefined, 'lens'], [say('Снимок страницы'), 'popup', 'snap', 'crop']] : []),
     ...(state.translate ? [[say('Перевести страницу'), 'popup', 'translate', 'words']] : []),
     ...(state.video ? [[say('Видео поверх окон'), 'pip', undefined, 'pip']] : []),
     [say('Приватное окно'), 'private', undefined, 'veil'], [say('Расширения'), 'extensions', undefined, 'puzzle'], ...(state.private ? [] : [[say('Перенести из другого браузера'), 'popup', 'library:import', 'bring']]),
@@ -1832,7 +1880,7 @@ if (part === 'overlay') {
   const KEYS = [
     ['Поиск', ['Поиск и команды', 'Ctrl', 'K'], ['Адрес страницы', 'Ctrl', 'L'], ['Голосовой ввод', 'Ctrl', 'Shift', 'Пробел'], ['Найти на странице', 'Ctrl', 'F'], ['Следующее', 'F3'], ['Предыдущее', 'Shift', 'F3']],
     ['Вкладки', ['Новая вкладка', 'Ctrl', 'T'], ['Закрыть вкладку', 'Ctrl', 'W'], ['Вернуть закрытую вкладку', 'Ctrl', 'Shift', 'T'], ['Следующая вкладка', 'Ctrl', 'Tab'], ['Предыдущая вкладка', 'Ctrl', 'Shift', 'Tab'], ['Вкладка по номеру', 'Ctrl', '1–9'], ['Приватное окно', 'Ctrl', 'Shift', 'N']],
-    ['Страница', ['Назад', 'Alt', '←'], ['Вперёд', 'Alt', '→'], ['Обновить', 'Ctrl', 'R'], ['Добавить в закладки', 'Ctrl', 'D'], ['Крупнее', 'Ctrl', '+'], ['Мельче', 'Ctrl', '−'], ['Обычный размер', 'Ctrl', '0'], ['Видео поверх окон', 'Ctrl', 'Shift', 'P']],
+    ['Страница', ['Назад', 'Alt', '←'], ['Вперёд', 'Alt', '→'], ['Обновить', 'Ctrl', 'R'], ['Добавить в закладки', 'Ctrl', 'D'], ['Крупнее', 'Ctrl', '+'], ['Мельче', 'Ctrl', '−'], ['Обычный размер', 'Ctrl', '0'], ['Снимок страницы', 'Ctrl', 'Shift', 'S'], ['Видео поверх окон', 'Ctrl', 'Shift', 'P']],
     ['Окно', ['Без панелей', 'F10'], ['Свернуть или развернуть вкладки сбоку', 'Ctrl', 'F10'], ['Во весь экран', 'F11'], ['Два экрана', 'Ctrl', '\\'], ['Закладки', 'Ctrl', 'Shift', 'O'], ['История', 'Ctrl', 'H'], ['Загрузки', 'Ctrl', 'J'], ['Настройки', 'Ctrl', ','], ['Горячие клавиши', 'F1'], ['Инструменты разработчика', 'F12']]
   ];
   const ABOUT = {

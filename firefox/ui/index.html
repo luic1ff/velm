@@ -20,6 +20,9 @@ file, You can obtain one at http://mozilla.org/MPL/2.0/. -->
   <symbol id="split" viewBox="0 0 18 18"><rect x="2" y="3" width="5.5" height="12" rx="2"/><rect x="10.5" y="3" width="5.5" height="12" rx="2"/></symbol>
   <symbol id="forward" viewBox="0 0 18 18"><path d="m7 4 5 5-5 5"/></symbol>
   <symbol id="minus" viewBox="0 0 18 18"><path d="M4 9h10"/></symbol>
+  <symbol id="crop" viewBox="0 0 18 18"><path d="M3 6.500V5a2 2 0 0 1 2-2h1.500M11.500 3H13a2 2 0 0 1 2 2v1.500M15 11.500V13a2 2 0 0 1-2 2h-1.500M6.500 15H5a2 2 0 0 1-2-2v-1.500"/><circle cx="9" cy="9" r="2.200"/></symbol>
+  <symbol id="pin" viewBox="0 0 18 18"><path d="M6.500 3h5l-.6 5 2.600 2.500h-9L7.100 8ZM9 10.500V15"/></symbol>
+  <symbol id="hush" viewBox="0 0 18 18"><path d="M7 13.500V4.500l7-1.500v8.500M3 3l12 12"/><circle cx="5" cy="13.500" r="2"/></symbol>
   <symbol id="plus" viewBox="0 0 18 18"><path d="M9 4v10M4 9h10"/></symbol>
   <symbol id="moon" viewBox="0 0 18 18"><path d="M15 11A6.5 6.5 0 0 1 7 3a6.5 6.5 0 1 0 8 8Z"/></symbol>
   <symbol id="more" viewBox="0 0 18 18"><path d="M4 9h.01M9 9h.01M14 9h.01" stroke-width="2.4"/></symbol>
@@ -188,6 +191,7 @@ file, You can obtain one at http://mozilla.org/MPL/2.0/. -->
 
 <template id="t-overlay">
   <div class="backdrop"></div>
+  <div id="cut"><i></i><b></b></div>
   <div class="card palette" role="dialog" aria-label="Поиск и команды" hidden>
     <div class="ask"><input id="query" spellcheck="false" autocomplete="off" aria-label="Адрес, поиск или команда" placeholder="Поиск или адрес"><button class="ic mic" aria-label="Голосовой ввод" title="Голосовой ввод (Ctrl + Shift + Пробел)"><svg><use href="#mic"/></svg></button></div>
     <div id="results"></div>
@@ -203,6 +207,7 @@ file, You can obtain one at http://mozilla.org/MPL/2.0/. -->
     <button class="only-none" data-cmd="split"><svg><use href="#split"/></svg><span id="split-text"></span></button>
     <button id="pip-button" data-cmd="pip"><svg><use href="#pip"/></svg><span>Видео поверх окон</span></button>
     <button id="find-button" data-cmd="openFind"><svg><use href="#lens"/></svg><span>Найти на странице</span><kbd>Ctrl F</kbd></button>
+    <button id="snap-button" data-cmd="popup" data-value="snap"><svg><use href="#crop"/></svg><span>Снимок страницы</span><kbd>Ctrl ⇧ S</kbd></button>
     <button id="translate-button" data-cmd="popup" data-value="translate"><svg><use href="#words"/></svg><span>Перевести страницу</span></button>
     <button data-cmd="sleepOthers"><svg><use href="#moon"/></svg><span>Усыпить остальные</span></button>
     <button data-cmd="private"><svg><use href="#veil"/></svg><span>Приватное окно</span><kbd>Ctrl ⇧ N</kbd></button>
@@ -236,6 +241,7 @@ file, You can obtain one at http://mozilla.org/MPL/2.0/. -->
       <div class="line"><span>Поисковик</span><div class="seg" role="radiogroup" aria-label="Поисковик"><button role="radio" data-set="engine" data-value="duckduckgo">DuckDuckGo</button><button role="radio" data-set="engine" data-value="google">Google</button></div></div>
       <div class="line"><span>Вкладки</span><div class="seg" role="radiogroup" aria-label="Вкладки"><button role="radio" data-set="layout" data-value="side">Сбоку</button><button role="radio" data-set="layout" data-value="top">Сверху</button><button role="radio" data-set="layout" data-value="none">Без панелей</button></div></div>
       <div class="line"><span>Отметки вкладок</span><div class="seg" role="radiogroup" aria-label="Отметки вкладок"><button role="radio" data-set="mark" data-value="icons">Значки сайтов</button><button role="radio" data-set="mark" data-value="dots">Точки</button></div></div>
+      <div class="line home" hidden><span>Основной браузер<small></small></span><button class="plain" data-cmd="main">Сделать основным</button><svg><use href="#done"/></svg></div>
       <button class="line" role="switch" data-set="keep"><span>Открывать прошлые вкладки<small>При запуске Velm. Иначе он начинает с чистой новой вкладки</small></span><span class="switch"><i></i></span></button>
       <button class="line only-side" role="switch" data-set="narrow"><span>Узкая полоска вкладок<small>Ширину можно менять и мышью: потяните край панели</small></span><span class="switch"><i></i></span></button>
       <button class="line only-narrow" role="switch" data-set="peek"><span>Раскрывать полоску под курсором<small>Иначе рядом со значком видна карточка с названием</small></span><span class="switch"><i></i></span></button>
@@ -278,10 +284,12 @@ file, You can obtain one at http://mozilla.org/MPL/2.0/. -->
     </section>
     <section hidden>
       <header><h2>Возьмите всё с собой</h2><p>Velm скопирует выбранное к себе. В другом браузере ничего не изменится.</p></header>
+      <div class="line home" hidden><span>Основной браузер<small></small></span><button class="plain" data-cmd="main">Сделать основным</button><svg><use href="#done"/></svg></div>
       <div id="welcome-marks" aria-live="polite"></div>
     </section>
     <footer><button id="skip-steps" data-cmd="closePopup">Пропустить</button><span class="dots" aria-hidden="true"><i></i><i></i><i></i></span><button id="prev-step" hidden>Назад</button><button id="next-step"><span class="go-on">Далее</span><span class="begin" hidden>Начать</span></button></footer>
   </div>
+  <div class="card snap" role="toolbar" aria-label="Снимок страницы" hidden><span>Выделите мышью нужную часть</span><button data-snap="seen">Видимая часть</button><button data-snap="whole">Вся страница</button><button class="ic" data-cmd="closePopup" aria-label="Закрыть" title="Закрыть (Esc)"><svg><use href="#x"/></svg></button></div>
   <div class="card feedback" role="dialog" aria-label="Оставить отзыв" hidden>
     <form>
       <h2>Как вам Velm?</h2>

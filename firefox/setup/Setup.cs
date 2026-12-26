@@ -181,6 +181,7 @@ static class Work
         if (closed) Tidy.TabsOnce(Root); // promised, also to those who always start with a clean tab
         File.WriteAllText(Path.Combine(Root, "Velm.cmd"), "@echo off\r\nstart \"\" \"%~dp0Velm.exe\"\r\n");
         if (Bare) return;
+        Browser.Tell(Root);
         Shortcut(Link(Environment.SpecialFolder.Programs));
         if (desktop) Shortcut(Link(Environment.SpecialFolder.DesktopDirectory));
         using (RegistryKey key = Registry.CurrentUser.CreateSubKey(ENTRY))
@@ -279,6 +280,7 @@ static class Work
         File.Delete(Link(Environment.SpecialFolder.Programs));
         File.Delete(Link(Environment.SpecialFolder.DesktopDirectory));
         Registry.CurrentUser.DeleteSubKeyTree(ENTRY, false);
+        Browser.Forget();
     }
 #endif
 }
