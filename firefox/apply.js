@@ -77,7 +77,7 @@ append('browser/themes/shared/preferences/preferences.css', `:root { --backgroun
   #category-tabs-browsing, #addonsButton, #searchInput, setting-group:is([groupid="securityPrivacyStatus"], [groupid="dataCollection"]),
   #setting-control-protectionsDashboardLink, #setting-control-relayIntegration, #setting-control-keyboardCustomkeysLink, #setting-control-addressBarNavigationLink) { display: none !important; }
 `);
-append('toolkit/content/commonDialog.css', fs.readFileSync(path.join(__dirname, 'dialog.css'), 'utf8'));
+append('toolkit/components/prompts/content/commonDialog.css', fs.readFileSync(path.join(__dirname, 'dialog.css'), 'utf8'));
 append('toolkit/mozapps/extensions/content/aboutaddons.css', `moz-page-nav-button:is(#category-theme, #preferencesButton, [data-l10n-id="sidebar-help-button-title"]) { display: none !important; }
 `);
 const SIGN = '<path d="M2 3c5 1 7 6 8 14C5 15 2 10 2 3Z"/><path d="M18 3c-1 6-3 10-6.5 13C11.5 10 13 5 18 3Z" opacity=".5"/>';
