@@ -101,10 +101,10 @@ const remake = (name, change) => { const file = path.join(source, name), old = f
 lean.trim(['browser/components', 'browser/modules', 'toolkit/components/telemetry', 'toolkit/profile', 'toolkit/mozapps/extensions', 'services/settings'].map((name) => path.join(source, name)));
 remake('toolkit/components/processsingleton/CustomElementsListener.sys.mjs', lean.listener);
 
-// ---- a new profile starts without the bookmarks of Mozilla
+// ---- a new profile starts without the bookmarks of Mozilla (the build wants at least one line for its preprocessor in this file)
 const marks = ['browser/base/content/default-bookmarks.html', 'browser/components/places/content/default-bookmarks.html'].map((f) => path.join(source, f)).find((f) => fs.existsSync(f));
 if (!marks) throw new Error('default-bookmarks.html has moved');
-fs.writeFileSync(marks, '<!DOCTYPE NETSCAPE-Bookmark-file-1>\n<!DOCTYPE html>\n<html><head><meta charset="utf-8"><title></title></head><body><h1></h1><dl></dl></body></html>\n');
+fs.writeFileSync(marks, '#define VELM\n<!DOCTYPE NETSCAPE-Bookmark-file-1>\n<!DOCTYPE html>\n<html><head><meta charset="utf-8"><title></title></head><body><h1></h1><dl></dl></body></html>\n');
 
 // ---- how to build
 const config = `# The compiled engine is downloaded from Mozilla, only the interface is built here.
