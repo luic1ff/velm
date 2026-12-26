@@ -599,6 +599,26 @@ const site = http.createServer((ask, reply) => {
       assert.deepEqual(r.slice(0, 2), [true, true], r.join());
       await run(`[...Services.wm.getEnumerator('navigator:browser')].find((x) => PrivateBrowsingUtils.isWindowPrivate(x)).close(); await wait(800);`);
     });
+    await step('вперёд появляется, когда есть куда, масштаб виден', async () => {
+      await open(home + '/'); await open(home + '/music');
+      const r = await run(`const on = (p) => $(p, '[data-cmd=forward]'), wide = (p) => Math.round(on(p).getBoundingClientRect().width), out = {}; await wait(500); out.before = [wide('main'), on('main').disabled];
+        $('main', '[data-cmd=back]').click(); await until(() => gBrowser.canGoForward && !on('main').disabled, 'назад'); await wait(600); out.after = wide('main');
+        on('main').click(); await until(() => url().endsWith('/music'), 'вперёд'); await wait(600); out.end = wide('main'); return out;`);
+      assert.deepEqual(r, { before: [0, true], after: 34, end: 0 });
+      const drop = "const drop = () => $$('island', '.drip[data-kind=zoom]').find((d) => !d.sinking), said = () => drop()?.querySelector('.text').textContent;";
+      const z = await run(`${drop} const out = [], click = (act) => $('island', '.drip[data-kind=zoom] [data-act=' + act + ']').click();
+        document.getElementById('cmd_fullZoomEnlarge').doCommand(); await until(() => said() === '110%', '110%'); await wait(900); const box = drop().getBoundingClientRect(), view = velm.parts.island.win.innerWidth; out.push(box.left >= 0 && box.right <= view, Math.round(box.width));
+        click('enlarge'); await until(() => said() === '120%', '120%'); click('reduce'); await until(() => said() === '110%', 'снова 110%'); gBrowser.selectedBrowser.dispatchEvent(new CustomEvent('DoZoomReduce', { bubbles: true })); await until(() => said() === '100%', 'колесо');
+        click('enlarge'); await until(() => said() === '110%', 'крупнее'); click('reset'); await until(() => said() === '100%', 'обычный размер'); await until(() => !drop(), 'капля ушла'); await wait(700); out.push($$('island', '.drip[data-kind=zoom]').length, ZoomManager.zoom); return out;`);
+      assert.deepEqual([z[0], z[2], z[3]], [true, 0, 1]); assert.ok(z[1] > 120 && z[1] < 160, 'ширина ' + z[1]);
+      // A site which remembers its size says nothing when it is opened.
+      const quiet = await run(`${drop} FullZoom.enlarge(); await until(() => said(), 'капля'); await until(() => !drop(), 'ушла'); cmd('go', args[0]); await until(() => url().endsWith('/music?again')); await wait(700); const seen = !!drop(), kept = ZoomManager.zoom; FullZoom.reset(); await wait(300);
+        cmd('layout', 'none'); await wait(900); cmd('back'); await until(() => gBrowser.canGoForward, 'назад в островке'); FullZoom.enlarge(); await until(() => said() === '110%', '110% в островке'); await wait(1000);
+        const edge = velm.parts.island.win.innerWidth, all = [$('island', '.island'), drop()].map((e) => e.getBoundingClientRect()); return [seen, kept, all.every((b) => b.left >= 0 && b.right <= edge), Math.round($('island', '[data-cmd=forward]').getBoundingClientRect().width)]`, [home + '/music?again']);
+      shot('shell-zoom');
+      await run("FullZoom.reset(); cmd('layout', 'side'); await wait(600)");
+      assert.deepEqual(quiet, [false, 1.1, true, 34]);
+    });
     await step('видео на весь экран и обратно', async () => {
       await open(home + '/full');
       const rect = `const b = gBrowser.selectedBrowser.getBoundingClientRect(); return [b.x, b.y, b.width - innerWidth, b.height - innerHeight].map(Math.round)`;

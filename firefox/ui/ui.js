@@ -99,6 +99,14 @@ window.velm.on('state', (next) => {
 
 const nameOf = (t) => t.title || t.host || say('Новая вкладка');
 
+// Back is always there. Forward comes out beside it only when there is somewhere to go.
+function drawWays() {
+  $('[data-cmd=back]').disabled = !state.canBack;
+  const on = $('[data-cmd=forward]');
+  on.disabled = !state.canForward;
+  on.classList.toggle('none', !state.canForward);
+}
+
 // Reload, and while the page is loading, stop.
 function drawReload(current) {
   const el = $('#reload'), going = !!current?.loading;
@@ -176,7 +184,7 @@ function drawIsland(current) {
   $('#address span').textContent = host;
   $('.dot').style.setProperty('--dot', (current && colorOf(current)) || '#5b7a86');
   $('.dot').hidden = !current?.url;
-  $('[data-cmd=back]').disabled = !state.canBack;
+  drawWays();
   drawReload(current);
   $('.quick-isle').hidden = state.tight;
   drawQuick();
@@ -309,6 +317,14 @@ function drawFind() {
 
 const button = (act, icon, extra) => `<button class="ic${extra ? ' extra' : ''}" data-act="${act}"><svg><use href="#${icon}"/></svg></button>`;
 const DRIPS = {
+  zoom: { html: button('reduce', 'minus') + '<button class="text" data-act="reset"></button>' + button('enlarge', 'plus'), draw: (el, item) => {
+    $('.text', el).textContent = item.percent + '%';
+    label($('.text', el), say('Обычный размер') + ' (Ctrl + 0)');
+    label($('[data-act=reduce]', el), say('Мельче') + ' (Ctrl + −)');
+    label($('[data-act=enlarge]', el), say('Крупнее') + ' (Ctrl + +)');
+    $('[data-act=reduce]', el).disabled = item.least;
+    $('[data-act=enlarge]', el).disabled = item.most;
+  } },
   capture: { html: '<span class="sign"><i class="lamp"></i></span><button class="text" data-act="open"></button>' + button('stop', 'x'), draw: (el, item) => {
     $('.lamp', el).classList.toggle('sees', item.video);
     $('.text', el).textContent = item.title;
@@ -478,7 +494,7 @@ let lastLayout = '';
 
 function drawChrome(current) {
   $('#address').textContent = current?.host || '';
-  $('[data-cmd=back]').disabled = !state.canBack;
+  drawWays();
   drawReload(current);
   drawQuick();
   $('.max-icon').setAttribute('href', state.maximized ? '#unmax' : '#max');

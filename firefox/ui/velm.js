@@ -563,9 +563,42 @@ Object.assign(velm, (() => {
       const [active] = going(), last = loads.last && Date.now() < loads.last.until ? loads.last.d : null, d = active || last;
       if (d) { const e = entry(d); list.push({ kind: "download", id: e.id, title: e.name, state: e.state, paused: e.paused, progress: active ? progress() : 1, more: Math.max(0, going().length - 1) }); }
     }
-    return list.slice(0, 3);
+    list.splice(3);
+    // How large the page is, for a moment after it was changed.
+    if (zoomed && zoomed.tab == gBrowser.selectedTab) list.push({ kind: "zoom", id: 1, percent: zoomed.percent, least: zoomed.percent <= Math.round(ZoomManager.MIN * 100), most: zoomed.percent >= Math.round(ZoomManager.MAX * 100) });
+    return list;
   }
+
+  // The engine also changes the size by itself, when a site with a remembered one is opened. Only what the person does is shown.
+  let zoomed = null, zoomClock = 0;
+  function showZoom(browser) {
+    const tab = gBrowser.selectedTab;
+    // Files of PDF and the reading view have a size of their own.
+    if (browser != tab.linkedBrowser || isStart(tab) || FullZoom._isPDFViewer(browser) || urlOf(tab).startsWith("about:reader")) return;
+    zoomed = { tab, percent: Math.round(ZoomManager.getZoomForBrowser(browser) * 100) };
+    clearTimeout(zoomClock);
+    const leave = () => {
+      if (parts.island.win.document.querySelector("[data-kind=zoom]:hover")) { zoomClock = setTimeout(leave, 600); return; }
+      zoomed = null;
+      push();
+    };
+    zoomClock = setTimeout(leave, 1800);
+    push();
+  }
+  function watchZoom() {
+    for (const name of ["enlarge", "reduce", "reset"]) {
+      const own = FullZoom[name];
+      FullZoom[name] = function (browser = gBrowser.selectedBrowser) {
+        const done = own.call(this, browser);
+        // The size is new at once, only the usual one is looked up first.
+        if (name == "reset") done.then(() => showZoom(browser)); else showZoom(browser);
+        return done;
+      };
+    }
+  }
+
   const liveActs = {
+    zoom: ({ act }) => { if (["enlarge", "reduce", "reset"].includes(act)) FullZoom[act](); },
     capture: ({ id, act }) => {
       const tab = tabOf(id);
       if (act == "open") commands.pick(id);
@@ -1100,6 +1133,7 @@ Object.assign(velm, (() => {
     go: (text) => { closePopup(); go(text); focusPage(); },
     goNew: (text) => { closePopup(); go(text, openTab()); focusPage(); },
     back: () => { if (gBrowser.canGoBack) gBrowser.goBack(); },
+    forward: () => { if (gBrowser.canGoForward) gBrowser.goForward(); },
     reload: () => { closePopup(); gBrowser.selectedBrowser.reload(); },
     stop: () => { gBrowser.selectedBrowser.stop(); push(); },
     // Outside the list the carried tab hangs on the cursor, also over other windows.
@@ -1308,7 +1342,7 @@ Object.assign(velm, (() => {
     const width = window.innerWidth, none = get("layout") == "none", { el } = parts.island;
     const shown = (islandWanted() || Date.now() < liveUntil) && !(none && popup?.kind == "palette");
     // Until the page tells its new size, the view does not get smaller: what is still moving there would be cut.
-    const guess = { width: (finding ? 460 : none ? 420 + quick().length * 36 : 60) + live.length * 330, height: 46 };
+    const guess = { width: (finding ? 460 : none ? 420 + quick().length * 36 + (gBrowser.canGoForward ? 36 : 0) : 60) + live.length * 330, height: 46 };
     const box = islandBox || { width: Math.max(guess.width, lastBox?.width || 0), height: Math.max(guess.height, lastBox?.height || 0) };
     lastBox = shown ? box : null;
     let w = Math.min(box.width + 32, width - 16);
@@ -1428,9 +1462,9 @@ Object.assign(velm, (() => {
     live = liveNow();
     // The last drop sinks before its page goes.
     leaveIsland();
-    const cramped = window.innerWidth < (layout == "none" ? 400 + quick().length * 36 : 40) + live.length * 250;
+    const cramped = window.innerWidth < (layout == "none" ? 400 + quick().length * 36 : 40) + live.reduce((sum, i) => sum + (i.kind == "zoom" ? 150 : 250), 0);
     const tight = window.innerWidth < 360 + quick().length * 36 + live.length * 60; // no room for the quick buttons
-    const key = [idOf(tab), hostOf(urlOf(tab)), isCompact(), cramped, tight, quick().join("+"), finding?.n, layout, ...live.map((i) => [i.kind, i.id, i.title, i.state, i.paused, i.ringing])].join();
+    const key = [idOf(tab), hostOf(urlOf(tab)), isCompact(), cramped, tight, quick().join("+"), gBrowser.canGoForward, finding?.n, layout, ...live.map((i) => [i.kind, i.id, i.title, i.state, i.paused, i.ringing])].join();
     if (key != islandKey) { islandKey = key; islandBox = null; }
     placeIsland();
     const root = document.documentElement;
@@ -1447,7 +1481,7 @@ Object.assign(velm, (() => {
       language: get("language"), lang: VelmLang.current, version: named, update: VelmUpdate.state, renew: get("renew"), layout, maximized: window.windowState == window.STATE_MAXIMIZED,
       translate: translation(tab), phrase: phrase && { from: phrase.from, to: phrase.to, state: phrase.state, result: phrase.result },
       shield: get("shield"), spared: spared(), shieldReady: true, feedback: fixedPref("url") ? aboutHere() : "", shieldFailed: false, stopped, site: popup?.kind == "guard" ? siteNow() : null, extensions: !!window.gUnifiedExtensions?.getActivePolicies?.().length,
-      active: idOf(tab), panes: panesOf(tab).map(idOf), seam: seamNow(), choice: choosing() && all().filter((t) => canJoin(t) && !isStart(t)).sort((a, b) => b.lastAccessed - a.lastAccessed).map(idOf), canBack: gBrowser.canGoBack, popup: popup?.kind || null,
+      active: idOf(tab), panes: panesOf(tab).map(idOf), seam: seamNow(), choice: choosing() && all().filter((t) => canJoin(t) && !isStart(t)).sort((a, b) => b.lastAccessed - a.lastAccessed).map(idOf), canBack: gBrowser.canGoBack, canForward: gBrowser.canGoForward, popup: popup?.kind || null,
       accentLight: secret ? "lavender" : get("accentLight"), accentDark: secret ? "lavender" : get("accentDark"), theme: theme(), engine: get("engine"), ask: !Services.prefs.getBoolPref(PLACE, true), keep: Services.prefs.getIntPref(KEEP, 3) == 3, folder, ownFolder: ownFolder(), hints: get("hints"), dark: get("dark"), motion: get("motion"), pass: get("pass"), pet: get("pet"), passing: !!more(tab).passing, google: get("google"), ai: get("ai"), favourites: favourites(), quick: quick(), wall: !!Services.prefs.getStringPref(WALL, ""),
       corner: cornerOn, field: isStart(tab) ? field : null, compact: isCompact(), islandKey, starred: starred.has(url), marks: marks.slice(0, 8).map((m) => ({ url: m.url, title: m.title, color: colors.get(hostOf(m.url)) || null })),
       downloads: { shown: loads.fresh, progress: progress() }, tabs: all().map(describe),
@@ -1547,6 +1581,7 @@ Object.assign(velm, (() => {
     ownButtons();
     window.addEventListener("load", ownButtons, { once: true });
     delayedStartupPromise.then(ownButtons);
+    delayedStartupPromise.then(watchZoom);
     delayedStartupPromise.then(gatherExtensions).catch((e) => console.error("velm: extensions", e));
     window.addEventListener("mousedown", (event) => { if (popup && event.target.ownerDocument == document) closePopup(); }, true);
     const { tabContainer } = gBrowser;

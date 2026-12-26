@@ -294,6 +294,12 @@ body:not(.wall) .wall-tools .ic,body.wall .wall-tools .add,.private .wall-tools{
 .small .drip:not(.open):not(.ringing){--tall:28px;padding:0 5px}
 .small .drip:not(.open):not(.ringing) .text{width:0;padding:0;opacity:0}
 .small .drip:not(.open):not(.ringing) .ic{width:0;opacity:0}
+/* how large the page is: read at a glance, so it is never made small */
+.drip[data-kind=zoom],.small .drip[data-kind=zoom]:not(.open){padding:0 6px;--tall:46px}
+:is(.layout-side,.layout-top) .drip[data-kind=zoom]{--tall:42px}
+.drip[data-kind=zoom] .text,.small .drip[data-kind=zoom]:not(.open) .text{flex:none;width:58px;padding:0;opacity:1;text-align:center;text-overflow:clip;font-variant-numeric:tabular-nums}
+.small .drip[data-kind=zoom]:not(.open) .ic{width:34px;opacity:1}
+.small .drip[data-kind=zoom] .ic:disabled,.drip[data-kind=zoom] .ic:disabled{opacity:.35}
 /* music */
 .drip .eq{display:flex;align-items:center;justify-content:center;gap:2px;height:16px;color:var(--shown,var(--dot))}
 .eq i{width:3px;height:100%;border-radius:2px;background:currentColor;scale:1 .3;animation:beat .6s steps(9) infinite alternate;transform-origin:50% 50%}
@@ -619,6 +625,8 @@ body.layout-none:not(.at-field) #results .drop{border-radius:14px}
 .tab,.seg button,.library nav button,#results button{position:relative;z-index:1}
 .ic,.tab,.new-side,.address,.marks button,.retry,.menu>button,.seg button,.swatches button,.app{transition:scale .3s var(--spring),background-color .15s}
 .ic:active:not(:disabled){scale:.86}
+[data-cmd=forward]{overflow:hidden;transition:width .3s var(--settle),margin .3s var(--settle),opacity .2s,scale .3s var(--spring),background-color .15s}
+[data-cmd=forward].none{width:0;margin-right:-2px;opacity:0;pointer-events:none}
 .tab:active,.new-side:active,.menu>button:active{scale:.97}
 .address:active,.marks button:active,.retry:active{scale:.95}
 .search{transition:background-color .2s}
