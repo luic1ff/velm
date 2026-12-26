@@ -49,3 +49,9 @@ jobs:
           name: velm-installer
           path: ${{ runner.temp }}\out\VelmSetup-*.exe
           if-no-files-found: error
+      - name: The build before packing, to try changes of the interface without building
+        uses: actions/upload-artifact@v4
+        with:
+          name: velm-loose
+          path: C:\mozilla-source\velm\obj-velm\dist\bin
+          retention-days: 30

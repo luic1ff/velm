@@ -10,6 +10,8 @@ const net = path.join(process.env.WINDIR, 'Microsoft.NET', 'Framework64', 'v4.0.
 const work = fs.mkdtempSync(path.join(os.tmpdir(), 'velm-setup-'));
 
 // ---- the program in one archive, as ZipArchive of Windows reads it
+const links = fs.readdirSync(program, { recursive: true, withFileTypes: true }).filter((f) => f.isSymbolicLink()).map((f) => f.name);
+if (links.length) throw new Error('Links instead of files, they would be lost: ' + links.join(', '));
 const files = fs.readdirSync(program, { recursive: true, withFileTypes: true }).filter((f) => f.isFile()).map((f) => path.relative(program, path.join(f.parentPath, f.name)).replaceAll('\\', '/')).sort();
 const zip = path.join(work, 'program.zip'), to = fs.openSync(zip, 'w'), index = [];
 let at = 0;

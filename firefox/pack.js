@@ -49,6 +49,8 @@ function archive(root, names, file) {
   return count;
 }
 
+// Where the build may make links, a part of its files are links into the sources, and fs.cpSync leaves those inside folders as they are. Here everything becomes a real file.
+const copy = (a, b) => { if (!fs.statSync(a).isDirectory()) return fs.copyFileSync(a, b); fs.mkdirSync(b, { recursive: true }); for (const name of fs.readdirSync(a)) copy(path.join(a, name), path.join(b, name)); };
 fs.mkdirSync(path.join(to, 'browser'), { recursive: true });
 const gone = [];
 for (const dir of ['', 'browser']) {
@@ -57,7 +59,7 @@ for (const dir of ['', 'browser']) {
     if (LEFT.test(name) || UNUSED.test(name) || name.startsWith("private_browsing.")) { // that one looks for firefox.exe
       gone.push(name); continue; }
     // The program is called Velm in the folder and in the task manager too. The engine starts its other processes by the name it was started with.
-    fs.cpSync(path.join(from, dir, name), path.join(to, dir, dir ? name : name.replace(/^firefox(?=\.(exe|VisualElementsManifest\.xml)$)/, 'velm')), { recursive: true, dereference: true });
+    copy(path.join(from, dir, name), path.join(to, dir, dir ? name : name.replace(/^firefox(?=\.(exe|VisualElementsManifest\.xml)$)/, 'velm')));
   }
   console.log(path.join(dir, 'omni.ja') + ':', archive(path.join(from, dir), INSIDE[dir], path.join(to, dir, 'omni.ja')), 'files');
 }
