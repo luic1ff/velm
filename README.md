@@ -55,7 +55,8 @@ Velm is a browser with an interface of its own on top of the Firefox engine: gla
 ## Install
 
 1. Take `VelmSetup-….exe` from [Releases](../../releases). Windows 10 or 11, 64-bit, no administrator rights needed.
-2. The program is not signed yet, so Windows may warn you: **More info → Run anyway**.
+2. The program is [not signed yet](./docs/signing.md), so Windows may warn you: **More info → Run anyway**.
+3. From beta 10 on Velm updates itself: it takes the new version in the background and puts it in place when you close it. The switch is in the settings.
 
 Bookmarks and passwords stay on the computer when you remove Velm, unless you ask to delete them.
 

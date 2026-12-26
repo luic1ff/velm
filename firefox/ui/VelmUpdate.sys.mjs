@@ -2,7 +2,7 @@
  * License, v. 2.0. If a copy of the MPL was not distributed with this
  * file, You can obtain one at http://mozilla.org/MPL/2.0/. */
 
-/* Updates. firefox/release.js puts a list of files, signed with the author's key, and the files themselves on any plain web server.
+/* Updates. firefox/release.js makes a list of files, signed with the author's key, and the files themselves, all in one folder: they lie in the release "updates" on GitHub.
    Velm looks at the list once a day, takes only the files which have changed, checks each one, and puts the new program together beside
    the old one. They change places when Velm is closed. Address and key come with the program and cannot be changed from the profile. */
 const { setTimeout, setInterval } = ChromeUtils.importESModule("resource://gre/modules/Timer.sys.mjs");
@@ -30,7 +30,10 @@ async function get(name) {
 
 // The list counts only with the signature of the author under it.
 async function readList() {
-  const text = await (await get("velm.json")).arrayBuffer(), sign = bytes(await (await get("velm.json.sig")).text());
+  // One file, so that the signature and the list never come from two different days: the signature, a new line, the list.
+  const all = new Uint8Array(await (await get("velm.list")).arrayBuffer()), end = all.indexOf(10);
+  if (end < 1 || end > 200) throw new Error("not a list");
+  const text = all.slice(end + 1), sign = bytes(new TextDecoder().decode(all.slice(0, end)));
   const key = await crypto.subtle.importKey("raw", bytes(fixed("key")), { name: "Ed25519" }, false, ["verify"]);
   if (!(await crypto.subtle.verify({ name: "Ed25519" }, key, sign, text))) throw new Error("the signature is wrong");
   const list = JSON.parse(new TextDecoder().decode(text));
@@ -40,7 +43,7 @@ async function readList() {
 const right = async (path, f) => (await IOUtils.stat(path).then((s) => s.size, () => -1)) == f.size && (await IOUtils.computeHexDigest(path, "sha256")) == f.sha256;
 
 async function take(f, to) {
-  const answer = await get("files/" + f.sha256 + ".gz"), reader = answer.body.pipeThrough(new DecompressionStream("gzip")).getReader();
+  const answer = await get(f.sha256 + ".gz"), reader = answer.body.pipeThrough(new DecompressionStream("gzip")).getReader();
   let size = 0, mode = "overwrite", box = [], held = 0;
   const flush = async () => { const all = new Uint8Array(held); let at = 0; for (const b of box) { all.set(b, at); at += b.length; } await IOUtils.write(to, all, { mode }); mode = "append"; box = []; held = 0; };
   for (;;) {
@@ -79,6 +82,15 @@ async function look(byHand) {
   tell({ state: "ready", done: 1 });
 }
 
+// After an update the list of programs in Windows still has the version of the installer.
+function tellWindows() {
+  const key = Cc["@mozilla.org/windows-registry-key;1"].createInstance(Ci.nsIWindowsRegKey);
+  try {
+    key.open(key.ROOT_KEY_CURRENT_USER, "Software\\Microsoft\\Windows\\CurrentVersion\\Uninstall\\Velm", key.ACCESS_READ | key.ACCESS_WRITE);
+    if (key.readStringValue("InstallLocation").replace(/\\+$/, "").toLowerCase() == root.toLowerCase() && own.name && key.readStringValue("DisplayVersion") != own.name) key.writeStringValue("DisplayVersion", own.name);
+  } catch { /* put here without the installer */ } finally { key.close(); }
+}
+
 function swap() {
   Services.appinfo.invalidateCachesOnRestart(); // the engine remembers its windows and would show the old ones
   const cmd = Cc["@mozilla.org/file/local;1"].createInstance(Ci.nsIFile);
@@ -100,6 +112,7 @@ export const VelmUpdate = {
     if (Services.appinfo.OS != "WINNT" || PathUtils.filename(program) != "program" || !fixed("url") || !fixed("key") || !(await IOUtils.exists(PathUtils.join(root, "Velm.cmd")))) return;
     own = await IOUtils.readJSON(PathUtils.join(program, "velm.json")).catch(() => null);
     if (!own) return;
+    tellWindows();
     Services.obs.addObserver(() => { if (now.state == "ready") try { swap(); } catch (e) { console.error("velm: update", e); } }, "quit-application");
     setTimeout(() => remove(OLD).catch(() => {}), 60000); // the new one works, the old one may go
     await IOUtils.writeUTF8(HELPER, SWAP);

@@ -46,7 +46,7 @@ const PREFS = {
   // One spare process is ready for the next site instead of three: 20 MB each.
   'dom.ipc.processPrelaunch.fission.number': 1,
   // Updates of Velm itself (release.js): the address of the folder, ending with /, and the author's public key. While they are empty, Velm does not look for updates.
-  'velm.update.url': '', 'velm.update.key': '', 'velm.update.auto': true,
+  'velm.update.url': 'https://github.com/luic1ff/velm/releases/download/updates/', 'velm.update.key': 'NLkLkQWiVrc/hITwjeidgnzvqY69SJrde3GgJfj6Lts=', 'velm.update.auto': true,
   // Where the form "Leave feedback" goes: the address of a Google form (…/formResponse) and its fields for the kind, the text, the contact and the version. While it is empty, Velm shows no form.
   'velm.feedback.url': 'https://docs.google.com/forms/d/e/1FAIpQLSe6Y1cQmcYi5Mx5jYoDNoJDHwibyVCig4lWH-Ln_FMDlPAQPQ/formResponse',
   'velm.feedback.fields': 'entry.1073762271,entry.1141735032,entry.123886746,entry.1798716058',

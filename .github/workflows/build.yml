@@ -1,0 +1,51 @@
+# Builds Velm on a clean computer of GitHub, from the sources to the installer. Started by hand: Actions → Build → Run workflow.
+# Whoever wants to sign Velm (docs/signing.md) needs exactly this: a program which provably comes from this code.
+name: Build
+on: workflow_dispatch
+permissions:
+  contents: read
+env:
+  ENGINE: e9163f3c06f1eb6c3957737c187d681367db06be # Firefox 162.0.3, the same commit as in docs/building.md
+  VELM_SOURCE: C:\mozilla-source\velm
+jobs:
+  windows:
+    runs-on: windows-latest
+    timeout-minutes: 330
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 24 }
+      - run: npm ci
+      - name: Tools of Mozilla
+        shell: pwsh
+        run: |
+          curl.exe -sSfL -o "$env:RUNNER_TEMP\mozilla-build.exe" https://ftp.mozilla.org/pub/mozilla/libraries/win32/MozillaBuildSetup-Latest.exe
+          Start-Process -Wait "$env:RUNNER_TEMP\mozilla-build.exe" -ArgumentList '/S'
+          if (-not (Test-Path C:\mozilla-build\start-shell.bat)) { throw 'MozillaBuild was not installed' }
+      - name: Sources of the engine
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force $env:VELM_SOURCE | Out-Null
+          Set-Location $env:VELM_SOURCE
+          git init -q -b release
+          git config core.autocrlf false
+          git remote add origin https://github.com/mozilla-firefox/firefox.git
+          git fetch -q --depth 60 origin $env:ENGINE   # the history is needed: by it the build finds the ready engine
+          if ($LASTEXITCODE) { throw 'no sources' }
+          git checkout -q -B release FETCH_HEAD
+      - name: Build
+        shell: cmd
+        run: |
+          copy firefox\mozconfig %VELM_SOURCE%\mozconfig
+          node firefox\apply.js %VELM_SOURCE% || exit /b 1
+          call firefox\build.cmd || exit /b 1
+      - name: Program and installer
+        shell: cmd
+        run: |
+          node firefox\pack.js %VELM_SOURCE%\obj-velm\dist\bin %RUNNER_TEMP%\out\program || exit /b 1
+          node firefox\setup.js %RUNNER_TEMP%\out\program %RUNNER_TEMP%\out || exit /b 1
+      - uses: actions/upload-artifact@v4
+        with:
+          name: velm-installer
+          path: ${{ runner.temp }}\out\VelmSetup-*.exe
+          if-no-files-found: error
