@@ -9,7 +9,7 @@ We want to apply to [SignPath Foundation](https://signpath.org), which signs ope
 | Open source licence for everything | Yes, [MPL 2.0](../LICENSE); the engine is Mozilla's, MPL 2.0 too |
 | Released, described, can be removed | Yes: [Releases](../../../releases), [README](../README.md), `Uninstall.exe` and the list of programs in Windows |
 | Privacy policy | [PRIVACY.md](../PRIVACY.md), a draft for now |
-| Built automatically from this code | [build.yml](../.github/workflows/build.yml), not proven on GitHub's computers yet |
+| Built automatically from this code | Yes: [build.yml](../.github/workflows/build.yml) makes the installer on GitHub's computers from the sources |
 | Known and trusted by people | Not yet: the project is new |
 
 What would be signed: the installer, `Velm.exe`, `Uninstall.exe`. The engine's own files come from Mozilla.

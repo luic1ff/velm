@@ -2,7 +2,7 @@
 
 You need Windows 10 or 11 (64-bit), about 15 GB of free space, Node.js and [MozillaBuild](https://ftp.mozilla.org/pub/mozilla/libraries/win32/MozillaBuildSetup-Latest.exe) in `C:\mozilla-build`.
 
-> These steps are written down from a working build, but nobody has tried them on a clean computer yet.
+> The same steps run on a clean computer of GitHub: [build.yml](../.github/workflows/build.yml). It takes about 15 minutes there.
 
 1. In the folder of this repository:
 

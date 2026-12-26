@@ -135,7 +135,7 @@ Velm — собственный браузер. Сначала Windows, позж
 4. Из `velm-app`: `node firefox\apply.js C:\mozilla-source\velm`, затем `cmd /c "firefox\build.cmd"`. Инструменты и движок скачаются сами.
 5. Открыть: `powershell -ExecutionPolicy Bypass -File firefox\start.ps1`.
 
-Эти шаги записаны по тому, как собрано здесь. На чистом компьютере их ещё не проходили.
+Те же шаги проходит чистый компьютер GitHub (`.github/workflows/build.yml`, запуск руками, около 15 минут): отдаёт установщик `velm-installer` и неупакованную сборку `velm-loose`. На неё можно положить изменённые `ui/*` и упаковать без сборки движка; у автора она лежит в `Velm-build\bin`. На GitHub часть файлов сборки — ссылки, `pack.js` делает из них настоящие файлы.
 
 ## Как устроена папка `firefox/`
 
