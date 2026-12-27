@@ -309,6 +309,18 @@ body:not(.wall) .wall-tools .ic,body.wall .wall-tools .add,.private .wall-tools{
 .small .drip[data-kind=zoom]:not(.open) .ic{width:34px;opacity:1}
 .small .drip[data-kind=zoom] .ic:disabled,.drip[data-kind=zoom] .ic:disabled{opacity:.35}
 /* a picture of the page */
+/* A new version is ready. Its button is a word, so that it is clear what happens. */
+.drip[data-kind=update],.small .drip[data-kind=update]:not(.open){padding:0 6px 0 15px;--tall:46px}
+:is(.layout-side,.layout-top) .drip[data-kind=update]{--tall:42px}
+.drip[data-kind=update] .text,.small .drip[data-kind=update]:not(.open) .text{width:auto;max-width:300px;padding:0 12px 0 10px;opacity:1}
+.small .drip[data-kind=update]:not(.open) .ic{width:34px;opacity:1}
+.drip .go{flex:none;height:30px;padding:0 13px;border-radius:15px;font-size:13px;font-weight:500;color:#fff;background:var(--accent)}
+.drip .go:hover{filter:brightness(1.08)}
+.drip :is(.go,.text)[hidden]{display:none}
+.drip .text[hidden]+.go{margin-left:9px}
+/* and the button of the menu keeps a dot until then */
+[data-cmd=popup][data-value=menu]{position:relative}
+.renew [data-cmd=popup][data-value=menu]::after{content:"";position:absolute;top:7px;right:7px;width:6px;height:6px;border-radius:50%;background:var(--accent)}
 .drip .pic{width:26px;height:26px;flex:none;margin-left:-5px;border-radius:8px;background:var(--rule) center/cover;box-shadow:inset 0 0 0 1px var(--rule)}
 .drip .pic.wait{animation:breathe 1s steps(12) infinite alternate}
 .small .drip[data-kind=shot]:not(.open) .text{width:auto;padding:0 9px 0 10px;opacity:1}

@@ -86,6 +86,7 @@ window.velm.on('state', (next) => {
   document.body.classList.remove('layout-side', 'layout-top', 'layout-none');
   document.body.classList.add('layout-' + state.layout);
   document.body.classList.toggle('private', state.private);
+  document.body.classList.toggle('renew', state.update?.state === 'ready');
   for (const group of ['google', 'ai', 'voice']) document.body.classList.toggle('no-' + group, !state[group]);
   const current = state.tabs.find((t) => t.id === state.active);
   document.body.classList.toggle('mark-dots', state.mark === 'dots');
@@ -320,6 +321,16 @@ function drawFind() {
 
 const button = (act, icon, extra) => `<button class="ic${extra ? ' extra' : ''}" data-act="${act}"><svg><use href="#${icon}"/></svg></button>`;
 const DRIPS = {
+  update: { html: '<span class="sign"><svg><use/></svg></span><span class="text"></span><button class="go" data-act="install"></button>' + button('hide', 'x'), draw: (el, item) => {
+    const ready = item.state === 'ready';
+    $('.sign use', el).setAttribute('href', ready ? '#down' : '#done');
+    $('.text', el).textContent = say(ready ? 'Новая версия готова: {n}' : 'Velm обновлён: {n}', { n: item.title });
+    $('.text', el).hidden = ready && item.brief; // a narrow window has room for the button only
+    $('.go', el).hidden = !ready;
+    $('.go', el).textContent = say('Установить сейчас');
+    label($('.go', el), say('Обновить и перезапустить'));
+    label($('[data-act=hide]', el), say('Скрыть'));
+  } },
   shot: { html: '<i class="pic"></i><button class="text" data-act="save"></button>' + button('save', 'down') + button('folder', 'folder') + button('hide', 'x', true), draw: (el, item) => {
     const { state: how } = item, words = { busy: 'Снимаю…', done: 'Снимок скопирован', saved: 'Снимок сохранён', failed: 'Не получилось сделать снимок' };
     if (item.pic && el.pic !== item.pic) { el.pic = item.pic; $('.pic', el).style.backgroundImage = 'url(' + item.pic + ')'; }
@@ -1323,7 +1334,7 @@ function drawOverlay(current) {
     : model.state === 'failed' ? say('Не получилось скачать модель. Проверьте подключение к интернету.') : say('Сейчас слушает Windows. Для своего распознавания нужно скачать модель.');
   const { update } = state, step = update?.state;
   $('#version').textContent = step === 'loading' ? say('Скачивается новая версия: {n}%', { n: Math.round(update.done * 100) }) : step === 'ready' ? say('Новая версия готова: {n}', { n: update.version })
-    : step === 'failed' ? say('Не получилось обновить. Velm попробует позже.') : say('Версия {n}', { n: state.version });
+    : step === 'latest' ? say('У вас последняя версия: {n}', { n: state.version }) : step === 'failed' ? say('Не получилось обновить. Velm попробует позже.') : say('Версия {n}', { n: state.version });
   $('#renew-button').hidden = step !== 'ready';
   $('#renew-auto').hidden = !update;
   $('#renew-now').hidden = !update || step === 'loading';

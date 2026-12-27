@@ -361,6 +361,14 @@ const site = http.createServer((ask, reply) => {
       for (const [name, moving, frames, worst, late, began] of r) console.log('    ' + name + ': движений ' + moving + ', кадров ' + frames + ', худший ' + worst + ' мс, опозданий ' + late + ', началось через ' + began + ' мс');
       assert.ok(r[0][3] < 70, 'первое меню: ' + r[0][3]); const second = r.filter(([n]) => n.endsWith('2')); assert.ok(second.every(([, m]) => m > 0), 'без движения: ' + second.filter(([, m]) => !m).map(([n]) => n)); assert.ok(second.every(([, , , w]) => w < 70), 'рывки: ' + second.filter(([, , , w]) => w >= 70).map(([n, , , w]) => n + ' ' + w));
     });
+    await step('новая версия видна: капля, точка на меню, сообщение после обновления', async () => {
+      const r = await run(`const { VelmUpdate: X } = ChromeUtils.importESModule(velm.BASE + 'VelmUpdate.sys.mjs'), was = Object.getOwnPropertyDescriptor(X, 'state'), be = (s) => { Object.defineProperty(X, 'state', { value: s, configurable: true }); Services.obs.notifyObservers(null, X.TOPIC); }, drop = () => $('island', '[data-kind=update]'), dot = () => part('main').body.classList.contains('renew');
+        const out = {}; try { be({ state: 'ready', version: '0.1 beta 99', done: 1 }); await until(drop, 'капля'); await wait(1300); const d = drop().getBoundingClientRect(); out.ready = [drop().innerText.includes('0.1 beta 99'), d.x >= 0 && d.right <= velm.parts.island.win.innerWidth, dot()];
+        $('island', '[data-kind=update] [data-act=hide]').click(); await until(() => !drop(), 'ушла'); be({ state: 'ready', version: '0.1 beta 99', done: 1 }); await wait(400); out.again = !!drop();
+        be({ state: '', version: '', fresh: '0.1 beta 99' }); await until(drop, 'обновлён'); out.fresh = [$('island', '[data-act=install]').hidden, dot()]; $('island', '[data-kind=update] [data-act=hide]').click(); await until(() => !drop(), 'ушла 2');
+        } finally { Object.defineProperty(X, 'state', was); Services.obs.notifyObservers(null, X.TOPIC); } await wait(500); return out`);
+      assert.deepEqual(r, { ready: [true, true, true], again: false, fresh: [true, false] });
+    });
     await step('тёмная тема и цвет', async () => {
       const r = await run(`cmd('set', { key: 'theme', value: 'dark' }); cmd('set', { key: 'accentDark', value: 'lavender' }); cmd('new'); await wait(1300); return [velm.parts.main.win.matchMedia('(prefers-color-scheme:dark)').matches, getComputedStyle(part('main').documentElement).getPropertyValue('--h').trim(), getComputedStyle(document.documentElement).getPropertyValue('--velm-h').trim()]`);
       shot('shell-start-dark'); assert.deepEqual(r, [true, '262', '262']);

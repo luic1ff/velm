@@ -76,7 +76,7 @@ function stop(code) { shut(); process.exit(code); }
   run = await open();
   const now = await run("await wait(1500); return { state: X.state, tabs: gBrowser.tabs.length, commands: Object.keys(velm.commands).length, shell: !!velm.parts.main.win.document.querySelector('.tab') }");
   ok('новая сборка работает', build() === told.build && now.state && now.state.state === '' && now.commands > 60, JSON.stringify(now));
-  ok('той же сборки ещё раз не берёт', (await look(run)).state === '');
+  ok('той же сборки ещё раз не берёт', (await look(run)).state === 'latest');
   // Back to the old one: now without the button, only by closing.
   await run('Services.startup.quit(Ci.nsIAppStartup.eForceQuit)').catch(() => {});
   await gone();

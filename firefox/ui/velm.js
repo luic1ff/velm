@@ -627,7 +627,21 @@ Object.assign(velm, (() => {
     if (shot) list.push({ kind: "shot", id: shot.id, state: shot.state, pic: shot.pic });
     // How large the page is, for a moment after it was changed.
     if (zoomed && zoomed.tab == gBrowser.selectedTab) list.push({ kind: "zoom", id: 1, percent: zoomed.percent, least: zoomed.percent <= Math.round(ZoomManager.MIN * 100), most: zoomed.percent >= Math.round(ZoomManager.MAX * 100) });
+    if (news) list.push({ kind: "update", id: 1, state: news.state, title: news.name, brief: window.innerWidth < (get("layout") == "none" ? 420 + quick().length * 36 : 40) + list.length * 250 + 500 });
     return list;
+  }
+
+  // A new version is ready, or has just been put in: said once, for a while. The menu keeps the button.
+  let news = null, newsClock = 0, newsTold = "";
+  function hideNews() { clearTimeout(newsClock); news = null; push(); }
+  function tellNews() {
+    const at = VelmUpdate.state, is = at?.state == "ready" ? { state: "ready", name: at.version } : at?.fresh ? { state: "fresh", name: at.fresh } : null, key = is && is.state + is.name;
+    if (!is || key == newsTold) return;
+    newsTold = key;
+    news = is;
+    const leave = () => { if (parts.island.win?.document.querySelector("[data-kind=update]:hover")) newsClock = setTimeout(leave, 1000); else hideNews(); };
+    clearTimeout(newsClock);
+    newsClock = setTimeout(leave, is.state == "ready" ? 15000 : 6000);
   }
 
   // The engine also changes the size by itself, when a site with a remembered one is opened. Only what the person does is shown.
@@ -747,6 +761,7 @@ Object.assign(velm, (() => {
       if (act == "folder" && shot?.path) new lazy.FileUtils.File(shot.path).reveal();
       if (act == "hide" && shot?.state != "busy") { clearTimeout(shotClock); shot = null; push(); }
     },
+    update: ({ act }) => { if (act == "install") commands.renew(); if (act == "hide") hideNews(); },
     zoom: ({ act }) => { if (["enlarge", "reduce", "reset"].includes(act)) FullZoom[act](); },
     capture: ({ id, act }) => {
       const tab = tabOf(id);
@@ -1506,7 +1521,7 @@ Object.assign(velm, (() => {
     const width = window.innerWidth, none = get("layout") == "none", { el } = parts.island;
     const shown = (islandWanted() || Date.now() < liveUntil) && !(none && popup?.kind == "palette");
     // Until the page tells its new size, the view does not get smaller: what is still moving there would be cut.
-    const guess = { width: (finding ? 460 : none ? 420 + quick().length * 36 + (gBrowser.canGoForward ? 36 : 0) : 60) + live.length * 330, height: 46 };
+    const guess = { width: (finding ? 460 : none ? 420 + quick().length * 36 + (gBrowser.canGoForward ? 36 : 0) : 60) + live.reduce((sum, i) => sum + (i.kind == "update" ? 520 : 330), 0), height: 46 };
     const box = islandBox || { width: Math.max(guess.width, lastBox?.width || 0), height: Math.max(guess.height, lastBox?.height || 0) };
     lastBox = shown ? box : null;
     let w = Math.min(box.width + 32, width - 16);
@@ -1626,9 +1641,9 @@ Object.assign(velm, (() => {
     live = liveNow();
     // The last drop sinks before its page goes.
     leaveIsland();
-    const cramped = window.innerWidth < (layout == "none" ? 400 + quick().length * 36 : 40) + live.reduce((sum, i) => sum + (i.kind == "zoom" ? 150 : 250), 0);
+    const cramped = window.innerWidth < (layout == "none" ? 400 + quick().length * 36 : 40) + live.reduce((sum, i) => sum + (i.kind == "zoom" ? 150 : i.brief ? 210 : 250), 0);
     const tight = window.innerWidth < 360 + quick().length * 36 + live.length * 60; // no room for the quick buttons
-    const key = [idOf(tab), hostOf(urlOf(tab)), isCompact(), cramped, tight, quick().join("+"), gBrowser.canGoForward, finding?.n, layout, ...live.map((i) => [i.kind, i.id, i.title, i.state, i.paused, i.ringing])].join();
+    const key = [idOf(tab), hostOf(urlOf(tab)), isCompact(), cramped, tight, quick().join("+"), gBrowser.canGoForward, finding?.n, layout, ...live.map((i) => [i.kind, i.id, i.title, i.state, i.paused, i.ringing, i.brief])].join();
     if (key != islandKey) { islandKey = key; islandBox = null; }
     placeIsland();
     const root = document.documentElement;
@@ -1803,7 +1818,7 @@ Object.assign(velm, (() => {
     }, true);
     const prefs = { observe: (s, t, name) => { if (name == "velm.language") speak(); if (name == "velm.engine") sameEngine().catch(console.error); if (name == WALL) showWall(); if (name == FOLDER || name == KIND) readFolder().catch(console.error); push(); } }, watched = [FOLDER, KIND, "velm.", THEME, PLACE, SETTINGS.shield[0]];
     for (const name of watched) Services.prefs.addObserver(name, prefs);
-    const renewed = () => push();
+    const renewed = () => { tellNews(); push(); };
     Services.obs.addObserver(renewed, VelmUpdate.TOPIC);
     Services.obs.addObserver(renewed, VelmVoice.TOPIC);
     const soon = () => { clearTimeout(soon.timer); soon.timer = setTimeout(() => readMarks().catch(console.error), 150); };

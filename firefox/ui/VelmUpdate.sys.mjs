@@ -3,10 +3,10 @@
  * file, You can obtain one at http://mozilla.org/MPL/2.0/. */
 
 /* Updates. firefox/release.js makes a list of files, signed with the author's key, and the files themselves, all in one folder: they lie in the release "updates" on GitHub.
-   Velm looks at the list once a day, takes only the files which have changed, checks each one, and puts the new program together beside
+   Velm looks at the list half a minute after its start and then every three hours, takes only the files which have changed, checks each one, and puts the new program together beside
    the old one. They change places when Velm is closed. Address and key come with the program and cannot be changed from the profile. */
 const { setTimeout, setInterval } = ChromeUtils.importESModule("resource://gre/modules/Timer.sys.mjs");
-const HOUR = 3600 * 1000, AUTO = "velm.update.auto", TOPIC = "velm-update";
+const MINUTE = 60000, OFTEN = 180 * MINUTE, SOON = 15 * MINUTE, AUTO = "velm.update.auto", TOPIC = "velm-update";
 const fixed = (name) => Services.prefs.getDefaultBranch("velm.update.").getStringPref(name, "");
 const program = Services.dirsvc.get("GreD", Ci.nsIFile).path, root = PathUtils.parent(program);
 const NEXT = PathUtils.join(root, "program-next"), OLD = PathUtils.join(root, "program-old"), PART = PathUtils.join(root, "program-part"), HELPER = PathUtils.join(root, "velm-update.cmd");
@@ -14,8 +14,9 @@ const NEXT = PathUtils.join(root, "program-next"), OLD = PathUtils.join(root, "p
 const SWAP = ["@echo off", 'cd /d "%~dp0"', "set n=0", "if not exist program-next\\velm.json exit /b 1", "if exist program-old rd /s /q program-old", ":wait", "ren program program-old 2>nul && goto swap", "set /a n+=1", "if %n% geq 90 exit /b 1", "ping -n 2 127.0.0.1 >nul", "goto wait",
   ":swap", "ren program-next program || ren program-old program", 'if "%1"=="start" start "" "%~dp0Velm.cmd"', ""].join("\r\n");
 
-let started = false, own = null, work = null, again = false;
-let now = { state: "", version: "", done: 0 }; // "", "loading", "ready", "failed"
+let started = false, own = null, work = null, again = false, next = 0;
+let now = { state: "", version: "", done: 0, fresh: "" }; // "", "loading", "ready", "failed", "latest": looked by hand, nothing newer. fresh: the name of this version when it has just been put in
+const nameOf = (about) => about.name || about.version;
 const tell = (next) => { now = { ...now, ...next }; Services.obs.notifyObservers(null, TOPIC); };
 const bytes = (text) => Uint8Array.from(atob(text.trim()), (c) => c.charCodeAt(0));
 const remove = (path) => IOUtils.remove(path, { recursive: true, ignoreAbsent: true });
@@ -62,8 +63,8 @@ async function take(f, to) {
 async function look(byHand) {
   if (now.state == "ready" || (!byHand && !Services.prefs.getBoolPref(AUTO, true))) return;
   const list = await readList();
-  if (!(list.build > own.build)) return tell({ state: "", version: "" }); // never back to an older one
-  tell({ state: "loading", version: list.version, done: 0 });
+  if (!(list.build > own.build)) return tell({ state: byHand ? "latest" : "", version: "" }); // never back to an older one
+  tell({ state: "loading", version: nameOf(list), done: 0 });
   const whole = list.files.reduce((n, f) => n + f.size, 0);
   let done = 0;
   await IOUtils.makeDirectory(PART, { ignoreExisting: true });
@@ -118,15 +119,19 @@ export const VelmUpdate = {
     await IOUtils.writeUTF8(HELPER, SWAP);
     if (await IOUtils.exists(NEXT)) {
       const next = await IOUtils.readJSON(PathUtils.join(NEXT, "velm.json")).catch(() => null);
-      if (next?.build > own.build) return tell({ state: "ready", version: next.version }); // Velm was closed too quickly the last time
+      if (next?.build > own.build) { tell({ state: "ready", version: nameOf(next) }); setTimeout(() => tell({}), 5000); return; } // Velm was closed too quickly the last time; the second word is for the window, which was not there yet
       await remove(NEXT);
     }
     tell({});
-    setTimeout(() => this.look(), 30000);
-    setInterval(() => this.look(), 24 * HOUR);
+    if (await IOUtils.exists(OLD)) setTimeout(() => tell({ fresh: nameOf(own) }), 5000);
+    // By the clock and not by one long timer: many never close Velm, and a computer that slept would wait for a day more.
+    next = Date.now() + MINUTE / 2;
+    setTimeout(() => this.look(), MINUTE / 2);
+    setInterval(() => { if (Date.now() >= next) this.look(); }, MINUTE * 5);
   },
   look(byHand = false) {
-    return (work ||= look(byHand).catch((e) => { console.error("velm: update", String(e)); tell({ state: byHand || now.state == "loading" ? "failed" : "" }); }).finally(() => { work = null; }));
+    next = Date.now() + OFTEN;
+    return (work ||= look(byHand).catch((e) => { next = Date.now() + SOON; console.error("velm: update", String(e)); tell({ state: byHand || now.state == "loading" ? "failed" : "" }); }).finally(() => { work = null; }));
   },
   restart() {
     if (now.state != "ready") return;

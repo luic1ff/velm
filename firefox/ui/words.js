@@ -4,6 +4,9 @@
 
 // Words only this Velm needs, in the order of lang.js: Russian (the key), Ukrainian, English, German, Spanish, French, Polish.
 for (const line of `
+Velm обновлён: {n}|Velm оновлено: {n}|Velm updated: {n}|Velm aktualisiert: {n}|Velm actualizado: {n}|Velm mis à jour : {n}|Velm zaktualizowany: {n}
+Установить сейчас|Встановити зараз|Install now|Jetzt installieren|Instalar ahora|Installer maintenant|Zainstaluj teraz
+У вас последняя версия: {n}|У вас остання версія: {n}|You have the latest version: {n}|Sie haben die neueste Version: {n}|Tienes la última versión: {n}|Vous avez la dernière version : {n}|Masz najnowszą wersję: {n}
 Закрепить|Закріпити|Pin|Anheften|Fijar|Épingler|Przypnij
 Открепить|Відкріпити|Unpin|Lösen|Desfijar|Désépingler|Odepnij
 Дублировать|Дублювати|Duplicate|Duplizieren|Duplicar|Dupliquer|Duplikuj
