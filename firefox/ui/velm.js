@@ -244,8 +244,8 @@ Object.assign(velm, (() => {
   }
   const panesOf = (tab) => (tab.splitview ? tab.splitview.tabs : [tab]);
 
-  function openTab(url = velm.START, { background = false } = {}) {
-    const tab = gBrowser.addTrustedTab(url, { relatedToCurrent: false });
+  function openTab(url = velm.START, { background = false, schemeless = false } = {}) {
+    const tab = gBrowser.addTrustedTab(schemeless ? url.replace(/^https:/, "http:") : url, { relatedToCurrent: false, ...(schemeless && { schemelessInput: Ci.nsILoadInfo.SchemelessInputTypeSchemeless }) }); // see load()
     more(tab).fresh = url == velm.START;
     more(tab).going = url; // shown until the first answer of the site
     if (!background) gBrowser.selectedTab = tab;
@@ -419,10 +419,15 @@ Object.assign(velm, (() => {
     tabMenu.openPopupAtScreen(x, y, true);
   }
 
-  const SLEEP = 15 * 60 * 1000;
+  // Whom "put the others to sleep" leaves alone. By themselves tabs fall asleep in VelmRest.
   const busy = (tab) => tab.selected || tab.splitview?.hasActiveTab || tab.pinned || tab.soundPlaying || more(tab).sound || tab.hasAttribute("sharing") || tab.hasAttribute("busy") || isStart(tab);
-  function sleepIdle() {
-    for (const tab of all()) if (tab.linkedPanel && !busy(tab) && Date.now() - tab.lastAccessed > SLEEP) gBrowser.discardBrowser(tab);
+  async function sleepOthers() {
+    await Promise.all(all().filter((tab) => tab.linkedPanel && !busy(tab)).map(async (tab) => {
+      await gBrowser.prepareDiscardBrowser(tab); // what was typed there is written down first
+      // Not by force: a page where something would be lost stays awake.
+      if (tab.isConnected && !tab.closing && tab.linkedPanel && !busy(tab)) gBrowser.discardBrowser(tab, { renderDiscarded: true, skipOnClose: true });
+    }));
+    push();
   }
 
   // ---- what Velm remembers: the engine's own history and bookmarks
@@ -445,12 +450,14 @@ Object.assign(velm, (() => {
       .filter((m) => /^(https?|file|about):/.test(m.url) && !OLD_MARKS.test(m.url));
     starred = new Set(marks.map((m) => m.url));
     push();
+    velm.emit("overlay", "changed", "bookmarks");
   }
   let reading = null;
   function readPast() {
     if (!secret && Date.now() - pastAt > 300) { pastAt = Date.now(); reading = reallyReadPast().catch(console.error); }
     return reading || Promise.resolve();
   }
+  function pastGone() { past = []; pastAt = 0; velm.emit("overlay", "changed", "history"); }
   async function reallyReadPast() {
     const found = await rows("SELECT url, title, last_visit_date AS time, visit_count AS count FROM moz_places WHERE hidden = 0 AND last_visit_date IS NOT NULL ORDER BY last_visit_date DESC LIMIT 5000");
     past = found.map((r) => ({ url: r.getResultByName("url"), title: r.getResultByName("title") || "", time: Math.round(r.getResultByName("time") / 1000), count: r.getResultByName("count") })).filter((i) => /^https?:/.test(i.url));
@@ -458,17 +465,30 @@ Object.assign(velm, (() => {
   const search = (list, q, limit) => { const out = []; for (const i of list) { if (!q || textOf(i).includes(q)) out.push(i); if (out.length == limit) break; } return out; };
   const colored = (i) => ({ ...i, color: colors.get(hostOf(i.url)) || null, host: showHost(i.url) });
 
-  // The site visited most whose name starts like this.
-  function siteFor(q) {
-    const seen = new Map();
-    for (const item of [...marks, ...past]) {
-      const host = hostOf(item.url);
-      if (!host.startsWith(q) || !/^https?:/.test(item.url)) continue;
-      const known = seen.get(host) || { host, url: new URL(item.url).origin + "/", color: colors.get(host), count: 0 };
-      known.count += item.count || 1;
-      seen.set(host, known);
+  // The site visited most whose name starts like this. Every letter asks for it, so the sites of a list are gathered once, when the list has come.
+  const sitesOf = new WeakMap(); // list → host → { origin, count }
+  function gathered(list) {
+    let sites = sitesOf.get(list);
+    if (!sites) {
+      sitesOf.set(list, (sites = new Map()));
+      for (const { url, count = 1 } of list) {
+        const m = /^(https?:\/\/(?:www\.)?([^/?#@]+))(?:[/?#]|$)/.exec(url); // the engine keeps addresses in one form, there is no need to take each of them apart
+        if (!m) continue;
+        const known = sites.get(m[2]);
+        if (known) known.count += count || 1; else sites.set(m[2], { url: m[1] + "/", count: count || 1 });
+      }
     }
-    return [...seen.values()].sort((a, b) => b.count - a.count)[0] || null;
+    return sites;
+  }
+  function siteFor(q) {
+    let best = null;
+    const lists = [gathered(marks), gathered(past)];
+    for (const sites of lists) for (const [host, { url }] of sites) {
+      if (!host.startsWith(q) || best?.host == host) continue;
+      const count = lists.reduce((sum, s) => sum + (s.get(host)?.count || 0), 0);
+      if (!best || count > best.count) best = { host, url: (lists[0].get(host)?.url || url), color: colors.get(host), count };
+    }
+    return best;
   }
 
   // ---- downloads
@@ -695,7 +715,8 @@ Object.assign(velm, (() => {
   }
   async function saveShot() {
     const mine = shot;
-    if (mine?.state != "done") return;
+    if (mine?.state != "done" || mine.saving) return;
+    mine.saving = true;
     const now = new Date(), two = (n) => String(n).padStart(2, "0");
     const name = `Velm ${now.getFullYear()}-${two(now.getMonth() + 1)}-${two(now.getDate())} ${two(now.getHours())}.${two(now.getMinutes())}.${two(now.getSeconds())}.png`;
     try {
@@ -711,7 +732,7 @@ Object.assign(velm, (() => {
         picker.appendFilter("PNG", "*.png");
         clearTimeout(shotClock); // it waits as long as the person looks for the folder
         path = await new Promise((done) => picker.open((result) => done(result == Ci.nsIFilePicker.returnCancel ? "" : picker.file.path)));
-        if (!path) return leaveShot(3000);
+        if (!path) { mine.saving = false; return leaveShot(3000); }
       }
       await IOUtils.write(path, new Uint8Array(await mine.blob.arrayBuffer()));
       Object.assign(mine, { state: "saved", path, blob: null });
@@ -990,7 +1011,9 @@ Object.assign(velm, (() => {
   // Every popup is drawn once out of sight, in a quiet moment: otherwise the graphics card gets ready for them in the middle of the first animation.
   function warm(on) {
     // Without a video card the processor draws everything: then the big card is painted in one colour while it moves, see [plain] in ui.css.
-    parts.overlay.win?.document.documentElement.toggleAttribute("plain", /software/i.test(window.windowUtils.layerManagerType));
+    const weak = /software/i.test(window.windowUtils.layerManagerType);
+    parts.overlay.win?.document.documentElement.toggleAttribute("plain", weak);
+    document.documentElement.toggleAttribute("velm-weak", weak); // there a page fades out instead of being blurred in every frame, see velm.css
     if (on && popup) return;
     parts.overlay.el.toggleAttribute("warm", on);
     if (!popup) parts.overlay.el.toggleAttribute("shown", on);
@@ -1104,10 +1127,10 @@ Object.assign(velm, (() => {
       await lazy.PlacesUtils.bookmarks.fetch({ url }, (b) => found.push(b));
       for (const b of found) await lazy.PlacesUtils.bookmarks.remove(b);
       await readMarks();
-      if (popup?.kind == "library") showLibrary({ section });
     },
-    forget: async ({ url }) => { past = past.filter((i) => i.url != url); await lazy.PlacesUtils.history.remove(url); },
-    clearHistory: async () => { past = []; await lazy.PlacesUtils.history.clear(); },
+    // The list is read again only when they are really gone, otherwise the old ones would come back into it.
+    forget: async ({ url }) => { await lazy.PlacesUtils.history.remove(url); pastGone(); },
+    clearHistory: async () => { await lazy.PlacesUtils.history.clear(); pastGone(); },
     clearSites: () => {
       const P = Services.prompt, sure = P.confirmEx(window, "Velm", say("Удалить cookie и данные всех сайтов?") + "\n" + say("Вы выйдете из аккаунтов на сайтах. История и закладки останутся."),
         P.BUTTON_POS_0 * P.BUTTON_TITLE_IS_STRING + P.BUTTON_POS_1 * P.BUTTON_TITLE_IS_STRING + P.BUTTON_POS_1_DEFAULT, say("Удалить"), say("Отмена"), null, null, {});
@@ -1263,7 +1286,14 @@ Object.assign(velm, (() => {
       if (!empty) openTab(); else if (empty == tab) editAddress(); else gBrowser.selectedTab = empty;
     },
     go: (text) => { closePopup(); go(text); focusPage(); },
-    goNew: (text) => { closePopup(); go(text, openTab()); focusPage(); },
+    // The tab begins with the site itself: an empty one turned into it at once confuses the engine, which is still busy with showing it.
+    goNew: (text) => {
+      closePopup();
+      text = String(text).trim().slice(0, 4000);
+      const inner = /^(about|view-source|moz-extension|file):\S+$/i.test(text) && !/^about:(newtab|home)$/i.test(text), target = !inner && VelmAddress.parseAddress(text, get("engine"));
+      if (inner) openTab(text); else if (target) openTab(target.url, { schemeless: target.upgraded }); else openTab();
+      focusPage();
+    },
     back: () => { if (gBrowser.canGoBack) gBrowser.goBack(); },
     forward: () => { if (gBrowser.canGoForward) gBrowser.goForward(); },
     reload: () => { closePopup(); gBrowser.selectedBrowser.reload(); },
@@ -1302,15 +1332,15 @@ Object.assign(velm, (() => {
       pullOut(tab, x, y);
     },
     split: () => { closePopup(); split(); },
-    sleepOthers: () => { closePopup(); for (const tab of all()) if (tab.linkedPanel && !busy(tab)) gBrowser.discardBrowser(tab, { forceDiscard: true }); push(); },
+    sleepOthers: () => { closePopup(); return sleepOthers().catch(console.error); },
     reopen: () => { closePopup(); window.undoCloseTab?.(); if (!window.undoCloseTab) ChromeUtils.importESModule("moz-src:///browser/components/sessionstore/SessionWindowUI.sys.mjs").SessionWindowUI.undoCloseTab(window); },
     shield: () => set({ key: "shield", value: !get("shield") }),
     // The width of the tabs at the side. While the edge is moving, the page is only shown narrower or wider, soft: it is laid out anew once, at the end.
     edge: ({ at, done, width, narrow }) => {
       const root = document.documentElement, box = document.getElementById("browser");
       if (!(at >= 0 && at < 2000)) return;
-      clearTimeout(edging);
       if (!done) {
+        edgeRun++;
         if (!root.hasAttribute("velm-edging")) { root.setAttribute("velm-edging", ""); pageWidth = box.clientWidth; }
         const by = at - sideAt;
         // It slides along with the edge. To fill a wider place it is stretched in a few steps, not in every frame: a new scale means a new blur, and frames came late.
@@ -1324,7 +1354,9 @@ Object.assign(velm, (() => {
       box.style.transform = box.style.clipPath = "";
       if (width) Services.prefs.setIntPref("velm.side.width", Math.round(width));
       if (typeof narrow == "boolean") Services.prefs.setBoolPref("velm.side.narrow", narrow);
-      edging = setTimeout(() => root.removeAttribute("velm-edging"), 160); // the page has taken its new size by then
+      // The blur goes as soon as the pages themselves say that they are drawn with their new width.
+      const run = ++edgeRun, tab = gBrowser.selectedTab;
+      Promise.all([new Promise((soon) => requestAnimationFrame(soon)), ...(tab.splitview?.tabs ?? [tab]).map(laid)]).then(() => { if (run == edgeRun) root.removeAttribute("velm-edging"); });
     },
     fold: () => { if (get("layout") == "side" && !velm.single) { closePopup(); hideSide(); set({ key: "narrow", value: !get("narrow") }); } },
     peek: (on) => (on ? showSide() : hideSide()),
@@ -1490,7 +1522,7 @@ Object.assign(velm, (() => {
   }
   // ---- the narrow strip of tabs at the side: under the cursor the whole panel comes out over the page
   const WIDTH = 216, sideWidth = () => Math.max(180, Math.min(360, Services.prefs.getIntPref("velm.side.width", WIDTH)));
-  let edging = 0, sideAt = WIDTH, pageWidth = 0, peeking = false, peekTimer = 0;
+  let edgeRun = 0, sideAt = WIDTH, pageWidth = 0, peeking = false, peekTimer = 0;
   const canPeek = () => get("layout") == "side" && get("narrow") && get("peek") && !velm.single && !popup;
   function showSide() {
     clearTimeout(peekTimer);
@@ -1612,7 +1644,7 @@ Object.assign(velm, (() => {
       private: secret, single: velm.single, video: !!more(tab).video, live, cramped, tight, finding: finding && { text: finding.text, at: finding.at, total: finding.total, n: finding.n }, liveOn: get("live"), voice: voice.able || VelmVoice.own, ownVoice: VelmVoice.own, model: VelmVoice.state,
       language: get("language"), lang: VelmLang.current, version: named, home: popup && ["library", "welcome"].includes(popup.kind) ? VelmHome.main : null, update: VelmUpdate.state, renew: get("renew"), layout, maximized: window.windowState == window.STATE_MAXIMIZED,
       translate: translation(tab), phrase: phrase && { from: phrase.from, to: phrase.to, state: phrase.state, result: phrase.result },
-      shield: get("shield"), spared: spared(), shieldReady: true, feedback: fixedPref("url") ? aboutHere() : "", shieldFailed: false, stopped, site: popup?.kind == "guard" ? siteNow() : null, extensions: !!window.gUnifiedExtensions?.getActivePolicies?.().length,
+      shield: get("shield"), spared: spared(), shieldReady: true, feedback: fixedPref("url") ? aboutHere() : "", shieldFailed: false, stopped: popup?.kind == "guard" ? (stopped = countStopped()) : stopped, site: popup?.kind == "guard" ? siteNow() : null, extensions: !!window.gUnifiedExtensions?.getActivePolicies?.().length,
       active: idOf(tab), panes: panesOf(tab).map(idOf), seam: seamNow(), choice: choosing() && all().filter((t) => canJoin(t) && !isStart(t)).sort((a, b) => b.lastAccessed - a.lastAccessed).map(idOf), canBack: gBrowser.canGoBack, canForward: gBrowser.canGoForward, popup: popup?.kind || null,
       accentLight: secret ? "lavender" : get("accentLight"), accentDark: secret ? "lavender" : get("accentDark"), theme: theme(), engine: get("engine"), ask: !Services.prefs.getBoolPref(PLACE, true), keep: Services.prefs.getIntPref(KEEP, 3) == 3, folder, ownFolder: ownFolder(), hints: get("hints"), dark: get("dark"), motion: get("motion"), pass: get("pass"), pet: get("pet"), passing: !!more(tab).passing, google: get("google"), ai: get("ai"), favourites: favourites(), quick: quick(), wall: !!Services.prefs.getStringPref(WALL, ""),
       corner: cornerOn, field: isStart(tab) ? field : null, compact: isCompact(), islandKey, starred: starred.has(url), marks: marks.slice(0, 8).map((m) => ({ url: m.url, title: m.title, color: colors.get(hostOf(m.url)) || null })),
@@ -1678,6 +1710,7 @@ Object.assign(velm, (() => {
   function arrived(part) { parts[part].sent = ""; if (WITH_TABS.includes(part)) for (const [data, n] of icons) velm.emit(part, "icon", { n, data }); pushNow(); if (part == "main") { wallSeen = undefined; showWall(); } if (part == "overlay" && popup) velm.emit(part, "popup", popup); }
 
   function favicon(tab) {
+    if (!tab?.linkedBrowser) return; // closed in the meantime
     const host = hostOf(urlOf(tab)), data = gBrowser.getIcon(tab);
     if (data && !isStart(tab) && !colors.has(host)) velm.emit("main", "favicon", { id: idOf(tab), data });
   }
@@ -1722,7 +1755,9 @@ Object.assign(velm, (() => {
       putSeam();
       // Another tab was opened instead of choosing: the empty screen goes.
       setTimeout(() => { for (const tab of gBrowser.tabs) if (more(tab).choosing && tab.splitview && !tab.splitview.hasActiveTab && !tab.closing && isStart(tab)) gBrowser.removeTab(tab, { animate: false }); });
-       if (finding && finding.tab != gBrowser.selectedTab) closeFind(false); translateItself(gBrowser.selectedTab); push(); });
+       if (finding && finding.tab != gBrowser.selectedTab) closeFind(false);
+      if (["palette", "guard", "translate", "snap"].includes(popup?.kind)) closePopup(); // they are about the page which was in front
+      translateItself(gBrowser.selectedTab); push(); });
     tabContainer.addEventListener("TabAttrModified", ({ target, detail }) => {
       if (detail.changed.includes("image") && !(more(target).renames > 5)) favicon(target);
       if (detail.changed.some((c) => c == "soundplaying" || c == "muted")) listenTo(target);
@@ -1774,14 +1809,12 @@ Object.assign(velm, (() => {
     const soon = () => { clearTimeout(soon.timer); soon.timer = setTimeout(() => readMarks().catch(console.error), 150); };
     const PLACES = ["bookmark-added", "bookmark-removed", "bookmark-title-changed", "bookmark-url-changed", "history-cleared"];
     lazy.PlacesUtils.observers.addListener(PLACES, soon);
-    const sleeping = setInterval(sleepIdle, 60000);
     window.addEventListener("unload", () => {
       for (const name of watched) Services.prefs.removeObserver(name, prefs);
       Services.obs.removeObserver(renewed, VelmUpdate.TOPIC);
       Services.obs.removeObserver(renewed, VelmVoice.TOPIC);
       VelmVoice.stop();
       lazy.PlacesUtils.observers.removeListener(PLACES, soon);
-      clearInterval(sleeping);
       timer.on = false;
     }, { once: true });
     // The menu of a page: only what is needed for the page itself.

@@ -73,6 +73,9 @@ document.addEventListener('click', (event) => {
 });
 
 window.velm.on('state', (next) => {
+  // A card on its way out keeps what was on it: emptied at once, it lost its height in one frame.
+  if ($('.guard')?.classList.contains('leaving')) next.site ||= state.site;
+  if ($('.translate')?.classList.contains('leaving')) next.phrase ||= state.phrase;
   state = next;
   enable(state.motion);
   document.body.classList.toggle('passing', state.passing || state.popup === 'welcome'); // the greeting stands alone, the start page comes out of the blur after it
@@ -2012,7 +2015,6 @@ if (part === 'overlay') {
     }
     send('clearHistory');
     calm();
-    ask();
   };
   wipe.onblur = calm;
   $('#bring-marks').onclick = () => openSection('import');
@@ -2061,8 +2063,12 @@ if (part === 'overlay') {
     move($('.meta', el), [{ opacity: 0, translate: '0 6px' }, { opacity: 1, translate: '0 0' }], { duration: 420, easing: spring() });
   });
 
+  window.velm.on('changed', (what) => { if (what === section && popup?.kind === 'library') ask(); });
   window.velm.on('library', (next) => {
     if (next.section !== section || next.q !== (find.hidden ? '' : find.value.trim().toLowerCase())) return;
+    const look = JSON.stringify(next);
+    if (section !== 'downloads' && list.firstChild && list.look === look) return; // told twice about one change: what is still moving goes on
+    list.look = look;
     if (!next.items.length) {
       const p = document.createElement('p');
       p.className = 'empty';
@@ -2125,7 +2131,6 @@ if (part === 'overlay') {
         if (section === 'history') send('forget', { url: item.url, time: item.time });
         else send('unstar', item.url);
         closing = true;
-        ask();
       });
       out.push(el);
     }

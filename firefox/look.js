@@ -275,6 +275,21 @@ const site = http.createServer((ask, reply) => {
       await run(`cmd('set', { key: 'engine', value: 'duckduckgo' }); await wait(900)`); assert.ok((await menu('#l', 'duck')).some((t) => /DuckDuckGo/.test(t)), 'поисковик в меню не сменился'); await run(`cmd('set', { key: 'engine', value: 'google' }); await wait(500)`);
       return link.join('; ') + ' || ' + text.join('; ');
     });
+    await step('история стирается сразу, карточки уходят целыми, вкладка сразу с сайтом', async () => {
+      await open(home + '/first'); await open(home + '/second');
+      const rows = await run(`const n = () => $$('overlay', '#list .row').length; cmd('popup', 'library:history'); await until(() => n() > 1, 'история'); await wait(500); const all = n(); cmd('forget', { url: args[0] + '/first' }); await wait(900); const less = n(); cmd('clearHistory'); await wait(1200); const none = n(); cmd('closePopup'); await wait(500); return [all, less, none]`, [home]);
+      assert.ok(rows[1] === rows[0] - 1 && rows[2] === 0, 'строк: ' + rows.join());
+      const shut = await run(`const out = {}; for (const k of ['guard', 'translate']) { cmd('popup', k); await wait(800); const c = $('overlay', '.' + k), w = velm.parts.overlay.win, h = [c.offsetHeight]; let on = true; const tick = () => { if (!c.hidden) h.push(c.offsetHeight); if (on) w.requestAnimationFrame(tick); }; w.requestAnimationFrame(tick); cmd('closePopup'); await wait(450); on = false; out[k] = [h[0], Math.min(...h)]; } return out`);
+      for (const [k, [whole, least]] of Object.entries(shut)) assert.ok(whole > 50 && least > whole * .95, k + ' схлопнулась: ' + whole + ' → ' + least);
+      const gone = await run(`if (gBrowser.tabs.length < 2) { cmd('new'); await wait(600); } const out = []; for (const k of ['palette', 'guard', 'translate']) { cmd('popup', k); await wait(500); gBrowser.selectedTab = gBrowser.tabs.find((t) => !t.selected); await wait(500); out.push(velm.popup?.kind || ''); if (velm.popup) cmd('closePopup'); } return out.join('')`);
+      assert.equal(gone, '', 'осталась после смены вкладки: ' + gone);
+      const fresh = await run(`const n = gBrowser.tabs.length; cmd('goNew', args[0] + '/fresh'); const start = document.getElementById(gBrowser.selectedTab.linkedPanel).hasAttribute('velm-start'); await wait(1200); const r = [gBrowser.tabs.length - n, start, gBrowser.currentURI.spec.endsWith('/fresh')]; gBrowser.removeCurrentTab({ animate: false }); return r`, [home]);
+      assert.deepEqual(fresh, [1, false, true]);
+    });
+    await step('в низком окне меню и отзыв прокручиваются, а не обрезаются', async () => {
+      const r = await run(`const w = innerWidth, h = innerHeight, out = {}; window.resizeTo(900, 400); await wait(500); for (const k of ['menu', 'feedback']) { cmd('popup', k); await wait(700); const c = $('overlay', '.' + k), b = c.getBoundingClientRect(); out[k] = [b.top >= 0, b.bottom <= innerHeight, c.scrollHeight > c.clientHeight]; cmd('closePopup'); await wait(400); } window.resizeTo(1280, 740); await wait(600); return out`);
+      assert.deepEqual(r, { menu: [true, true, true], feedback: [true, true, true] }, JSON.stringify(r));
+    });
     await step('страница ошибки', async () => {
       await run(`cmd('visit', { url: 'http://127.0.0.1:9191/' }); await until(() => gBrowser.selectedBrowser.documentURI?.spec.startsWith('about:neterror'), 'страница ошибки'); await wait(900);`); shot('shell-error');
       const text = await page('const c = document.querySelector("net-error-card"); return c?.shadowRoot ? [...c.shadowRoot.querySelectorAll("h1,h2,h3,p,li,button,moz-button,a")].map((e) => e.innerText || e.label || "").join(" ") : document.body.innerText'); assert.ok(/[а-яё]{4}/i.test(text), text.slice(0, 200)); assert.ok(!/firefox|mozilla/i.test(text), text.slice(0, 400));

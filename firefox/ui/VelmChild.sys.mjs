@@ -94,7 +94,7 @@ export class VelmChild extends JSWindowActorChild {
     const { contentWindow: win, document } = this;
     if (this.browsingContext.parent || !document?.documentURI?.startsWith("http")) return;
     try {
-      new win.PerformanceObserver((list, watcher) => { watcher.disconnect(); if (this.document == document) this.sendAsyncMessage("painted"); }).observe({ type: "paint", buffered: true });
+      new win.PerformanceObserver((list, watcher) => { watcher.disconnect(); try { if (this.document == document) this.sendAsyncMessage("painted"); } catch { /* the page has just gone */ } }).observe({ type: "paint", buffered: true });
     } catch { /* the end of loading tells it too */ }
   }
   // The colour the site names for itself: the glass takes it when the icon has none.

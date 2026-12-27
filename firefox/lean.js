@@ -112,6 +112,16 @@ const FILES = {
   'ProfileComponents.manifest': (text) => exports.manifest(text).text,
   'BrowserComponents.manifest': (text) => exports.manifest(text).text,
 };
+// A page that has crashed spoke with the voice of Firefox and promised a report which nobody sends. pack.js gives it the words of Velm.
+const { words } = require('../src/lang.js'), COLUMNS = ['ru', 'uk', 'en-US', 'de', 'es-ES', 'fr', 'pl'];
+exports.crashed = (name, text) => {
+  const column = COLUMNS.indexOf(/(?:^|\/)localization\/([^/]+)\/browser\/aboutTabCrashed\.ftl$/.exec(name)?.[1]);
+  if (column < 0) return text;
+  const say = (key) => words.get(key)[column] || key;
+  const own = { 'crashed-title': say('Страница перестала работать'), 'crashed-header': say('Страница перестала работать'), 'crashed-offer-help': '{ "" }', 'crashed-single-offer-help-message': say('Обычно помогает открыть её заново.') };
+  for (const [id, value] of Object.entries(own)) { const line = new RegExp('^' + id + ' = .*$', 'm'); if (!line.test(text)) throw new Error('has changed: ' + name); text = text.replace(line, () => id + ' = ' + value); }
+  return text;
+};
 // Works on the sources (apply.js) and on a loose build: node lean.js <folder>. Running it twice changes nothing.
 exports.trim = (roots) => {
   const { readdirSync, readFileSync, writeFileSync } = require('node:fs'), { join } = require('node:path'), seen = new Set();

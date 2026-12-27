@@ -35,6 +35,7 @@ function archive(root, names, file) {
     if (fs.statSync(full).isDirectory()) { for (const n of [...new Set([...fs.readdirSync(full), ...(name === 'dictionaries' ? WORDS : [])])].sort()) add(name + '/' + n); return; }
     let data = fs.readFileSync(full);
     if (name.endsWith('/built_in_addons.json')) data = Buffer.from(lean.builtIn(data.toString())); // the build makes this list by itself, so it is made shorter here
+    if (name.endsWith('/aboutTabCrashed.ftl')) data = Buffer.from(lean.crashed(name, data.toString()));
     if (name.endsWith('/settings/last_modified.json')) data = Buffer.from(JSON.stringify(Object.fromEntries(Object.entries(JSON.parse(data)).filter(([list]) => !LISTS.includes(list.replace('main/', ''))))));
     const small = zlib.deflateRawSync(data, { level: 9 }), packed = small.length < data.length * 0.9, body = packed ? small : data, title = Buffer.from(name);
     const head = Buffer.alloc(26);
