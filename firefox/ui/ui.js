@@ -72,6 +72,15 @@ document.addEventListener('click', (event) => {
   if (option) send('set', { key: option.dataset.set, value: option.dataset.value ?? option.getAttribute('aria-checked') !== 'true' });
 });
 
+// The right button on a part of the window opens its own settings.
+document.addEventListener('contextmenu', (event) => {
+  if (event.defaultPrevented || event.target.closest('input, textarea, .tab, .card')) return;
+  const chapter = event.target.closest('.island, .quick') ? 'isle' : event.target.closest('aside, .tabs-top') ? 'tabs' : event.target.closest('.pane.start') ? 'home' : '';
+  if (!chapter) return;
+  event.preventDefault();
+  send('popup', 'library:settings/' + chapter);
+});
+
 window.velm.on('state', (next) => {
   // A card on its way out keeps what was on it: emptied at once, it lost its height in one frame.
   if ($('.guard')?.classList.contains('leaving')) next.site ||= state.site;
@@ -1258,6 +1267,7 @@ function tint(hex) {
   hue += ((Math.round(h) - hue) % 360 + 540) % 360 - 180; // the short way round the circle
   document.documentElement.style.setProperty('--h', hue);
   if (part === 'main') window.VelmPet.color(h, s);
+  else if (part === 'overlay') window.VelmSettings.colour(h, s);
   document.documentElement.style.setProperty('--s', Math.round(Math.min(s, 0.55) * 100) + '%');
   if (part === 'main') send('tint', { h: hue, s: Math.round(Math.min(s, 0.55) * 100) + '%', own: !!own });
 }
@@ -1310,7 +1320,9 @@ function drawOverlay(current) {
   $('.only-side').hidden = state.layout !== 'side';
   $('.only-narrow').hidden = state.layout !== 'side' || !state.side.narrow;
   $('#language span').textContent = state.language === 'auto' ? say('Как в системе') : window.VelmLang.LANGUAGES[state.language];
+  window.VelmSettings.draw();
   drawSite();
+  drawAddons();
   drawTranslate();
   document.querySelectorAll('.talk').forEach((b) => { b.hidden = !state.feedback; });
   $('#star-button').hidden = !current?.url || !!current.error;
@@ -1344,6 +1356,39 @@ function drawOverlay(current) {
   $('#switch-here').setAttribute('aria-checked', String(!state.spared));
   $('#guard-text').textContent = !state.shield || state.spared ? say('Реклама и трекеры разрешены.')
     : state.stopped ? say('Остановлено на этой странице: {n}', { n: state.stopped }) : say('Реклама и трекеры блокируются.');
+}
+
+// The extensions: a press opens the window of one, the dots and the right button its menu.
+const REACH = { on: 'Работает на этой странице', click: 'Включится по нажатию', once: 'Разрешено до закрытия страницы', none: 'На этой странице не нужно', barred: 'Запрещено на этом сайте' };
+function drawAddons() {
+  if (!state.addons) return; // the card keeps what was on it while it goes
+  const box = $('#addon-list'), had = new Map([...box.children].map((el) => [el.dataset.id, el]));
+  const rows = state.addons.map((a) => {
+    let el = had.get(a.id);
+    if (!el) {
+      el = document.createElement('div');
+      html(el, '<button class="run"><i class="face"><img alt=""><svg><use href="#puzzle"/></svg></i><span><b></b><small></small></span><em></em></button><button class="ic dots"><svg><use href="#more"/></svg></button>');
+      el.className = 'addon';
+      el.dataset.id = a.id;
+      const menu = (x, y) => send('addonMenu', { id: a.id, x, y }), [run, dots] = el.children, face = $('img', el);
+      face.onerror = () => el.classList.add('bare');
+      run.onclick = () => send('addon', a.id);
+      dots.onclick = () => { const r = dots.getBoundingClientRect(); menu(window.mozInnerScreenX + r.left, window.mozInnerScreenY + r.bottom + 4); };
+      el.oncontextmenu = (event) => { event.preventDefault(); menu(event.screenX, event.screenY); };
+    }
+    const [run, dots] = el.children, badge = $('em', el), face = $('img', el);
+    if (face.getAttribute('src') !== a.icon) { el.classList.toggle('bare', !a.icon); if (a.icon) face.src = a.icon; }
+    $('b', el).textContent = a.name;
+    $('small', el).textContent = say(a.able ? REACH[a.state] : 'Сейчас выключено');
+    el.dataset.state = a.asks ? 'asks' : a.able ? a.state : 'none';
+    run.disabled = !a.able;
+    badge.textContent = a.badge;
+    badge.hidden = !a.badge;
+    badge.style.background = a.tone;
+    dots.dataset.tip = dots.ariaLabel = say('Действия');
+    return el;
+  });
+  if (rows.length !== box.childElementCount || rows.some((el, i) => box.children[i] !== el)) box.replaceChildren(...rows);
 }
 
 // The page in another language.
@@ -1450,12 +1495,16 @@ function play(el, ms, frame, done, delay = 0) {
   requestAnimationFrame(next);
 }
 const looks = { scale: '', opacity: '', borderRadius: '' };
-function pour(card) {
+// How it looks on its way: from `s` in size and `o` in opacity, k from 0 to 1.
+function posing(card, s, o) {
   const small = card.matches('.library, .welcome, .feedback') ? 0.86 : card.classList.contains('palette') && fromBelow() ? 0.6 : 0.35, way = curve('--spring'), round = parseFloat(getComputedStyle(card).borderTopLeftRadius);
+  s ||= small;
+  return { ms: small > 0.8 ? 400 : 460, pose: (k) => { const w = way(k); Object.assign(card.style, { scale: s + (1 - s) * w, opacity: Math.min(1, o + k * 4), borderRadius: small > 0.8 ? '' : Math.max(round, 60 + (round - 60) * w * 1.1) + 'px' }); } };
+}
+function pour(card) {
   // Called back while it was leaving, it goes on from where it is seen.
-  const s = Number(card.style.scale) || small, o = card.style.opacity === '' ? 0 : Number(card.style.opacity);
-  play(card, small > 0.8 ? 400 : 460, (k) => { const w = way(k); Object.assign(card.style, { scale: s + (1 - s) * w, opacity: Math.min(1, o + k * 4), borderRadius: small > 0.8 ? '' : Math.max(round, 60 + (round - 60) * w * 1.1) + 'px' }); },
-    () => { Object.assign(card.style, looks); card.classList.add('rested'); });
+  const { ms, pose } = posing(card, Number(card.style.scale) || 0, card.style.opacity === '' ? 0 : Number(card.style.opacity));
+  play(card, ms, pose, () => { Object.assign(card.style, looks); card.classList.add('rested'); });
 }
 function drain(card, done) {
   const s = Number(card.style.scale) || 1, o = card.style.opacity === '' ? 1 : Number(card.style.opacity);
@@ -1605,19 +1654,23 @@ if (part === 'overlay') {
 
   // The first layout of a big popup takes a while: it is done once in a quiet moment, not in the middle of its animation.
   let warming = null;
+  const drawn = () => new Promise((done) => requestAnimationFrame(() => setTimeout(done)));
   setTimeout(async () => {
     while (popup) await new Promise((done) => setTimeout(done, 700)); // the first start begins with the greeting: the others wait until it is over
     send('warm', true);
     for (const card of document.querySelectorAll('.card:not(.welcome)')) { // that one is seen once, it is not worth the time
+      // One at a time, when nothing else is going on: the first page is loading just now.
+      await new Promise((done) => requestIdleCallback(done, { timeout: 400 }));
+      if (popup) return; // it hides the others itself
       warming = card;
       card.hidden = false;
-      pour(card); // the graphics card must have seen the movement and the glass before
-      await new Promise((done) => setTimeout(done, 130));
-      if (popup) return; // it hides the others itself
-      card.playing = null;
+      const { pose } = posing(card, 0, 0);
+      // The graphics card must have seen the movement and the glass before. Three moments of it are enough, all its frames kept the computer busy for two seconds.
+      for (const k of [0.06, 0.25, 0.6]) { pose(k); await drawn(); if (popup) return; }
       Object.assign(card.style, looks);
       card.classList.add('rested');
-      await new Promise((done) => setTimeout(done, 50));
+      await drawn();
+      await drawn();
       if (popup) return;
       card.hidden = true;
       card.classList.remove('rested');
@@ -1956,9 +2009,13 @@ if (part === 'overlay') {
     languages.getAnimations().forEach((a) => a.cancel());
     if (on) {
       const card = $('.library').getBoundingClientRect(), at = language.getBoundingClientRect(), scale = card.width / $('.library').offsetWidth || 1;
-      languages.style.top = (at.bottom - card.top) / scale + 6 + 'px';
+
       languages.style.right = (card.right - at.right) / scale + 'px';
       languages.hidden = false;
+      // Without room below it opens upwards.
+      const below = (at.bottom - card.top) / scale + 6, up = below + languages.offsetHeight > $('.library').offsetHeight - 8;
+      languages.style.top = (up ? Math.max(8, (at.top - card.top) / scale - 6 - languages.offsetHeight) : below) + 'px';
+      languages.style.transformOrigin = up ? '100% 100%' : '';
       move(languages, [{ opacity: 0, scale: '.9 .6' }, { opacity: 1, scale: '1 1' }], { duration: 380, easing: spring() });
       $('[aria-checked=true]', languages)?.focus();
     } else {
@@ -1970,7 +2027,7 @@ if (part === 'overlay') {
   }
   language.onclick = () => openLanguages(languages.hidden);
   languages.onclick = () => openLanguages(false);
-  $('#settings').onscroll = () => openLanguages(false, false);
+  $('#settings .lines').onscroll = () => openLanguages(false, false);
   document.addEventListener('mousedown', (event) => { if (!event.target.closest('#languages, #language')) openLanguages(false, false); });
   languages.onkeydown = (event) => {
     const by = { ArrowDown: 1, ArrowUp: -1 }[event.key], all = [...languages.children];
@@ -1978,7 +2035,8 @@ if (part === 'overlay') {
     event.preventDefault();
     all[(all.indexOf(document.activeElement) + by + all.length) % all.length].focus();
   };
-  window.velmEscape = () => openLanguages(false) || openTongues('');
+  window.velmEscape = () => openLanguages(false) || openTongues('') || (popup?.kind === 'library' && section === 'settings' && !!find.value && (find.value = '', find.oninput(), true));
+  window.VelmSettings.start(find);
 
   for (const id of ['from', 'to']) $('#' + id).onclick = () => openTongues(tongueList === id ? '' : id);
   window.velm.on('tongues', (next) => { tongues = next; });
@@ -1992,18 +2050,21 @@ if (part === 'overlay') {
     next.focus();
   };
 
+  const invite = () => { find.placeholder = section === 'history' ? say('Найти в истории') : section === 'settings' ? say('Найти настройку: тема, реклама, папка…') : say('Найти в закладках'); };
+  fixed.push(invite); // the language is changed right here, with the field in sight
   function openSection(name) {
-    section = name;
+    const [, chapter] = name.split('/'); // "settings/tabs" opens that chapter
+    name = section = name.split('/')[0];
     languages.hidden = true;
     document.querySelectorAll('[data-section]').forEach((b) => b.classList.toggle('on', b.dataset.section === (name === 'import' ? 'bookmarks' : ABOUT[name] ? 'settings' : name)));
     flow($('.library nav'), $('.library nav .on'));
     move($(name === 'settings' ? '#settings' : '#list'), [{ opacity: 0, translate: '0 10px' }, { opacity: 1, translate: '0 0' }], { duration: 260, easing: 'ease-out' });
-    find.hidden = !['bookmarks', 'history'].includes(name);
+    find.hidden = !['bookmarks', 'history', 'settings'].includes(name);
     find.value = '';
-    find.placeholder = name === 'history' ? say('Найти в истории') : say('Найти в закладках');
+    invite();
     list.hidden = name === 'settings';
     $('#settings').hidden = name !== 'settings';
-    if (name === 'settings') document.querySelectorAll('#settings .seg').forEach((s) => flow(s, $('[aria-checked=true]', s))); // while the section was hidden there was nowhere to put the highlight
+    if (name === 'settings') { window.VelmSettings.show(chapter); window.VelmSettings.draw(); }
     $('.library footer').hidden = !['history', 'bookmarks'].includes(name);
     wipe.hidden = name !== 'history';
     $('#bring-marks').hidden = name !== 'bookmarks';
@@ -2016,7 +2077,7 @@ if (part === 'overlay') {
 
   const ask = () => send('library', { section, q: find.value });
   const calm = () => { wipe.classList.remove('sure'); wipe.textContent = say('Очистить историю'); };
-  find.oninput = ask;
+  find.oninput = () => (section === 'settings' ? window.VelmSettings.show(undefined, find.value) : ask());
   document.querySelectorAll('[data-section]').forEach((b) => { b.onclick = () => openSection(b.dataset.section); });
   wipe.onclick = () => {
     if (!wipe.classList.contains('sure')) {

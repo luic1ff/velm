@@ -377,13 +377,13 @@
   // ---- colour. He goes with the window, whatever colour the site beside him has given it. For known hues it was chosen by eye: [hue of the window, his hue, strength, lighter by, cheeks and things]; between two of them he takes the middle.
   const SHADES = [[20, 47, .11, .07, 'peach'], [42, 83, .1, .1, 'sand'], [156, 163, .085, 0, 'mint'], [192, 212, .075, 0, 'sea'], [214, 250, .095, 0, 'sky'], [262, 297, .105, 0, 'lavender'], [342, 363, .115, .04, 'rose'], [380, 407, .11, .07, 'peach']];
   let look = null;
-  function color(h, s) {
+  function shadeOf(h, s) {
     h = ((h % 360) + 360) % 360;
     if (h < 20) h += 360;
     const i = SHADES.findIndex((it) => it[0] >= h) || 1, a = SHADES[i - 1], b = SHADES[i], k = (h - a[0]) / (b[0] - a[0]), mix = (n) => a[n] + (b[n] - a[n]) * k;
-    look = { hue: mix(1) % 360, k: mix(2) * Math.min(1, s / .3), up: mix(3), shade: s < .12 ? 'graphite' : (k < .5 ? a : b)[4] };
-    paint();
+    return { hue: mix(1) % 360, k: mix(2) * Math.min(1, s / .3), up: mix(3), shade: s < .12 ? 'graphite' : (k < .5 ? a : b)[4] };
   }
+  function color(h, s) { look = shadeOf(h, s); paint(); }
   function paint() {
     if (!root || !look) return;
     root.dataset.shade = look.shade;
@@ -453,5 +453,5 @@
     } else if (shut && !covered) later();
   }
 
-  window.VelmPet = { tell, color, get mood() { return mood; }, get ducked() { return ducked; }, get busy() { return !!frame; }, change, dress, get festive() { return festive; }, act: (name) => act(ACTS[mood][name] || FEAST[name]), enter };
+  window.VelmPet = { tell, color, shadeOf, get mood() { return mood; }, get ducked() { return ducked; }, get busy() { return !!frame; }, change, dress, get festive() { return festive; }, act: (name) => act(ACTS[mood][name] || FEAST[name]), enter };
 })();

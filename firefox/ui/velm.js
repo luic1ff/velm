@@ -150,6 +150,27 @@ Object.assign(velm, (() => {
     push();
   }
 
+  // Ready sets: several settings with one press. The theme, the colours and what goes to the search engine by letters are never switched on by them.
+  const SETS = {
+    calm: { live: false, google: false, ai: false, hints: false, motion: true, pass: true, pet: true, shield: true },
+    least: { layout: "none", live: false, google: false, ai: false, hints: false, pet: false, motion: true, pass: true, shield: true, quick: "" },
+    weak: { motion: false, pass: false, pet: false, live: false, shield: true },
+    full: { live: true, google: true, ai: true, motion: true, pass: true, pet: true, shield: true, quick: QUICK.join(",") },
+  }, BEFORE = "velm.set.before";
+  const valueOf = (key) => (key == "quick" ? quick().join(",") : get(key));
+  const setNow = () => Object.keys(SETS).find((name) => Object.entries(SETS[name]).every(([key, value]) => valueOf(key) === value)) || "";
+  const before = () => { try { return JSON.parse(Services.prefs.getStringPref(BEFORE, "")); } catch { return null; } };
+  const putAll = (values) => { for (const [key, value] of Object.entries(values)) if (valueOf(key) !== value) { if (key == "quick") Services.prefs.setStringPref("velm.quick", value); else set({ key, value }); } push(); };
+  function preset(name) {
+    const was = before();
+    if (name == "back") { Services.prefs.clearUserPref(BEFORE); if (was) putAll(was.values); return push(); }
+    if (!Object.hasOwn(SETS, name) || setNow() == name) return;
+    // From one set to another "as it was" still means before the first of them. After changes by hand it means those.
+    if (!was || was.name != setNow()) keepBefore(name); else keepBefore(name, was.values);
+    putAll(SETS[name]);
+  }
+  const keepBefore = (name, values = Object.fromEntries([...new Set(Object.values(SETS).flatMap(Object.keys))].map((key) => [key, valueOf(key)]))) => Services.prefs.setStringPref(BEFORE, JSON.stringify({ name, values }));
+
   // Velm speaks the chosen language and asks sites for it.
   function speak() {
     const os = Cc["@mozilla.org/intl/ospreferences;1"].getService(Ci.mozIOSPreferences).systemLocales, own = get("language");
@@ -389,14 +410,26 @@ Object.assign(velm, (() => {
     if (tab.splitview?.hasActiveTab && !tab.splitview.tabs.some(isChoosing)) part(tab, true); else gBrowser.removeTab(tab, { animate: false });
   }
 
-  // The menu of a tab, drawn by the engine like the menu of a page.
-  let tabMenu = null;
-  function openTabMenu(tab, x, y) {
-    if (!tabMenu) {
-      tabMenu = document.createXULElement("menupopup");
-      tabMenu.id = "velm-tab-menu";
-      document.getElementById("mainPopupSet").append(tabMenu);
+  // The menu of a tab or of an extension, drawn by the engine like the menu of a page. Lines: [text, what to do, whether it can be done], null is a rule.
+  let ownMenu = null;
+  function openMenu(lines, x, y, valid = () => true, fill = null) {
+    if (!ownMenu) {
+      ownMenu = document.createXULElement("menupopup");
+      ownMenu.id = "velm-tab-menu";
+      document.getElementById("mainPopupSet").append(ownMenu);
     }
+    ownMenu.replaceChildren(...lines.map((line) => {
+      if (!line) return document.createXULElement("menuseparator");
+      const [text, run, able] = line, item = document.createXULElement("menuitem");
+      item.setAttribute("label", text);
+      item.toggleAttribute("disabled", !able);
+      item.addEventListener("command", () => { if (valid()) run(); });
+      return item;
+    }));
+    fill?.(ownMenu);
+    ownMenu.openPopupAtScreen(x, y, true);
+  }
+  function openTabMenu(tab, x, y) {
     const start = isStart(tab), others = all().filter((t) => t != tab && !t.pinned && !panesOf(tab).includes(t) && !isLeaving(t));
     const lines = [
       [say(tab.pinned ? "Открепить" : "Закрепить"), () => (tab.pinned ? gBrowser.unpinTab(tab) : gBrowser.pinTab(tab)), !tab.splitview && (tab.pinned || !start)],
@@ -407,16 +440,70 @@ Object.assign(velm, (() => {
       [say("Закрыть остальные"), () => { if (!tab.selected) gBrowser.selectedTab = tab; gBrowser.removeTabs(others, { animate: false }); }, !!others.length],
       null,
       [say("Вернуть закрытую вкладку"), () => commands.reopen(), true],
+      [say("Настройки вкладок"), () => openPopup("library", "settings/tabs"), true],
     ];
-    tabMenu.replaceChildren(...lines.map((line) => {
-      if (!line) return document.createXULElement("menuseparator");
-      const [text, run, able] = line, item = document.createXULElement("menuitem");
-      item.setAttribute("label", text);
-      item.toggleAttribute("disabled", !able);
-      item.addEventListener("command", () => { if (tab.isConnected && !tab.closing) run(); });
-      return item;
-    }));
-    tabMenu.openPopupAtScreen(x, y, true);
+    openMenu(lines, x, y, () => tab.isConnected && !tab.closing);
+  }
+
+  // ---- extensions: the list is a card of Velm, the window of an extension itself opens under the button, without the list of Firefox around it
+  const { OriginControls } = ChromeUtils.importESModule("resource://gre/modules/ExtensionPermissions.sys.mjs"), { ExtensionParent } = ChromeUtils.importESModule("resource://gre/modules/ExtensionParent.sys.mjs");
+  const addons = () => window.gUnifiedExtensions?.getActivePolicies?.() ?? [];
+  const addonOf = (id) => addons().find((p) => p.id == id);
+  function addonsNow() {
+    const tab = gBrowser.selectedTab;
+    return addons().map((policy) => {
+      const { extension } = policy, button = window.gUnifiedExtensions.browserActionFor(policy)?.action?.getContextData(tab), it = { id: policy.id, name: extension.name, icon: "", state: "none", badge: "", tone: "", able: button ? !!button.enabled : true };
+      try { it.icon = ExtensionParent.IconDetails.getPreferredIcon(button?.icon && Object.keys(button.icon).length ? button.icon : extension.manifest.icons || {}, extension, 64).icon; if (it.icon.startsWith("chrome:")) it.icon = ""; /* that of the engine, for those without one */ } catch { /* it has none */ }
+      const s = OriginControls.getState(policy, tab);
+      it.state = s.quarantined ? "barred" : s.noAccess ? "none" : s.allDomains || (s.alwaysOn && s.hasAccess) ? "on" : s.temporaryAccess ? "once" : "click";
+      it.asks = OriginControls.getAttentionState(policy, window).attention;
+      if (button?.badgeText) { it.badge = String(button.badgeText).slice(0, 6); const [r, g, b] = button.badgeBackgroundColor || []; if (Number.isInteger(r + g + b)) it.tone = `rgb(${r},${g},${b})`; }
+      return it;
+    }).sort((a, b) => a.name.localeCompare(b.name, VelmLang.current));
+  }
+  // Its own window, if it has one, or what it does when pressed.
+  function runAddon(id) {
+    const policy = addonOf(id), tab = gBrowser.selectedTab, it = policy && window.gUnifiedExtensions.browserActionFor(policy);
+    if (!policy) return;
+    closePopup();
+    if (it?.widget) return void showAddon(it);
+    if (!OriginControls.getState(policy, tab).whenClicked) return void window.BrowserAddonUI.manageAddon(id);
+    policy.extension.tabManager.addActiveTabPermission(tab);
+    policy.extension.tabManager.activateScripts(tab);
+  }
+  function showAddon(it, quiet = false) {
+    const tab = gBrowser.selectedTab;
+    if (!it.action.getPopupUrl(tab)) { if (!quiet) it.action.triggerClickOrPopup(tab, { button: 0, modifiers: [] }); return; }
+    it.widget.forWindow(window).node; // made only when asked for, and its page with it
+    it.lastClickInfo = { button: 0, modifiers: [] };
+    it.openPopupWithoutUserInteraction = quiet;
+    return window.PanelUI.showSubView(it.widget.viewId, document.getElementById("unified-extensions-button"));
+  }
+  velm.showAddon = showAddon;
+  // Its keys and its own wish to open come this way in the engine, which would bring out the list of Firefox first.
+  function ownWindows(it) {
+    const kind = Object.getPrototypeOf(it), was = kind.openPopup;
+    if (kind.velm) return;
+    kind.velm = true;
+    kind.openPopup = function (win, quiet = false) { return win.velm?.showAddon && Services.focus.activeWindow == win ? win.velm.showAddon(this, quiet) : was.call(this, win, quiet); };
+  }
+  function openAddonMenu({ id, x, y }) {
+    const policy = addonOf(id), uri = gBrowser.currentURI, s = policy && OriginControls.getState(policy, gBrowser.selectedTab), ui = window.BrowserAddonUI, it = policy && window.gUnifiedExtensions.browserActionFor(policy);
+    if (!policy) return;
+    const then = (run) => () => { closePopup(); run(); }, { extension } = policy, page = extension.optionsPageProperties?.page;
+    openMenu([
+      ...(s.alwaysOn && s.whenClicked ? [[say(s.hasAccess ? "На этом сайте только по нажатию" : "Всегда разрешать на этом сайте"), () => Promise.resolve(OriginControls[s.hasAccess ? "setWhenClicked" : "setAlwaysOn"](policy, uri)).then(() => push()), true], null] : []),
+      ...(page ? [[say("Настройки расширения"), then(() => (extension.optionsPageProperties.open_in_tab ? commands.visit({ url: page, fresh: true }) : ui.openAddonsMgr("addons://detail/" + encodeURIComponent(id) + "/preferences"))), true]] : []),
+      [say("Подробнее о расширении"), then(() => ui.manageAddon(id)), true],
+      null,
+      [say("Удалить расширение"), then(() => ui.removeAddon(id)), true],
+    ], x, y, () => !!addonOf(id), (menu) => {
+      // What the extension itself adds to the menu of its button. The engine puts it at the end.
+      if (!it) return;
+      const own = menu.childElementCount;
+      try { it.updateContextMenu(menu); } catch (e) { console.error("velm: menu of an extension", e); }
+      if (menu.childElementCount > own && menu.children[own].localName != "menuseparator") menu.children[own].before(document.createXULElement("menuseparator"));
+    });
   }
 
   // Whom "put the others to sleep" leaves alone. By themselves tabs fall asleep in VelmRest.
@@ -981,7 +1068,7 @@ Object.assign(velm, (() => {
   // ---- popups
   let popup = null, field = null, section = "", secret = false, showTimer = 0, hideTimer = 0, stopped = 0;
   const { parts } = velm;
-  const POPUPS = ["palette", "menu", "guard", "tabs", "library", "google", "ai", "translate", "welcome", "feedback", "snap"];
+  const POPUPS = ["palette", "menu", "guard", "tabs", "library", "google", "ai", "translate", "welcome", "feedback", "snap", "addons"];
 
   function openPopup(kind, text = "", typed = "", at = null) {
     if (popup?.kind == kind) return closePopup();
@@ -1225,9 +1312,16 @@ Object.assign(velm, (() => {
     },
     folderOff: () => { Services.prefs.clearUserPref(KIND); Services.prefs.clearUserPref(FOLDER); },
     wallpaperOff: () => { Services.prefs.clearUserPref(WALL); for (const soft of [false, true]) IOUtils.remove(wallFile(soft), { ignoreAbsent: true }).catch(console.error); },
+    preset,
+    // The background for the small window in the settings.
+    viewWall: async () => { let bytes = null; if (!secret && Services.prefs.getStringPref(WALL, "")) try { bytes = await IOUtils.read(wallFile(false)); } catch { /* it has just been taken away */ } velm.emit("overlay", "view", bytes); },
     quick: (name) => { const on = quick(); Services.prefs.setStringPref("velm.quick", QUICK.filter((n) => (n == name) != on.includes(n)).join(",")); },
     dark: () => { closePopup(); set({ key: "dark", value: !get("dark") }); },
-    extensions: () => { closePopup(); if (window.gUnifiedExtensions.getActivePolicies().length) window.gUnifiedExtensions.togglePanel(); else commands.visit({ url: "about:addons", fresh: true }); },
+    extensions: () => { if (addons().length) openPopup("addons"); else commands.addonsPage(); },
+    addonsPage: () => { closePopup(); window.BrowserAddonUI.openAddonsMgr("addons://list/extension"); },
+    addon: (id) => runAddon(id),
+    addonMenu: (at) => openAddonMenu(at),
+    moreAddons: () => { closePopup(); commands.visit({ url: "https://addons.mozilla.org/firefox/extensions/", fresh: true }); },
     unallow: (id) => {
       const browser = gBrowser.selectedBrowser;
       if (["camera", "microphone", "screen"].includes(id.split("^")[0])) lazy.webrtcUI.clearPermissionsAndStopSharing([id.split("^")[0]], browser);
@@ -1468,13 +1562,16 @@ Object.assign(velm, (() => {
         moved.delete(id);
         const area = ui.getPlacementOfWidget(id)?.area;
         if (area && area != ui.AREA_ADDONS) ui.addWidgetToArea(id, ui.AREA_ADDONS);
+        for (const policy of addons()) { const it = window.gUnifiedExtensions.browserActionFor(policy); if (it) ownWindows(it); }
         push();
       });
     };
     const listener = { onWidgetAdded: gather, onWidgetAfterCreation: gather, onWidgetDestroyed: () => setTimeout(push, 300) };
     ui.addListener(listener);
     window.addEventListener("unload", () => ui.removeListener(listener), { once: true });
-    for (const area of ui.areas) if (area != ui.AREA_ADDONS) for (const id of ui.getWidgetIdsInArea(area)) gather(id);
+    for (const area of ui.areas) for (const id of ui.getWidgetIdsInArea(area)) gather(id);
+    // Whoever in the engine asks for its list gets ours.
+    window.gUnifiedExtensions.togglePanel = window.gUnifiedExtensions.openPanel = async () => commands.extensions();
   }
   // The words of the clipboard, in one line as in any address field.
   velm.copied = () => {
@@ -1659,9 +1756,9 @@ Object.assign(velm, (() => {
       private: secret, single: velm.single, video: !!more(tab).video, live, cramped, tight, finding: finding && { text: finding.text, at: finding.at, total: finding.total, n: finding.n }, liveOn: get("live"), voice: voice.able || VelmVoice.own, ownVoice: VelmVoice.own, model: VelmVoice.state,
       language: get("language"), lang: VelmLang.current, version: named, home: popup && ["library", "welcome"].includes(popup.kind) ? VelmHome.main : null, update: VelmUpdate.state, renew: get("renew"), layout, maximized: window.windowState == window.STATE_MAXIMIZED,
       translate: translation(tab), phrase: phrase && { from: phrase.from, to: phrase.to, state: phrase.state, result: phrase.result },
-      shield: get("shield"), spared: spared(), shieldReady: true, feedback: fixedPref("url") ? aboutHere() : "", shieldFailed: false, stopped: popup?.kind == "guard" ? (stopped = countStopped()) : stopped, site: popup?.kind == "guard" ? siteNow() : null, extensions: !!window.gUnifiedExtensions?.getActivePolicies?.().length,
+      shield: get("shield"), spared: spared(), shieldReady: true, feedback: fixedPref("url") ? aboutHere() : "", shieldFailed: false, stopped: popup?.kind == "guard" ? (stopped = countStopped()) : stopped, site: popup?.kind == "guard" ? siteNow() : null, extensions: !!addons().length, addons: popup?.kind == "addons" ? addonsNow() : null,
       active: idOf(tab), panes: panesOf(tab).map(idOf), seam: seamNow(), choice: choosing() && all().filter((t) => canJoin(t) && !isStart(t)).sort((a, b) => b.lastAccessed - a.lastAccessed).map(idOf), canBack: gBrowser.canGoBack, canForward: gBrowser.canGoForward, popup: popup?.kind || null,
-      accentLight: secret ? "lavender" : get("accentLight"), accentDark: secret ? "lavender" : get("accentDark"), theme: theme(), engine: get("engine"), ask: !Services.prefs.getBoolPref(PLACE, true), keep: Services.prefs.getIntPref(KEEP, 3) == 3, folder, ownFolder: ownFolder(), hints: get("hints"), dark: get("dark"), motion: get("motion"), pass: get("pass"), pet: get("pet"), passing: !!more(tab).passing, google: get("google"), ai: get("ai"), favourites: favourites(), quick: quick(), wall: !!Services.prefs.getStringPref(WALL, ""),
+      accentLight: secret ? "lavender" : get("accentLight"), accentDark: secret ? "lavender" : get("accentDark"), theme: theme(), engine: get("engine"), ask: !Services.prefs.getBoolPref(PLACE, true), keep: Services.prefs.getIntPref(KEEP, 3) == 3, folder, ownFolder: ownFolder(), hints: get("hints"), dark: get("dark"), motion: get("motion"), pass: get("pass"), pet: get("pet"), passing: !!more(tab).passing, google: get("google"), ai: get("ai"), favourites: favourites(), quick: quick(), sets: { on: setNow(), back: !!before() }, wall: !!Services.prefs.getStringPref(WALL, ""),
       corner: cornerOn, field: isStart(tab) ? field : null, compact: isCompact(), islandKey, starred: starred.has(url), marks: marks.slice(0, 8).map((m) => ({ url: m.url, title: m.title, color: colors.get(hostOf(m.url)) || null })),
       downloads: { shown: loads.fresh, progress: progress() }, tabs: all().map(describe),
     };
@@ -1730,12 +1827,22 @@ Object.assign(velm, (() => {
     if (data && !isStart(tab) && !colors.has(host)) velm.emit("main", "favicon", { id: idOf(tab), data });
   }
 
-  function addPart(part) {
+  const fill = (part) => { const { el } = parts[part]; if (!el.hasAttribute("src")) el.setAttribute("src", velm.BASE + "index.html#" + part); };
+  function addPart(part, later = false) {
     const el = document.createElementNS(HTML, "iframe");
     el.id = "velm-" + part;
-    el.setAttribute("src", velm.BASE + "index.html#" + part);
     parts[part] = { el };
+    if (!later) fill(part);
     document.body.append(el);
+  }
+  // Will the window begin with the start page? Known before the engine has opened it, so the window never shows an empty page first.
+  function startsEmpty() {
+    try {
+      const { SessionStartup } = ChromeUtils.importESModule("moz-src:///browser/components/sessionstore/SessionStartup.sys.mjs"), first = [...Services.wm.getEnumerator("navigator:browser")].length < 2;
+      const past = first && SessionStartup.willRestore() && SessionStartup.state?.windows?.[0], opened = window.arguments?.[0];
+      if (past) { const tab = past.tabs[(past.selected || 1) - 1]; return EMPTY.test(tab?.entries?.[(tab.index || tab.entries.length) - 1]?.url ?? velm.START); }
+      return opened == null || (typeof opened == "string" && EMPTY.test(opened));
+    } catch (e) { console.error("velm: first page", e); return false; }
   }
 
   function start() {
@@ -1747,7 +1854,12 @@ Object.assign(velm, (() => {
     tip = document.createXULElement("tooltip");
     tip.id = "velm-tip";
     document.getElementById("mainPopupSet").append(tip);
-    for (const part of ["main", "island", "corner", "overlay"]) addPart(part);
+    more(gBrowser.selectedTab).fresh = startsEmpty();
+    // The first picture needs only two of them. The others follow when it is there, or in a moment for a window nobody sees yet.
+    for (const part of ["main", "corner", "island", "overlay"]) addPart(part, part == "island" || part == "overlay");
+    const rest = () => { fill("overlay"); fill("island"); };
+    delayedStartupPromise.then(rest);
+    setTimeout(rest, 2000);
     sideAt = get("narrow") ? 40 : sideWidth();
     document.documentElement.style.setProperty("--velm-side", sideAt + "px");
     velm.started = true;
@@ -1771,7 +1883,7 @@ Object.assign(velm, (() => {
       // Another tab was opened instead of choosing: the empty screen goes.
       setTimeout(() => { for (const tab of gBrowser.tabs) if (more(tab).choosing && tab.splitview && !tab.splitview.hasActiveTab && !tab.closing && isStart(tab)) gBrowser.removeTab(tab, { animate: false }); });
        if (finding && finding.tab != gBrowser.selectedTab) closeFind(false);
-      if (["palette", "guard", "translate", "snap"].includes(popup?.kind)) closePopup(); // they are about the page which was in front
+      if (["palette", "guard", "translate", "snap", "addons"].includes(popup?.kind)) closePopup(); // they are about the page which was in front
       translateItself(gBrowser.selectedTab); push(); });
     tabContainer.addEventListener("TabAttrModified", ({ target, detail }) => {
       if (detail.changed.includes("image") && !(more(target).renames > 5)) favicon(target);

@@ -10,9 +10,9 @@ const MINUTE = 60000, OFTEN = 180 * MINUTE, SOON = 15 * MINUTE, AUTO = "velm.upd
 const fixed = (name) => Services.prefs.getDefaultBranch("velm.update.").getStringPref(name, "");
 const program = Services.dirsvc.get("GreD", Ci.nsIFile).path, root = PathUtils.parent(program);
 const NEXT = PathUtils.join(root, "program-next"), OLD = PathUtils.join(root, "program-old"), PART = PathUtils.join(root, "program-part"), HELPER = PathUtils.join(root, "velm-update.cmd");
-// Only names inside this folder are used, so the letters of the path do not matter.
+// Only names inside this folder are used, so the letters of the path do not matter. "call" and not "start": for a .cmd that opens a terminal of its own, which stays on the screen.
 const SWAP = ["@echo off", 'cd /d "%~dp0"', "set n=0", "if not exist program-next\\velm.json exit /b 1", "if exist program-old rd /s /q program-old", ":wait", "ren program program-old 2>nul && goto swap", "set /a n+=1", "if %n% geq 90 exit /b 1", "ping -n 2 127.0.0.1 >nul", "goto wait",
-  ":swap", "ren program-next program || ren program-old program", 'if "%1"=="start" start "" "%~dp0Velm.cmd"', ""].join("\r\n");
+  ":swap", "ren program-next program || ren program-old program", 'if "%1"=="start" call "%~dp0Velm.cmd"', ""].join("\r\n");
 
 let started = false, own = null, work = null, again = false, next = 0;
 let now = { state: "", version: "", done: 0, fresh: "" }; // "", "loading", "ready", "failed", "latest": looked by hand, nothing newer. fresh: the name of this version when it has just been put in

@@ -5,7 +5,7 @@ file, You can obtain one at http://mozilla.org/MPL/2.0/. -->
 <html lang="ru">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src chrome:; style-src chrome: 'unsafe-inline'; img-src chrome: data: page-icon: moz-remote-image: blob:; object-src 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src chrome:; style-src chrome: 'unsafe-inline'; img-src chrome: moz-extension: data: page-icon: moz-remote-image: blob:; object-src 'none'">
 <meta name="color-scheme" content="light dark">
 <title>Velm</title>
 <link rel="stylesheet" href="ui.css">
@@ -234,37 +234,68 @@ file, You can obtain one at http://mozilla.org/MPL/2.0/. -->
     <input id="find" spellcheck="false" autocomplete="off">
     <div id="list"></div>
     <div id="settings">
-      <div class="line"><span>Язык</span><button id="language" aria-label="Язык" aria-haspopup="listbox" aria-expanded="false"><span></span><svg><use href="#dn"/></svg></button></div>
-      <div class="line"><span>Тема</span><div class="seg" role="radiogroup" aria-label="Тема"><button role="radio" data-set="theme" data-value="system">Как в системе</button><button role="radio" data-set="theme" data-value="light">Светлая</button><button role="radio" data-set="theme" data-value="dark">Тёмная</button></div></div>
-      <div class="line only-light"><span>Цвет светлой темы</span><div class="swatches" role="radiogroup" aria-label="Цвет светлой темы"><button role="radio" class="sw-auto" data-set="accentLight" data-value="auto" aria-label="Под цвет сайта" title="Под цвет сайта"></button><button role="radio" class="sw-mint" data-set="accentLight" data-value="mint" aria-label="Мята" title="Мята"></button><button role="radio" class="sw-sea" data-set="accentLight" data-value="sea" aria-label="Море" title="Море"></button><button role="radio" class="sw-sky" data-set="accentLight" data-value="sky" aria-label="Небо" title="Небо"></button><button role="radio" class="sw-lavender" data-set="accentLight" data-value="lavender" aria-label="Лаванда" title="Лаванда"></button><button role="radio" class="sw-rose" data-set="accentLight" data-value="rose" aria-label="Роза" title="Роза"></button><button role="radio" class="sw-peach" data-set="accentLight" data-value="peach" aria-label="Персик" title="Персик"></button><button role="radio" class="sw-sand" data-set="accentLight" data-value="sand" aria-label="Песок" title="Песок"></button><button role="radio" class="sw-graphite" data-set="accentLight" data-value="graphite" aria-label="Графит" title="Графит"></button></div></div>
-      <div class="line only-dark"><span>Цвет тёмной темы</span><div class="swatches" role="radiogroup" aria-label="Цвет тёмной темы"><button role="radio" class="sw-auto" data-set="accentDark" data-value="auto" aria-label="Под цвет сайта" title="Под цвет сайта"></button><button role="radio" class="sw-mint" data-set="accentDark" data-value="mint" aria-label="Мята" title="Мята"></button><button role="radio" class="sw-sea" data-set="accentDark" data-value="sea" aria-label="Море" title="Море"></button><button role="radio" class="sw-sky" data-set="accentDark" data-value="sky" aria-label="Небо" title="Небо"></button><button role="radio" class="sw-lavender" data-set="accentDark" data-value="lavender" aria-label="Лаванда" title="Лаванда"></button><button role="radio" class="sw-rose" data-set="accentDark" data-value="rose" aria-label="Роза" title="Роза"></button><button role="radio" class="sw-peach" data-set="accentDark" data-value="peach" aria-label="Персик" title="Персик"></button><button role="radio" class="sw-sand" data-set="accentDark" data-value="sand" aria-label="Песок" title="Песок"></button><button role="radio" class="sw-graphite" data-set="accentDark" data-value="graphite" aria-label="Графит" title="Графит"></button></div></div>
-      <div class="line"><span>Поисковик</span><div class="seg" role="radiogroup" aria-label="Поисковик"><button role="radio" data-set="engine" data-value="duckduckgo">DuckDuckGo</button><button role="radio" data-set="engine" data-value="google">Google</button></div></div>
-      <div class="line"><span>Вкладки</span><div class="seg" role="radiogroup" aria-label="Вкладки"><button role="radio" data-set="layout" data-value="side">Сбоку</button><button role="radio" data-set="layout" data-value="top">Сверху</button><button role="radio" data-set="layout" data-value="none">Без панелей</button></div></div>
-      <div class="line"><span>Отметки вкладок</span><div class="seg" role="radiogroup" aria-label="Отметки вкладок"><button role="radio" data-set="mark" data-value="icons">Значки сайтов</button><button role="radio" data-set="mark" data-value="dots">Точки</button></div></div>
-      <div class="line home" hidden><span>Основной браузер<small></small></span><button class="plain" data-cmd="main">Сделать основным</button><svg><use href="#done"/></svg></div>
-      <button class="line" role="switch" data-set="keep"><span>Открывать прошлые вкладки<small>При запуске Velm. Иначе он начинает с чистой новой вкладки</small></span><span class="switch"><i></i></span></button>
-      <button class="line only-side" role="switch" data-set="narrow"><span>Узкая полоска вкладок<small>Ширину можно менять и мышью: потяните край панели</small></span><span class="switch"><i></i></span></button>
-      <button class="line only-narrow" role="switch" data-set="peek"><span>Раскрывать полоску под курсором<small>Иначе рядом со значком видна карточка с названием</small></span><span class="switch"><i></i></span></button>
-      <div class="line"><span>Фон<small>Картинка остаётся на этом компьютере</small></span><span class="links"><button class="plain" id="wall-off" data-cmd="wallpaperOff">Убрать фон</button><button class="plain" data-cmd="wallpaper">Выбрать картинку</button></span></div>
-      <button class="line" role="switch" data-set="pet"><span>Росток на новой вкладке<small>Малыш на строке поиска: читает, рыбачит, слушает с вами музыку</small></span><span class="switch"><i></i></span></button>
-      <div class="line"><span>Быстрые кнопки<small>В островке. Если вкладки сбоку или сверху — рядом с ними</small></span><div class="picks" role="group" aria-label="Быстрые кнопки"></div></div>
-      <button class="line" role="switch" data-set="motion"><span>Анимации<small>Без них всё открывается мгновенно</small></span><span class="switch"><i></i></span></button>
-      <button class="line" role="switch" data-set="pass"><span>Плавный переход между страницами<small>Пока медленная страница загружается, старая мягко размывается</small></span><span class="switch"><i></i></span></button>
-      <button class="line" role="switch" data-set="live"><span>Живой островок<small>Музыка из других вкладок и загрузки внизу окна</small></span><span class="switch"><i></i></span></button>
-      <button class="line" role="switch" data-set="google"><span>Сервисы Google<small>Кнопка вверху: Почта, Диск и другие</small></span><span class="switch"><i></i></span></button>
-      <button class="line" role="switch" data-set="ai"><span>ИИ-помощники<small>Кнопка вверху: ChatGPT, Claude и другие</small></span><span class="switch"><i></i></span></button>
-      <button class="line" role="switch" data-set="hints"><span>Подсказки поисковика<small>Он получает буквы, которые вы вводите в поиск</small></span><span class="switch"><i></i></span></button>
-      <button class="line" role="switch" data-set="shield"><span>Защита<small>Прячет рекламу и трекеры</small></span><span class="switch"><i></i></span></button>
-      <button class="line" role="switch" data-set="dark"><span>Затемнять сайты<small>Для сайтов, у которых нет своей тёмной темы</small></span><span class="switch"><i></i></span></button>
-      <div class="line" id="folder"><span>Папка для файлов<small></small></span><span class="links"><button class="plain" id="folder-off" data-cmd="folderOff">Обычная</button><button class="plain" data-cmd="folder">Выбрать папку</button></span></div>
-      <button class="line" role="switch" data-set="ask"><span>Спрашивать, куда сохранять файл<small>Иначе всё попадает в папку, выбранную выше</small></span><span class="switch"><i></i></span></button>
-      <button class="line" role="switch" id="own-voice" data-cmd="ownVoice"><span>Распознавать голос на этом компьютере<small></small></span><span class="switch"><i></i></span></button>
-      <button class="line" data-cmd="visit-settings"><span>Дополнительные настройки<small>Пароли, разрешения сайтов, прокси</small></span></button>
-      <button class="line" data-cmd="popup" data-value="welcome"><span>Экран приветствия<small>Быстрая настройка и перенос из других браузеров</small></span></button>
-      <button class="line talk" data-cmd="popup" data-value="feedback"><span>Оставить отзыв<small>Что понравилось, что сломалось, чего не хватает</small></span></button>
-      <button class="line" data-section="keys"><span>Горячие клавиши</span><kbd>F1</kbd></button>
-      <button class="line" id="renew-auto" role="switch" data-set="renew" hidden><span>Обновлять Velm автоматически<small>Новая версия ставится, когда Velm закрыт</small></span><span class="switch"><i></i></span></button>
-      <div class="line"><span>О Velm<small id="version"></small></span><span class="links"><button class="plain" id="renew-now" data-cmd="renew" hidden></button><button class="plain" data-section="privacy">Приватность</button><button class="plain" data-section="licences">Лицензии</button></span></div>
+      <div class="view" role="group" aria-label="Окно Velm. Нажмите на то, что хотите настроить">
+        <button class="v-back" data-chapter="look" aria-label="Вид" title="Вид"></button>
+        <button class="v-page" data-chapter="home" aria-label="Новая вкладка" title="Новая вкладка"><canvas width="900" height="300" hidden></canvas></button>
+        <button class="v-tabs" data-chapter="tabs" aria-label="Вкладки" title="Вкладки"><i><b></b></i><i><b></b></i><i><b></b></i></button>
+        <button class="v-tools" data-chapter="isle" aria-label="Островок" title="Островок"><svg class="g"><use href="#google"/></svg><svg class="a"><use href="#spark"/></svg></button>
+        <button class="v-guard" data-chapter="find" aria-label="Поиск и защита" title="Поиск и защита"><svg><use href="#shield"/></svg></button>
+        <svg class="sprout" viewBox="0 0 72 62" aria-hidden="true"><g class="s-all"><path class="pet-l1" d="M24.8 8.9c5.75 1.15 8.05 6.9 9.2 16.1C28.25 22.7 24.8 16.95 24.8 8.9Z"/><path class="pet-l2" d="M46.2 8.9c-1.15 6.9-3.45 11.5-9.5 15.5C36.7 16.95 40.45 11.2 46.2 8.9Z"/><path class="pet-b" d="M17 40c0-12 7-18 19-18s19 6 19 18c0 9-4 12-19 12s-19-3-19-12Z"/><ellipse cx="24.5" cy="43" rx="3" ry="1.8" class="pet-cheek"/><ellipse cx="47.5" cy="43" rx="3" ry="1.8" class="pet-cheek"/><g class="s-eyes"><rect x="27" y="33" width="4.6" height="8" rx="2.3"/><rect x="40.4" y="33" width="4.6" height="8" rx="2.3"/></g><ellipse class="s-mouth" cx="36" cy="44.5" rx="3.6" ry="4"/></g><g class="s-shield"><path d="M36 27c4.500 3 8.500 4 12.500 4 0 11-3 18-12.500 22-9.500-4-12.500-11-12.500-22 4 0 8-1 12.500-4Z"/><path d="m30.500 40 4 4 7.500-8"/></g></svg>
+        <button class="v-field" data-chapter="find" aria-label="Поиск и защита" title="Поиск и защита"><svg><use href="#lens"/></svg><span></span></button>
+        <button class="v-isle" data-chapter="isle" aria-label="Островок" title="Островок"><b></b></button>
+        <button class="v-files" data-chapter="files" aria-label="Файлы" title="Файлы"><svg><use href="#down"/></svg></button>
+      </div>
+      <div class="chapters"><button data-chapter="look">Вид</button><button data-chapter="tabs">Вкладки</button><button data-chapter="home">Новая вкладка</button><button data-chapter="find">Поиск и защита</button><button data-chapter="isle">Островок</button><button data-chapter="files">Файлы</button><button data-chapter="velm">О Velm</button></div>
+      <div class="lines">
+      <section data-part="look"><h3>Вид</h3>
+        <div class="line" data-also="ночь темная светлая темна світла night dark light dunkel hell oscuro claro sombre clair ciemny jasny"><span>Тема</span><div class="seg" role="radiogroup" aria-label="Тема"><button role="radio" data-set="theme" data-value="system">Как в системе</button><button role="radio" data-set="theme" data-value="light">Светлая</button><button role="radio" data-set="theme" data-value="dark">Тёмная</button></div></div>
+        <div class="line only-light" data-also="палитра акцент color colour farbe couleur kolor палітра"><span>Цвет светлой темы</span><div class="swatches" role="radiogroup" aria-label="Цвет светлой темы"><button role="radio" class="sw-auto" data-set="accentLight" data-value="auto" aria-label="Под цвет сайта" title="Под цвет сайта"></button><button role="radio" class="sw-mint" data-set="accentLight" data-value="mint" aria-label="Мята" title="Мята"></button><button role="radio" class="sw-sea" data-set="accentLight" data-value="sea" aria-label="Море" title="Море"></button><button role="radio" class="sw-sky" data-set="accentLight" data-value="sky" aria-label="Небо" title="Небо"></button><button role="radio" class="sw-lavender" data-set="accentLight" data-value="lavender" aria-label="Лаванда" title="Лаванда"></button><button role="radio" class="sw-rose" data-set="accentLight" data-value="rose" aria-label="Роза" title="Роза"></button><button role="radio" class="sw-peach" data-set="accentLight" data-value="peach" aria-label="Персик" title="Персик"></button><button role="radio" class="sw-sand" data-set="accentLight" data-value="sand" aria-label="Песок" title="Песок"></button><button role="radio" class="sw-graphite" data-set="accentLight" data-value="graphite" aria-label="Графит" title="Графит"></button></div></div>
+        <div class="line only-dark" data-also="палитра акцент color colour farbe couleur kolor палітра"><span>Цвет тёмной темы</span><div class="swatches" role="radiogroup" aria-label="Цвет тёмной темы"><button role="radio" class="sw-auto" data-set="accentDark" data-value="auto" aria-label="Под цвет сайта" title="Под цвет сайта"></button><button role="radio" class="sw-mint" data-set="accentDark" data-value="mint" aria-label="Мята" title="Мята"></button><button role="radio" class="sw-sea" data-set="accentDark" data-value="sea" aria-label="Море" title="Море"></button><button role="radio" class="sw-sky" data-set="accentDark" data-value="sky" aria-label="Небо" title="Небо"></button><button role="radio" class="sw-lavender" data-set="accentDark" data-value="lavender" aria-label="Лаванда" title="Лаванда"></button><button role="radio" class="sw-rose" data-set="accentDark" data-value="rose" aria-label="Роза" title="Роза"></button><button role="radio" class="sw-peach" data-set="accentDark" data-value="peach" aria-label="Персик" title="Персик"></button><button role="radio" class="sw-sand" data-set="accentDark" data-value="sand" aria-label="Песок" title="Песок"></button><button role="radio" class="sw-graphite" data-set="accentDark" data-value="graphite" aria-label="Графит" title="Графит"></button></div></div>
+        <div class="sets" data-also="режим профиль preset быстро тормозит fast slow langsam lento lent wolny"><span>Готовые наборы<small>Меняют сразу несколько настроек. Тема и цвета остаются вашими</small></span><div><button data-preset="calm" aria-pressed="false"><b>Спокойный</b><small>Ничего не отвлекает</small></button><button data-preset="least" aria-pressed="false"><b>Минимум</b><small>Без панелей и лишних кнопок</small></button><button data-preset="weak" aria-pressed="false"><b>Для слабого ПК</b><small>Без анимаций и Ростка</small></button><button data-preset="full" aria-pressed="false"><b>Всё включено</b><small>Все кнопки и помощники</small></button></div><button class="plain" data-preset="back" hidden>Вернуть как было</button></div>
+        <div class="line" data-also="language sprache idioma langue język мова"><span>Язык</span><button id="language" aria-label="Язык" aria-haspopup="listbox" aria-expanded="false"><span></span><svg><use href="#dn"/></svg></button></div>
+        <button class="line" data-also="движение плавность тормозит motion speed bewegung" role="switch" data-set="motion"><span>Анимации<small>Без них всё открывается мгновенно</small></span><span class="switch"><i></i></span></button>
+        <button class="line" data-also="размытие blur загрузка" role="switch" data-set="pass"><span>Плавный переход между страницами<small>Пока медленная страница загружается, старая мягко размывается</small></span><span class="switch"><i></i></span></button>
+        <button class="line" data-also="темная ночь dark night глаза" role="switch" data-set="dark"><span>Затемнять сайты<small>Для сайтов, у которых нет своей тёмной темы</small></span><span class="switch"><i></i></span></button>
+      </section>
+      <section data-part="tabs"><h3>Вкладки</h3>
+        <div class="line" data-also="панель сбоку сверху sidebar panel layout"><span>Вкладки</span><div class="seg" role="radiogroup" aria-label="Вкладки"><button role="radio" data-set="layout" data-value="side">Сбоку</button><button role="radio" data-set="layout" data-value="top">Сверху</button><button role="radio" data-set="layout" data-value="none">Без панелей</button></div></div>
+        <div class="line" data-also="иконки favicon icons"><span>Отметки вкладок</span><div class="seg" role="radiogroup" aria-label="Отметки вкладок"><button role="radio" data-set="mark" data-value="icons">Значки сайтов</button><button role="radio" data-set="mark" data-value="dots">Точки</button></div></div>
+        <button class="line" data-also="сессия восстановить session restore" role="switch" data-set="keep"><span>Открывать прошлые вкладки<small>При запуске Velm. Иначе он начинает с чистой новой вкладки</small></span><span class="switch"><i></i></span></button>
+        <button class="line only-side" data-also="ширина сжать compact width" role="switch" data-set="narrow"><span>Узкая полоска вкладок<small>Ширину можно менять и мышью: потяните край панели</small></span><span class="switch"><i></i></span></button>
+        <button class="line only-narrow" data-also="наведение hover" role="switch" data-set="peek"><span>Раскрывать полоску под курсором<small>Иначе рядом со значком видна карточка с названием</small></span><span class="switch"><i></i></span></button>
+      </section>
+      <section data-part="home"><h3>Новая вкладка</h3>
+        <div class="line" data-also="обои картинка wallpaper background hintergrund fondo fond tapeta шпалери"><span>Фон<small>Картинка остаётся на этом компьютере</small></span><span class="links"><button class="plain" id="wall-off" data-cmd="wallpaperOff">Убрать фон</button><button class="plain" data-cmd="wallpaper">Выбрать картинку</button></span></div>
+        <button class="line" data-also="маскот питомец mascot pet" role="switch" data-set="pet"><span>Росток на новой вкладке<small>Малыш на строке поиска: читает, рыбачит, слушает с вами музыку</small></span><span class="switch"><i></i></span></button>
+      </section>
+      <section data-part="find"><h3>Поиск и защита</h3>
+        <div class="line" data-also="гугл яндекс search engine suche"><span>Поисковик</span><div class="seg" role="radiogroup" aria-label="Поисковик"><button role="radio" data-set="engine" data-value="duckduckgo">DuckDuckGo</button><button role="radio" data-set="engine" data-value="google">Google</button></div></div>
+        <button class="line" data-also="автодополнение suggestions" role="switch" data-set="hints"><span>Подсказки поисковика<small>Он получает буквы, которые вы вводите в поиск</small></span><span class="switch"><i></i></span></button>
+        <button class="line" data-also="реклама баннеры трекеры adblock ads werbung anuncios pub reklamy" role="switch" data-set="shield"><span>Защита<small>Прячет рекламу и трекеры</small></span><span class="switch"><i></i></span></button>
+        <button class="line" data-also="микрофон речь voice speech mikrofon" role="switch" id="own-voice" data-cmd="ownVoice"><span>Распознавать голос на этом компьютере<small></small></span><span class="switch"><i></i></span></button>
+        <button class="line" data-also="пароль автозаполнение password passwort прокси proxy vpn камера" data-cmd="visit-settings"><span>Дополнительные настройки<small>Пароли, разрешения сайтов, прокси</small></span></button>
+      </section>
+      <section data-part="isle"><h3>Островок</h3>
+        <button class="line" data-also="музыка music плеер" role="switch" data-set="live"><span>Живой островок<small>Музыка из других вкладок и загрузки внизу окна</small></span><span class="switch"><i></i></span></button>
+        <div class="line" data-also="панель кнопки buttons"><span>Быстрые кнопки<small>В островке. Если вкладки сбоку или сверху — рядом с ними</small></span><div class="picks" role="group" aria-label="Быстрые кнопки"></div></div>
+        <button class="line" data-also="гугл почта gmail" role="switch" data-set="google"><span>Сервисы Google<small>Кнопка вверху: Почта, Диск и другие</small></span><span class="switch"><i></i></span></button>
+        <button class="line" data-also="нейросеть chatgpt claude ии ai" role="switch" data-set="ai"><span>ИИ-помощники<small>Кнопка вверху: ChatGPT, Claude и другие</small></span><span class="switch"><i></i></span></button>
+      </section>
+      <section data-part="files"><h3>Файлы</h3>
+        <div class="line" data-also="загрузки скачать диск downloads herunterladen descargas" id="folder"><span>Папка для файлов<small></small></span><span class="links"><button class="plain" id="folder-off" data-cmd="folderOff">Обычная</button><button class="plain" data-cmd="folder">Выбрать папку</button></span></div>
+        <button class="line" data-also="загрузки скачать downloads" role="switch" data-set="ask"><span>Спрашивать, куда сохранять файл<small>Иначе всё попадает в папку, выбранную выше</small></span><span class="switch"><i></i></span></button>
+        <button class="line" data-also="импорт chrome firefox edge opera import закладки пароли" data-section="import"><span>Перенести из другого браузера</span></button>
+      </section>
+      <section data-part="velm"><h3>О Velm</h3>
+        <div class="line home" data-also="по умолчанию default" hidden><span>Основной браузер<small></small></span><button class="plain" data-cmd="main">Сделать основным</button><svg><use href="#done"/></svg></div>
+        <button class="line" data-also="обновление update" id="renew-auto" role="switch" data-set="renew" hidden><span>Обновлять Velm автоматически<small>Новая версия ставится, когда Velm закрыт</small></span><span class="switch"><i></i></span></button>
+        <div class="line" data-also="версия обновление version update приватность лицензии"><span>О Velm<small id="version"></small></span><span class="links"><button class="plain" id="renew-now" data-cmd="renew" hidden></button><button class="plain" data-section="privacy">Приватность</button><button class="plain" data-section="licences">Лицензии</button></span></div>
+        <button class="line" data-also="клавиатура shortcuts hotkeys" data-section="keys"><span>Горячие клавиши</span><kbd>F1</kbd></button>
+        <button class="line" data-also="начало welcome" data-cmd="popup" data-value="welcome"><span>Экран приветствия<small>Быстрая настройка и перенос из других браузеров</small></span></button>
+        <button class="line talk" data-also="ошибка идея поддержка bug support" data-cmd="popup" data-value="feedback"><span>Оставить отзыв<small>Что понравилось, что сломалось, чего не хватает</small></span></button>
+      </section>
+      <p class="nothing" hidden>Ничего не нашлось. Попробуйте другое слово.</p>
+      </div>
     </div>
     <div id="languages" role="listbox" aria-label="Язык" hidden></div>
     <footer><button id="wipe">Очистить историю</button><button id="bring-marks">Перенести из другого браузера</button></footer>
@@ -317,6 +348,12 @@ file, You can obtain one at http://mozilla.org/MPL/2.0/. -->
     <button id="translate-go" data-cmd="translate"></button>
     <button id="translate-always" role="switch" data-cmd="translateAlways"><span></span><span class="switch"><i></i></span></button>
   </div>
+  <div class="card addons" role="dialog" aria-label="Расширения" hidden>
+    <div id="addon-list"></div>
+    <hr>
+    <div class="feet"><button data-cmd="addonsPage"><svg><use href="#gear"/></svg><span>Все расширения</span></button><button data-cmd="moreAddons"><svg><use href="#plus"/></svg><span>Найти новые</span></button></div>
+  </div>
+
   <div class="card guard" role="dialog" aria-label="Защита" hidden>
     <button role="switch" id="switch" data-cmd="shield">Защита<span class="switch"><i></i></span></button>
     <button role="switch" id="switch-here" data-cmd="shieldHere">На этом сайте<span class="switch"><i></i></span></button>
@@ -333,6 +370,7 @@ file, You can obtain one at http://mozilla.org/MPL/2.0/. -->
 <script src="apps.js"></script>
 <script src="motion.js"></script>
 <script src="pet.js"></script>
+<script src="settings.js"></script>
 <script src="ui.js"></script>
 </body>
 </html>

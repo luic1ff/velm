@@ -31,6 +31,20 @@ Windows откроет свои настройки, выберите в них V
 Малыш на строке поиска: читает, рыбачит, слушает с вами музыку|Малюк на рядку пошуку: читає, рибалить, слухає з вами музику|A little one on the search field: reads, fishes, listens to music with you|Ein Kleiner auf dem Suchfeld: liest, angelt, hört mit Ihnen Musik|Un pequeño sobre el campo de búsqueda: lee, pesca y escucha música con usted|Un petit sur le champ de recherche : il lit, pêche, écoute la musique avec vous|Maluch na polu wyszukiwania: czyta, łowi ryby, słucha z tobą muzyki
 Открывать прошлые вкладки|Відкривати минулі вкладки|Open the tabs of the last time|Tabs vom letzten Mal öffnen|Abrir las pestañas de la última vez|Rouvrir les onglets de la dernière fois|Otwieraj karty z ostatniego razu
 При запуске Velm. Иначе он начинает с чистой новой вкладки|Під час запуску Velm. Інакше він починає з чистої нової вкладки|When Velm starts. Otherwise it begins with a clean new tab|Beim Start von Velm. Sonst beginnt er mit einem leeren neuen Tab|Al iniciar Velm. Si no, empieza con una pestaña nueva limpia|Au démarrage de Velm. Sinon, il commence par un nouvel onglet vide|Po uruchomieniu Velm. W przeciwnym razie zaczyna od czystej nowej karty
+Все расширения|Усі розширення|All extensions|Alle Erweiterungen|Todas las extensiones|Toutes les extensions|Wszystkie rozszerzenia
+Найти новые|Знайти нові|Find new ones|Neue finden|Buscar nuevas|En trouver|Znajdź nowe
+Работает на этой странице|Працює на цій сторінці|Works on this page|Aktiv auf dieser Seite|Funciona en esta página|Actif sur cette page|Działa na tej stronie
+Включится по нажатию|Увімкнеться після натискання|Turns on when pressed|Startet beim Anklicken|Se activa al pulsar|S’active d’un clic|Włączy się po kliknięciu
+Разрешено до закрытия страницы|Дозволено до закриття сторінки|Allowed until the page is closed|Erlaubt, bis die Seite geschlossen wird|Permitido hasta cerrar la página|Autorisé jusqu’à la fermeture de la page|Dozwolone do zamknięcia strony
+На этой странице не нужно|На цій сторінці не потрібне|Not needed on this page|Auf dieser Seite nicht nötig|No hace falta en esta página|Inutile sur cette page|Na tej stronie niepotrzebne
+Запрещено на этом сайте|Заборонено на цьому сайті|Not allowed on this site|Auf dieser Website nicht erlaubt|No permitido en este sitio|Interdit sur ce site|Niedozwolone na tej stronie
+Сейчас выключено|Зараз вимкнено|Off at the moment|Gerade ausgeschaltet|Ahora está desactivada|Désactivée pour l’instant|Teraz wyłączone
+Действия|Дії|Actions|Aktionen|Acciones|Actions|Działania
+На этом сайте только по нажатию|На цьому сайті лише після натискання|On this site only when pressed|Auf dieser Website nur beim Anklicken|En este sitio solo al pulsar|Sur ce site, seulement d’un clic|Na tej stronie tylko po kliknięciu
+Всегда разрешать на этом сайте|Завжди дозволяти на цьому сайті|Always allow on this site|Auf dieser Website immer erlauben|Permitir siempre en este sitio|Toujours autoriser sur ce site|Zawsze zezwalaj na tej stronie
+Настройки расширения|Налаштування розширення|Settings of the extension|Einstellungen der Erweiterung|Ajustes de la extensión|Réglages de l’extension|Ustawienia rozszerzenia
+Подробнее о расширении|Докладніше про розширення|More about the extension|Mehr über die Erweiterung|Más sobre la extensión|En savoir plus sur l’extension|Więcej o rozszerzeniu
+Удалить расширение|Видалити розширення|Remove the extension|Erweiterung entfernen|Quitar la extensión|Supprimer l’extension|Usuń rozszerzenie
 Расширения|Розширення|Extensions|Erweiterungen|Extensiones|Extensions|Rozszerzenia
 Дополнительные настройки|Додаткові налаштування|More settings|Weitere Einstellungen|Más ajustes|Autres réglages|Więcej ustawień
 Пароли, разрешения сайтов, прокси|Паролі, дозволи сайтів, проксі|Passwords, site permissions, proxy|Passwörter, Website-Berechtigungen, Proxy|Contraseñas, permisos de sitios, proxy|Mots de passe, autorisations des sites, proxy|Hasła, uprawnienia stron, proxy
@@ -158,6 +172,25 @@ Velm скопирует выбранное к себе. В другом брау
 Отменить (Esc)|Скасувати (Esc)|Cancel (Esc)|Abbrechen (Esc)|Cancelar (Esc)|Annuler (Échap)|Anuluj (Esc)
 Вкладки|Вкладки|Tabs|Tabs|Pestañas|Onglets|Karty
 Поменять экраны местами|Поміняти екрани місцями|Swap the screens|Bildschirme tauschen|Intercambiar las pantallas|Échanger les écrans|Zamień ekrany miejscami
+Вид|Вигляд|Look|Aussehen|Aspecto|Apparence|Wygląd
+Поиск и защита|Пошук і захист|Search and protection|Suche und Schutz|Búsqueda y protección|Recherche et protection|Szukanie i ochrona
+Островок|Острівець|Island|Insel|Isla|Îlot|Wysepka
+Файлы|Файли|Files|Dateien|Archivos|Fichiers|Pliki
+Настройки вкладок|Налаштування вкладок|Tab settings|Tab-Einstellungen|Ajustes de pestañas|Réglages des onglets|Ustawienia kart
+Найти настройку: тема, реклама, папка…|Знайти налаштування: тема, реклама, папка…|Find a setting: theme, ads, folder…|Einstellung suchen: Design, Werbung, Ordner …|Buscar un ajuste: tema, anuncios, carpeta…|Trouver un réglage : thème, publicité, dossier…|Znajdź ustawienie: motyw, reklamy, folder…
+Ничего не нашлось. Попробуйте другое слово.|Нічого не знайшлося. Спробуйте інше слово.|Nothing found. Try another word.|Nichts gefunden. Versuchen Sie ein anderes Wort.|No se encontró nada. Prueba con otra palabra.|Rien trouvé. Essayez un autre mot.|Nic nie znaleziono. Spróbuj innego słowa.
+Окно Velm. Нажмите на то, что хотите настроить|Вікно Velm. Натисніть на те, що хочете налаштувати|The Velm window. Press what you want to set up|Das Velm-Fenster. Klicken Sie auf das, was Sie einstellen möchten|La ventana de Velm. Pulsa lo que quieras ajustar|La fenêtre de Velm. Cliquez sur ce que vous voulez régler|Okno Velm. Kliknij to, co chcesz ustawić
+Готовые наборы|Готові набори|Ready sets|Fertige Sets|Conjuntos listos|Ensembles prêts|Gotowe zestawy
+Меняют сразу несколько настроек. Тема и цвета остаются вашими|Змінюють одразу кілька налаштувань. Тема й кольори лишаються вашими|They change several settings at once. The theme and colours stay yours|Ändern mehrere Einstellungen auf einmal. Design und Farben bleiben Ihre|Cambian varios ajustes a la vez. El tema y los colores no se tocan|Changent plusieurs réglages à la fois. Le thème et les couleurs restent les vôtres|Zmieniają kilka ustawień naraz. Motyw i kolory zostają twoje
+Спокойный|Спокійний|Calm|Ruhig|Tranquilo|Calme|Spokojny
+Ничего не отвлекает|Нічого не відволікає|Nothing distracts|Nichts lenkt ab|Nada distrae|Rien ne distrait|Nic nie rozprasza
+Минимум|Мінімум|Minimal|Minimal|Mínimo|Minimum|Minimum
+Без панелей и лишних кнопок|Без панелей і зайвих кнопок|No panels, no extra buttons|Ohne Leisten und Extra-Tasten|Sin paneles ni botones de más|Sans panneaux ni boutons en trop|Bez paneli i zbędnych przycisków
+Для слабого ПК|Для слабкого ПК|For a slow PC|Für langsame PCs|Para un PC lento|Pour un PC lent|Dla słabego PC
+Без анимаций и Ростка|Без анімацій і Ростка|No animations, no Rostok|Ohne Animationen und Rostok|Sin animaciones ni Rostok|Sans animations ni Rostok|Bez animacji i Rostoka
+Всё включено|Усе ввімкнено|Everything on|Alles an|Todo activado|Tout activé|Wszystko włączone
+Все кнопки и помощники|Усі кнопки й помічники|All buttons and helpers|Alle Tasten und Helfer|Todos los botones y ayudas|Tous les boutons et aides|Wszystkie przyciski i pomocnicy
+Вернуть как было|Повернути як було|Put it back|Zurücksetzen wie vorher|Dejar como estaba|Remettre comme avant|Przywróć jak było
 `.trim().split("\n")) {
   const row = line.split("|");
   VelmLang.words.set(row[0], row);

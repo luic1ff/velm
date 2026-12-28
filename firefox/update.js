@@ -71,6 +71,9 @@ function stop(code) { shut(); process.exit(code); }
   for (let i = 0; i < 60 && again < 3; i++) { await sleep(500); again = Number(mine('Measure-Object | Select-Object -ExpandProperty Count')); }
   ok('и открылась снова сама', again >= 3, again + ' процессов');
   await sleep(6000);
+  // Up to beta 14 a window of the command line stayed open. The script of the old build did it, so for such a build (OLD=1) this is only told.
+  const left = execFileSync('powershell', ['-NoProfile', '-Command', `@(Get-CimInstance Win32_Process -Filter "Name='cmd.exe'" | Where-Object { $_.CommandLine -like '*${root}*' }).Count`], { encoding: 'utf8' }).trim();
+  if (process.env.OLD) console.log('    окон командной строки: ' + left); else ok('окно командной строки не осталось', left === '0', left);
   shut(); // on a hidden desktop a window cannot be asked to close
   await sleep(1500);
   run = await open();

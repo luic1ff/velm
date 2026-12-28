@@ -5,7 +5,9 @@ const NOT_STARTED = ['Normandy', 'AboutHomeStartupCache', 'AccountsGlue', 'LinkP
   'CaptchaDetectionPingUtils', 'IPProtectionActivator', 'SearchWidgetTracker', 'WidgetManager', 'TabGroupsToolbarButton', 'GenAI', 'QuickSuggest', 'QuickActionsLoaderMessaging', 'UrlbarSearchTermsPersistence',
   'SERPCategorization', 'ContentRelevancyManager', 'WebPushTargeting', 'DefaultAgentScheduler', 'DefaultLaunchOnLogin', 'StartupTelemetry', 'ASRouterNewTabHook', 'Interactions', 'PageDataService',
   'UrlbarProviderSearchTips', 'ActionsProviderContextualSearch',
-  'AboutNewTab', 'AboutNewTabResourceMapping', 'AIWindow', 'MonitorAgent', 'FxaSignedInWatcher', 'TabNotesController', 'ProfileMetrics', 'SearchSERPTelemetry', 'NewTabUtils'];
+  'AboutNewTab', 'AboutNewTabResourceMapping', 'AIWindow', 'MonitorAgent', 'FxaSignedInWatcher', 'TabNotesController', 'ProfileMetrics', 'SearchSERPTelemetry', 'NewTabUtils',
+  // The colour of the buttons on the bars of Firefox, which are hidden; and its list for the taskbar, gathered from the history every few minutes: Windows does not show it for Velm.
+  'ToolbarIconColor', 'WinTaskbarJumpList'];
 
 // *.manifest: lines "category <when> <file> <Name.method>".
 exports.manifest = (text) => {
@@ -77,7 +79,8 @@ const FILES = {
   // And the list of other programs' libraries inside the browser, which was made for the same reports.
   // Its offer to become the default browser and the button of its greeting bring the same messages in again, with the experiments of Mozilla.
   'BrowserGlue.sys.mjs': (text) => [['ASRouterNewTabHook.createInstance', 'no messages from Mozilla'], ['unblock-untrusted-modules-thread', 'no list of libraries for reports'],
-    ['BrowserGlue._maybeShowDefaultBrowserPrompt', 'no offer to become the default browser'], ['AWToolbarButton.SetupButton', 'no button of the greeting of Firefox'], ['_addBreachAlertsPrefObserver', 'no alerts about leaks, they are switched off']]
+    ['BrowserGlue._maybeShowDefaultBrowserPrompt', 'no offer to become the default browser'], ['AWToolbarButton.SetupButton', 'no button of the greeting of Firefox'], ['_addBreachAlertsPrefObserver', 'no alerts about leaks, they are switched off'],
+    ['BrowserGlue._monitorScreenshotsPref', 'the picture of a page is its own']]
     .reduce((all, [name, why]) => cut(all, '{\n        name: "' + name + '",', '\n      },', why), cut(cut(text, 'lazy.SearchSERPTelemetry.', 'init();', 'nobody counts searches'), 'lazy.Interactions.init();', 'lazy.PageDataService.init();', 'nobody studies how pages are read')),
   'PageActions.sys.mjs': (text) => cut(text, 'lazy.setTimeout(async () => {\n      await lazy.ASRouter.waitForInitialized;', 'sendTriggerMessage(trigger);\n    }, 500);', 'no advice about the buttons of the address bar'),
   // The profiles of Firefox bring its whole backup service with them, to copy a profile. Velm has neither.
@@ -97,6 +100,13 @@ const FILES = {
     const from = 'info =>\n      info.supportedSAPs.includes(sapName)\n';
     if (text.split(from).length !== 2) throw new Error('has changed: UrlbarProvidersManager.sys.mjs');
     return text.replace(from, 'info => // Velm: only what is asked for\n      ["UrlbarProviderHeuristicFallback", "UrlbarProviderGlobalActions", "UrlbarProviderSearchSuggestions"].includes(info.name) &&\n      info.supportedSAPs.includes(sapName)\n');
+  },
+  // Which language a page is in: its helper stayed for ever with seventeen megabytes. Now it leaves after a minute without work; it needs a moment to come back, in its own thread.
+  'LanguageDetector.sys.mjs': (text) => {
+    if (text.includes('// Velm: leaves when idle')) return text;
+    const from = ['  LARGE_STRING = 1.5 * 1024 * 1024;\n', '  IDLE_TIMEOUT = 10_000;\n'];
+    if (from.some((line) => text.split(line).length !== 2)) throw new Error('has changed: LanguageDetector.sys.mjs');
+    return text.replace(from[0], '  LARGE_STRING = 0; // Velm: leaves when idle\n').replace(from[1], '  IDLE_TIMEOUT = 60_000;\n');
   },
   // The names of the dictionaries of Velm (builtIn), as people should see them.
   'InlineSpellChecker.sys.mjs': (text) => {

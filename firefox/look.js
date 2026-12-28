@@ -236,7 +236,7 @@ const site = http.createServer((ask, reply) => {
       assert.ok(!r.fast && r.slow > 5 && !r.after && !r.off, JSON.stringify(r));
     });
     await step('в настройках видно выбранное, даже после закладок', async () => {
-      const r = await run(`cmd('popup', 'library:bookmarks'); await wait(900); cmd('closePopup'); await wait(600); cmd('popup', 'library:settings'); await wait(700); const r = $$('overlay', '#settings .seg').map((s) => (s.drop && !s.drop.hidden ? s.drop.offsetWidth : 0)); cmd('closePopup'); await wait(500); return r`);
+      const r = await run(`cmd('popup', 'library:bookmarks'); await wait(900); cmd('closePopup'); await wait(600); cmd('popup', 'library:settings'); await wait(700); const r = []; for (const b of $$('overlay', '.chapters button')) { b.click(); await wait(80); r.push(...$$('overlay', '#settings .seg').filter((s) => s.offsetWidth).map((s) => (s.drop && !s.drop.hidden ? s.drop.offsetWidth : 0))); } $('overlay', '.chapters button').click(); cmd('closePopup'); await wait(500); return r`);
       assert.ok(r.length === 4 && r.every((w) => w > 30), 'подсветка: ' + r.join());
     });
     await step('меню, настройки, языки', async () => {
@@ -244,14 +244,27 @@ const site = http.createServer((ask, reply) => {
       shot('shell-menu-light'); assert.ok(r.length > 6, r.join('; '));
       await run(`cmd('closePopup'); await wait(300); cmd('popup', 'library:settings'); await wait(700);`); shot('shell-settings-light');
       const words = {};
-      for (const code of ['uk', 'en', 'de', 'es', 'fr', 'pl', 'ru']) words[code] = await run(`$('overlay', '#languages [data-value=' + args[0] + ']').click(); await wait(350); return [$('overlay', '[data-section=history]').textContent, $('overlay', '#settings').innerText]`, [code]);
+      for (const code of ['uk', 'en', 'de', 'es', 'fr', 'pl', 'ru']) words[code] = await run(`$('overlay', '#languages [data-value=' + args[0] + ']').click(); await wait(350); return [$('overlay', '[data-section=history]').textContent, $('overlay', '#settings').textContent + $('overlay', '#find').placeholder]`, [code]);
       assert.equal(words.en[0], 'History'); assert.equal(words.ru[0], 'История');
       for (const code of ['en', 'de', 'es', 'fr', 'pl']) assert.ok(!/[а-яё]/i.test(words[code][1].replace(/Русский|Українська/g, '')), code + ': остались русские слова');
       await run(`cmd('closePopup'); await wait(300)`);
     });
+    await step('настройки: разделы, поиск, наборы, правая кнопка', async () => {
+      const r = await run(`const out = {}, shown = () => $$('overlay', '.lines [data-part]').filter((p) => !p.hidden).map((p) => p.dataset.part).join(), seek = async (q) => { const f = $('overlay', '#find'); f.value = q; f.oninput(); await wait(60); return $$('overlay', '.lines .line, .lines .sets').filter((l) => l.offsetHeight).map((l) => l.querySelector('span').firstChild.textContent.trim()).join('; '); };
+        cmd('popup', 'library:settings'); await wait(600); out.view = []; for (const c of ['v-tabs', 'v-page', 'v-field', 'v-guard', 'v-tools', 'v-files', 'v-back']) { $('overlay', '.' + c).click(); await wait(40); out.view.push(shown()); }
+        out.ads = await seek('Реклам'); out.night = await seek('темная тема'); out.lang = await seek('password'); out.none = await seek('абракадабра'); out.said = !$('overlay', '.nothing').hidden; key('overlay', 'Escape'); await wait(80); out.esc = [$('overlay', '#find').value, velm.popup?.kind, shown()];
+        const buttons = () => $$('overlay', '.picks [aria-checked=true]').map((b) => b.dataset.quick).join(), now = () => ['velm.motion', 'velm.pet', 'velm.live', 'velm.google', 'velm.pass'].map((p) => +Services.prefs.getBoolPref(p, true)).join('') + Services.prefs.getStringPref('velm.layout', 'side') + ' ' + buttons(), set = async (n) => { $('overlay', '[data-preset=' + n + ']').click(); await wait(250); return now(); };
+        const layout = Services.prefs.getStringPref('velm.layout', 'side'); out.was = now(); out.weak = await set('weak'); out.on = $('overlay', '[data-preset=weak]').getAttribute('aria-pressed'); out.least = await set('least'); out.back = await set('back'); out.gone = $('overlay', '[data-preset=back]').hidden; cmd('closePopup'); await wait(450);
+        const press = async (part, q) => { const el = $(part, q), w = velm.parts[part].win; el.dispatchEvent(new w.MouseEvent('contextmenu', { bubbles: true, cancelable: true, button: 2 })); await wait(500); const got = [velm.popup?.kind, shown()].join('/'); cmd('closePopup'); await wait(450); return got; };
+        cmd('set', { key: 'layout', value: 'side' }); await wait(300); out.side = await press('main', 'aside .new-side'); cmd('set', { key: 'layout', value: 'none' }); await wait(500); out.isle = await press('island', '.island #address'); cmd('set', { key: 'layout', value: layout }); await wait(300); return out;`);
+      assert.deepEqual(r.view, ['tabs', 'home', 'find', 'find', 'isle', 'files', 'look']);
+      assert.equal(r.ads, 'Защита'); assert.match(r.night, /Тема/); assert.equal(r.lang, 'Дополнительные настройки'); assert.equal(r.none, ''); assert.ok(r.said); assert.deepEqual(r.esc, ['', 'library', 'look']);
+      assert.match(r.weak, /^000.0/); assert.equal(r.on, 'true'); assert.match(r.least, /none $/); assert.equal(r.back, r.was); assert.ok(r.gone);
+      assert.equal(r.side, 'library/tabs'); assert.equal(r.isle, 'library/isle');
+    });
     await step('язык выбирается списком', async () => {
       const r = await run(`cmd('popup', 'library:settings'); await wait(700); const b = $('overlay', '#language'), l = $('overlay', '#languages'), out = [b.textContent.trim()]; b.click(); await wait(600);
-        const a = b.getBoundingClientRect(), c = l.getBoundingClientRect(), w = $('overlay', '.library').getBoundingClientRect(); out.push([...l.children].map((x) => x.textContent), Math.round(c.right - a.right), Math.round(c.top - a.bottom), c.bottom < w.bottom); return out`);
+        const a = b.getBoundingClientRect(), c = l.getBoundingClientRect(), w = $('overlay', '.library').getBoundingClientRect(); out.push([...l.children].map((x) => x.textContent), Math.round(c.right - a.right), Math.round(Math.max(c.top - a.bottom, a.top - c.bottom)), c.bottom < w.bottom && c.top > w.top); return out`);
       shot('shell-languages');
       assert.equal(r[0], 'Русский'); assert.equal(r[1].length, 8); assert.deepEqual(r.slice(2), [0, 6, true]);
       const s = await run(`key('overlay', 'Escape'); await wait(400); const out = [$('overlay', '#languages').hidden, velm.popup?.kind]; $('overlay', '#language').click(); await wait(500); $('overlay', '#languages [data-value=de]').click(); await wait(500); out.push($('overlay', '#language').textContent.trim(), $('overlay', '#languages').hidden, Services.locale.appLocaleAsBCP47, document.getElementById('context-savepage')?.label);
@@ -522,13 +535,33 @@ const site = http.createServer((ask, reply) => {
       await run(`await wait(600); cmd('extensions'); await until(() => /^about:addons/.test(url())); await wait(1500);`); shot('shell-addons'); await run(`cmd('visit-settings'); await wait(2500); const nav = [...gBrowser.selectedBrowser.contentDocument.querySelectorAll('#categories > moz-page-nav-button')].filter((e) => e.getClientRects().length).map((e) => e.id.replace('category-', '')).join(); if (nav !== 'privacy,passwords-autofill,accessibility,permissions-data') throw new Error('разделы настроек: ' + nav);`); shot('shell-preferences'); await run('gBrowser.removeCurrentTab({ animate: false }); gBrowser.removeCurrentTab({ animate: false });');
       return r[0];
     });
-    await step('кнопка расширения попадает в список, а не на скрытую панель', async () => {
-      const r = await run(`const { AddonManager } = ChromeUtils.importESModule('resource://gre/modules/AddonManager.sys.mjs'), dir = PathUtils.join(PathUtils.tempDir, 'velm-probe-' + Date.now());
-        await IOUtils.makeDirectory(dir); await IOUtils.writeJSON(PathUtils.join(dir, 'manifest.json'), { manifest_version: 2, name: 'Проба', version: '1', browser_specific_settings: { gecko: { id: 'probe@velm' } }, browser_action: { default_area: 'navbar', default_title: 'Проба' } });
-        const file = Cc['@mozilla.org/file/local;1'].createInstance(Ci.nsIFile); file.initWithPath(dir); const addon = await AddonManager.installTemporaryAddon(file);
-        try { await until(() => CustomizableUI.getPlacementOfWidget('probe_velm-browser-action')?.area === CustomizableUI.AREA_ADDONS, 'кнопка в списке'); await until(() => !$('main', '#extensions').hidden, 'кнопка в шапке'); cmd('extensions'); await wait(700); return document.querySelector('#unified-extensions-panel, #unified-extensions-view')?.textContent.includes('Проба') || [...document.querySelectorAll('.unified-extensions-item')].some((e) => e.checkVisibility()); }
-        finally { for (const p of document.querySelectorAll('panel')) p.hidePopup?.(); await addon.uninstall(); await IOUtils.remove(dir, { recursive: true }); }`);
-      assert.ok(r, 'в панели расширений пусто');
+    await step('расширения: своя карточка, окно и меню', async () => {
+      await open(home + '/one');
+      const r = await run(`const { AddonManager } = ChromeUtils.importESModule('resource://gre/modules/AddonManager.sys.mjs'), made = [];
+        const make = async (id, m, files = {}) => { const dir = PathUtils.join(PathUtils.profileDir, 'probe-' + id); /* goes with the profile of this check */ await IOUtils.makeDirectory(dir); await IOUtils.writeJSON(PathUtils.join(dir, 'manifest.json'), { version: '1', browser_specific_settings: { gecko: { id: id + '@velm' } }, ...m }); for (const [n, text] of Object.entries(files)) await IOUtils.writeUTF8(PathUtils.join(dir, n), text); const f = Cc['@mozilla.org/file/local;1'].createInstance(Ci.nsIFile); f.initWithPath(dir); made.push(await AddonManager.installTemporaryAddon(f)); };
+        const line = (id) => $('overlay', '.addon[data-id="' + id + '@velm"]'), menu = () => document.getElementById('velm-tab-menu'), panels = () => [...document.querySelectorAll('panel')].filter((p) => p.state === 'open'), out = {};
+        const lines = async (id, press) => { line(id).querySelector('.dots').click(); await until(() => menu()?.state === 'open', 'меню'); const all = [...menu().children].filter((i) => i.label), names = all.map((i) => i.label); if (press) menu().activateItem(all.find((i) => i.label === press)); else menu().hidePopup(); await wait(500); return names; };
+        try {
+          await make('probe', { manifest_version: 2, name: 'Проба', permissions: ['menus'], background: { scripts: ['b.js'] }, browser_action: { default_area: 'navbar', default_popup: 'p.html' } }, { 'b.js': 'browser.browserAction.setBadgeText({ text: "7" }); browser.menus.create({ id: "x", title: "Своя строка", contexts: ["browser_action"] });', 'p.html': '<!doctype html><meta charset=utf-8><p style="width:200px;height:90px">окно' });
+          await make('sites', { manifest_version: 3, name: 'Сайты', host_permissions: ['http://127.0.0.1/*'], action: {} });
+          await until(() => CustomizableUI.getPlacementOfWidget('probe_velm-browser-action')?.area === CustomizableUI.AREA_ADDONS, 'кнопка в списке'); await until(() => !$('main', '#extensions').hidden, 'кнопка в шапке');
+          cmd('extensions'); await until(() => $('overlay', '.addons.rested'), 'карточка'); await until(() => line('probe').querySelector('em').textContent === '7', 'число');
+          out.rows = $$('overlay', '.addon').map((e) => e.querySelector('b').textContent + ' ' + e.dataset.state); out.menu = await lines('probe'); out.reach = await lines('sites', 'На этом сайте только по нажатию');
+          await until(() => line('sites').dataset.state === 'asks', 'доступ снят'); out.back = (await lines('sites', 'Всегда разрешать на этом сайте'))[0]; await until(() => line('sites').dataset.state === 'on', 'доступ вернулся');
+          window.focus(); Services.focus.activeWindow = window; line('probe').querySelector('.run').click(); await until(() => panels().length, 'окно расширения'); await wait(500); out.window = [panels().map((p) => p.id).join(), !!velm.popup]; panels()[0].hidePopup(); await wait(400);
+          await gUnifiedExtensions.togglePanel(); out.instead = velm.popup?.kind; cmd('closePopup'); return out;
+        } finally { for (const p of panels()) p.hidePopup(); cmd('closePopup'); for (const addon of made) await addon.uninstall(); }`);
+      assert.deepEqual([...r.menu].sort(), ['Подробнее о расширении', 'Своя строка', 'Удалить расширение'].sort()); delete r.menu;
+      assert.deepEqual(r, { rows: ['Проба none', 'Сайты on'], reach: ['На этом сайте только по нажатию', 'Подробнее о расширении', 'Удалить расширение'], back: 'Всегда разрешать на этом сайте', window: ['customizationui-widget-panel', false], instead: 'addons' });
+    });
+    await step('карточки готовятся незаметно', async () => {
+      const r = await run(`const pet = Services.prefs.getBoolPref('velm.pet', true); Services.prefs.setBoolPref('velm.pet', false); await wait(1500);
+        const c = document.createElementNS('http://www.w3.org/1999/xhtml', 'canvas'), g = c.getContext('2d', { willReadFrequently: true });
+        const take = async () => { const p = await window.browsingContext.currentWindowGlobal.drawSnapshot(new DOMRect(0, 0, innerWidth, innerHeight), 1, 'rgb(20,30,34)'); c.width = p.width; c.height = p.height; g.drawImage(p, 0, 0); p.close(); return g.getImageData(0, 0, c.width, c.height).data; };
+        const base = await take(), diff = (a) => { let n = 0; for (let i = 0; i < a.length; i++) n += a[i] !== base[i]; return n; }, out = [];
+        try { if (diff(await take())) return ['страница не стоит на месте']; cmd('warm', true); if (Number(getComputedStyle(velm.parts.overlay.el).opacity) <= .001) return ['движок не рисует их: шейдеры собирались бы при первом меню']; for (const card of $$('overlay', '.card')) { card.hidden = false; card.classList.add('rested'); await wait(60); const n = diff(await take()); if (n) out.push(card.className + ' ' + n); card.classList.remove('rested'); card.hidden = true; } return out; }
+        finally { cmd('warm', false); Services.prefs.setBoolPref('velm.pet', pet); }`);
+      assert.deepEqual(r, []);
     });
     await step('инструменты разработчика по F12', async () => {
       // The key is sent to the window the way Windows does it.
@@ -655,7 +688,7 @@ const site = http.createServer((ask, reply) => {
         return out;`);
       shot('shell-tab-menu');
       const z = await run(`${MENU} const names = () => gBrowser.visibleTabs.map((t) => t.linkedBrowser.currentURI.filePath + (t.pinned ? '*' : '')); await pick(3, 'Закрыть остальные'); const left = names(); await pick(0, 'Открепить'); const free = names(); await pick(0, 'Закрыть вкладку'); return [left, free, names()];`);
-      assert.deepEqual(r.lines, ['Закрепить', 'Дублировать', 'Выключить звук', 'Закрыть вкладку', 'Закрыть остальные', 'Вернуть закрытую вкладку']);
+      assert.deepEqual(r.lines, ['Закрепить', 'Дублировать', 'Выключить звук', 'Закрыть вкладку', 'Закрыть остальные', 'Вернуть закрытую вкладку', 'Настройки вкладок']);
       assert.deepEqual(r.pinned, ['/music*', '/one', '/two']); assert.deepEqual(r.sign, [true, 'none']); assert.deepEqual(r.muted, ['/music*', '/one!', '/two']); assert.equal(r.hush, true);
       assert.equal(r.copy.length, 4); assert.ok(r.copy[2].startsWith('/one'), r.copy.join());
       assert.deepEqual(z, [['/music*', '/two'], ['/music', '/two'], ['/two']]);
