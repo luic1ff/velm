@@ -272,12 +272,14 @@ function bodies(now) {
 
 // Words get narrower and wider smoothly. (The engine cannot animate a width which depends on the text by itself.)
 function stretch(change) {
-  const words = [...document.querySelectorAll('.drip .text')], was = words.map((el) => el.offsetWidth);
+  // The space around a word moves together with its width: measured while it was still on its way, the drop jumped by 19 px at the end.
+  const size = (el) => { const s = getComputedStyle(el); return { width: s.width, paddingLeft: s.paddingLeft, paddingRight: s.paddingRight }; };
+  const words = [...document.querySelectorAll('.drip .text')], was = words.map(size);
   words.forEach((el) => el.stretching?.cancel());
   change();
   words.forEach((el, i) => {
-    const now = el.offsetWidth;
-    if (was[i] !== now) el.stretching = move(el, [{ width: was[i] + 'px' }, { width: now + 'px' }], { duration: 420, easing: getComputedStyle(document.documentElement).getPropertyValue('--settle') });
+    const now = size(el);
+    if (was[i].width !== now.width) el.stretching = move(el, [was[i], now], { duration: 420, easing: getComputedStyle(document.documentElement).getPropertyValue('--settle') });
   });
 }
 

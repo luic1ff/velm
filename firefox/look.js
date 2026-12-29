@@ -405,10 +405,12 @@ const site = http.createServer((ask, reply) => {
       const r = await run(`cmd('go', args[0]); await until(() => $$('island', '.drip.ready').length); await wait(5400);
         const f = velm.parts.island.el, d = $('island', '.drip.ready'), small = d.offsetHeight, tops = [];
         const move = async (over) => { const r = d.getBoundingClientRect(), b = f.getBoundingClientRect(); for (const k of [2, 0]) { window.synthesizeMouseEvent('mousemove', k + (over ? b.x + r.x + r.width / 2 : 500), over ? b.y + r.y + r.height / 2 : 200, { button: 0, buttons: 0, clickCount: 0, pressure: 0, inputSource: 1 }, { ignoreRootScrollFrame: true }); await wait(50); } };
-        await move(true); for (let i = 0; i < 30; i++) { tops.push(d.getBoundingClientRect().y); await wait(40); }
-        const tip = document.getElementById('velm-tip').state, big = d.offsetHeight, panel = document.getElementById('downloadsPanel')?.state ?? 'closed'; await move(false); await wait(700); $('island', '.drip.ready [data-act=hide]').click(); await until(() => !$('island', '.drip')); await wait(300);
-        return { small, big, top: Math.min(...tops), tip, panel }`, [home + '/file.bin']);
-      assert.ok(r.small < 32 && r.big === 42, 'не сжалась или не выросла: ' + JSON.stringify(r)); assert.ok(r.top >= 0, 'обрезана сверху на ' + r.top); assert.equal(r.tip, 'open'); assert.equal(r.panel, 'closed', 'открылась панель Firefox');
+        // how far it goes in one frame at the very end, when it is almost still
+        const w = velm.parts.island.win, end = async (over) => { const seen = []; let on = true; const f = () => { seen.push([w.performance.now(), d.getBoundingClientRect().width]); if (on) w.requestAnimationFrame(f); }; w.requestAnimationFrame(f); await move(over); for (let i = 0; i < 30; i++) { tops.push(d.getBoundingClientRect().y); await wait(40); } on = false; const last = seen.at(-1)[1], t = seen.findLast((x) => Math.abs(x[1] - last) > 0.01)[0]; return Math.abs(seen.findLast((x) => x[0] < t - 60)[1] - last); };
+        const opened = await end(true);
+        const tip = document.getElementById('velm-tip').state, big = d.offsetHeight, panel = document.getElementById('downloadsPanel')?.state ?? 'closed', closed = await end(false); $('island', '.drip.ready [data-act=hide]').click(); await until(() => !$('island', '.drip')); await wait(300);
+        return { small, big, top: Math.min(...tops), tip, panel, opened, closed }`, [home + '/file.bin']);
+      assert.ok(r.small < 32 && r.big === 42, 'не сжалась или не выросла: ' + JSON.stringify(r)); assert.ok(r.top >= 0, 'обрезана сверху на ' + r.top); assert.ok(r.opened < 4 && r.closed < 4, 'рывок в конце: ' + JSON.stringify(r)); assert.equal(r.tip, 'open'); assert.equal(r.panel, 'closed', 'открылась панель Firefox');
     });
     await step('обновить, быстрые кнопки, свой фон', async () => {
       await open(home + '/one');
