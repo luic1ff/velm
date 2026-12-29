@@ -35,7 +35,10 @@ window.VelmSettings = (() => {
     flow($('.chapters', root()), $('.chapters .on', root()));
     for (const seg of lines().querySelectorAll('.seg')) if (seg.offsetWidth) flow(seg, $('[aria-checked=true]', seg)); // while it was hidden there was nowhere to put the highlight
     if (was !== chapter || words.length) lines().scrollTop = 0;
-    if (was !== chapter && !words.length) move(lines(), [{ opacity: 0, translate: '0 8px' }, { opacity: 1, translate: '0 0' }], { duration: 240, easing: 'ease-out' });
+    if (was !== chapter && !words.length) {
+      const order = [...root().querySelectorAll('[data-chapter]')].map((b) => b.dataset.chapter), way = $('.library').classList.contains('rested') ? Math.sign(order.indexOf(chapter) - order.indexOf(was)) : 0;
+      move(lines(), [{ opacity: 0, translate: way ? way * 22 + 'px 0' : '0 8px' }, { opacity: 1, translate: '0 0' }], { duration: 340, easing: settling() });
+    }
   }
   function start(find) {
     for (const b of root().querySelectorAll('[data-chapter]')) b.onclick = () => { find.value = ''; show(b.dataset.chapter); };

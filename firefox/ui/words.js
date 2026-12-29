@@ -190,6 +190,12 @@ Velm скопирует выбранное к себе. В другом брау
 Без анимаций и Ростка|Без анімацій і Ростка|No animations, no Rostok|Ohne Animationen und Rostok|Sin animaciones ni Rostok|Sans animations ni Rostok|Bez animacji i Rostoka
 Всё включено|Усе ввімкнено|Everything on|Alles an|Todo activado|Tout activé|Wszystko włączone
 Все кнопки и помощники|Усі кнопки й помічники|All buttons and helpers|Alle Tasten und Helfer|Todos los botones y ayudas|Tous les boutons et aides|Wszystkie przyciski i pomocnicy
+Очистить список|Очистити список|Clear the list|Liste leeren|Vaciar la lista|Vider la liste|Wyczyść listę
+Эквалайзер|Еквалайзер|Equalizer|Equalizer|Ecualizador|Égaliseur|Korektor
+Сбросить|Скинути|Reset|Zurücksetzen|Restablecer|Réinitialiser|Resetuj
+Звук этого сайта закрыт для эквалайзера|Звук цього сайту закритий для еквалайзера|This site does not let the equalizer change its sound|Diese Website lässt den Equalizer nicht an ihren Ton|Este sitio no permite que el ecualizador cambie su sonido|Ce site ne laisse pas l’égaliseur modifier son son|Ta strona nie pozwala korektorowi zmieniać dźwięku
+Гц|Гц|Hz|Hz|Hz|Hz|Hz
+кГц|кГц|kHz|kHz|kHz|kHz|kHz
 Вернуть как было|Повернути як було|Put it back|Zurücksetzen wie vorher|Dejar como estaba|Remettre comme avant|Przywróć jak było
 `.trim().split("\n")) {
   const row = line.split("|");

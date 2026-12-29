@@ -402,11 +402,11 @@ const site = http.createServer((ask, reply) => {
     });
     await step('сжатая капля загрузки под курсором целая', async () => {
       await open(home + '/long');
-      const r = await run(`cmd('go', args[0]); await until(() => $$('island', '.drip.ready').length); await wait(900); velm.heard(gBrowser.selectedBrowser, 'scroll', true); await wait(900);
+      const r = await run(`cmd('go', args[0]); await until(() => $$('island', '.drip.ready').length); await wait(5400);
         const f = velm.parts.island.el, d = $('island', '.drip.ready'), small = d.offsetHeight, tops = [];
         const move = async (over) => { const r = d.getBoundingClientRect(), b = f.getBoundingClientRect(); for (const k of [2, 0]) { window.synthesizeMouseEvent('mousemove', k + (over ? b.x + r.x + r.width / 2 : 500), over ? b.y + r.y + r.height / 2 : 200, { button: 0, buttons: 0, clickCount: 0, pressure: 0, inputSource: 1 }, { ignoreRootScrollFrame: true }); await wait(50); } };
         await move(true); for (let i = 0; i < 30; i++) { tops.push(d.getBoundingClientRect().y); await wait(40); }
-        const tip = document.getElementById('velm-tip').state, big = d.offsetHeight, panel = document.getElementById('downloadsPanel')?.state ?? 'closed'; await move(false); await wait(700); velm.heard(gBrowser.selectedBrowser, 'scroll', false); await wait(400); $('island', '.drip.ready [data-act=hide]').click(); await until(() => !$('island', '.drip')); await wait(300);
+        const tip = document.getElementById('velm-tip').state, big = d.offsetHeight, panel = document.getElementById('downloadsPanel')?.state ?? 'closed'; await move(false); await wait(700); $('island', '.drip.ready [data-act=hide]').click(); await until(() => !$('island', '.drip')); await wait(300);
         return { small, big, top: Math.min(...tops), tip, panel }`, [home + '/file.bin']);
       assert.ok(r.small < 32 && r.big === 42, 'не сжалась или не выросла: ' + JSON.stringify(r)); assert.ok(r.top >= 0, 'обрезана сверху на ' + r.top); assert.equal(r.tip, 'open'); assert.equal(r.panel, 'closed', 'открылась панель Firefox');
     });
@@ -418,7 +418,7 @@ const site = http.createServer((ask, reply) => {
         cmd('new'); await cmd('wallpaper', file); const body = part('main').body; await until(() => body.classList.contains('wall')); await wait(500); const wall = [body.classList.contains('wall-dark'), getComputedStyle($('main', '.pane.start')).backgroundImage.startsWith('url("blob:')];
         cmd('wallpaperOff'); await until(() => !body.classList.contains('wall')); await wait(300); const left = await IOUtils.exists(PathUtils.join(PathUtils.profileDir, 'velm-background.jpg')); gBrowser.removeCurrentTab({ animate: false }); await wait(300);
         return { n, was, now, wall, left }`);
-      assert.equal(r.n, 1); assert.deepEqual(r.was, ['bookmarks', 'history', 'downloads', 'settings']); assert.deepEqual(r.now, ['bookmarks', 'downloads', 'settings', 'dark']); assert.deepEqual(r.wall, [true, true]); assert.equal(r.left, false);
+      assert.equal(r.n, 1); assert.deepEqual(r.was, ['bookmarks', 'history', 'downloads', 'settings', 'equal']); assert.deepEqual(r.now, ['bookmarks', 'downloads', 'settings', 'equal', 'dark']); assert.deepEqual(r.wall, [true, true]); assert.equal(r.left, false);
     });
     await step('боковая панель: ширина мышью, полоска, раскрытие, точки', async () => {
       await open(home + '/one');
@@ -476,14 +476,16 @@ const site = http.createServer((ask, reply) => {
       shot('shell-find-light'); assert.equal(r[0], '1 из 200'); assert.equal(r[1], '2 из 200'); assert.equal(r[2], 'seek');
       await run(`key('island', 'Escape'); await until(() => $('island', '.find').hidden);`);
     });
-    await step('без панелей: островок сжимается при прокрутке', async () => {
+    await step('без панелей: островок растёт только под курсором', async () => {
       await open(home + '/long');
-      await run(`cmd('layout', 'none'); await wait(1100);`); shot('shell-island-light');
+      const hover = (over, ms = 1000) => run(`const f = velm.parts.island.el.getBoundingClientRect(), r = $('island', '.island').getBoundingClientRect(); for (const k of [3, 0]) { window.synthesizeMouseEvent('mousemove', args[0] ? f.x + r.x + r.width / 2 + k : 300 + k, args[0] ? f.y + r.y + r.height / 2 : 200, { button: 0, buttons: 0, clickCount: 0, pressure: 0, inputSource: 1 }, { ignoreRootScrollFrame: true }); await wait(60); } await wait(args[1]); return [$('island', '.island').classList.contains('compact'), $('island', '.island').offsetWidth]`, [over, ms]);
+      await run(`cmd('layout', 'none'); await wait(1100);`); assert.equal((await hover(false))[0], true, 'не маленький сам по себе'); assert.equal((await hover(true))[0], false, 'не вырос под курсором'); shot('shell-island-light');
       const quick = await run(`const see = () => { const i = $('island', '.isle').getBoundingClientRect(), f = velm.parts.island.el.getBoundingClientRect(); return [$$('island', '.quick-isle .ic').filter((b) => b.offsetWidth === 34).length, i.x >= 8 && i.right <= f.width - 8, i.width]; }; const was = see(); cmd('quick', 'private'); cmd('quick', 'reopen'); await wait(1200); const more = see(); Services.prefs.clearUserPref('velm.quick'); await wait(1200); const back = see();
         $('island', '.quick-isle [data-quick=history]').click(); await until(() => velm.popup?.kind === 'library:history' || velm.popup?.kind === 'library'); await wait(500); cmd('closePopup'); await wait(500); return { was, more, back }`);
-      assert.deepEqual([quick.was.slice(0, 2), quick.more.slice(0, 2), quick.back.slice(0, 2)], [[4, true], [6, true], [4, true]]); assert.ok(quick.more[2] > quick.was[2] + 60, JSON.stringify(quick)); assert.ok(Math.abs(quick.back[2] - quick.was[2]) < 2, JSON.stringify(quick));
+      assert.deepEqual([quick.was.slice(0, 2), quick.more.slice(0, 2), quick.back.slice(0, 2)], [[5, true], [7, true], [5, true]]); assert.ok(quick.more[2] > quick.was[2] + 60, JSON.stringify(quick)); assert.ok(Math.abs(quick.back[2] - quick.was[2]) < 2, JSON.stringify(quick));
       const wide = await run(`return $('island', '.island').offsetWidth`);
-      await page('window.scrollTo(0, 300); setTimeout(() => window.scrollTo(0, 900), 200)'); await sleep(1300);
+      await run(`cmd('popup', 'menu'); await wait(500)`); assert.equal((await hover(false, 300))[0], false, 'сжался под открытой карточкой'); await run(`cmd('closePopup'); await wait(900)`); assert.equal((await hover(false))[0], true, 'не сжался без курсора');
+      await page('window.scrollTo(0, 900); setTimeout(() => window.scrollTo(0, 100), 200)'); await sleep(1300); // neither way of scrolling changes it
       const r = await run(`return [$('island', '.island').classList.contains('compact'), $('island', '.island').offsetWidth, $('island', '#address span').textContent, document.getElementById('browser').getBoundingClientRect().y]`);
       shot('shell-island-small'); assert.equal(r[0], true, 'не сжался'); assert.ok(r[1] < wide - 60, r[1] + ' из ' + wide); assert.equal(r[3], 12);
       await run(`$('island', '#address').click(); await wait(500); if (velm.popup) throw new Error('первое нажатие должно только развернуть'); $('island', '#address').click(); await until(() => velm.popup?.kind === 'palette'); await wait(800);`); shot('shell-island-search');
@@ -669,11 +671,11 @@ const site = http.createServer((ask, reply) => {
       assert.deepEqual([z[0], z[2], z[3]], [true, 0, 1]); assert.ok(z[1] > 120 && z[1] < 160, 'ширина ' + z[1]);
       // A site which remembers its size says nothing when it is opened.
       const quiet = await run(`${drop} FullZoom.enlarge(); await until(() => said(), 'капля'); await until(() => !drop(), 'ушла'); cmd('go', args[0]); await until(() => url().endsWith('/music?again')); await wait(700); const seen = !!drop(), kept = ZoomManager.zoom; FullZoom.reset(); await wait(300);
-        cmd('layout', 'none'); await wait(900); cmd('back'); await until(() => gBrowser.canGoForward, 'назад в островке'); FullZoom.enlarge(); await until(() => said() === '110%', '110% в островке'); await wait(1000);
+        cmd('layout', 'none'); await wait(900); cmd('back'); await until(() => gBrowser.canGoForward, 'назад в островке'); { const f = velm.parts.island.el.getBoundingClientRect(), i = $('island', '.island').getBoundingClientRect(); for (const k of [3, 0]) { window.synthesizeMouseEvent('mousemove', f.x + i.x + i.width / 2 + k, f.y + i.y + i.height / 2, { button: 0, buttons: 0, clickCount: 0, pressure: 0, inputSource: 1 }, { ignoreRootScrollFrame: true }); await wait(60); } await wait(1000); } FullZoom.enlarge(); await until(() => said() === '110%', '110% в островке'); await wait(1000);
         const edge = velm.parts.island.win.innerWidth, all = [$('island', '.island'), drop()].map((e) => e.getBoundingClientRect()); return [seen, kept, all.every((b) => b.left >= 0 && b.right <= edge), Math.round($('island', '[data-cmd=forward]').getBoundingClientRect().width)]`, [home + '/music?again']);
       shot('shell-zoom');
       await run("FullZoom.reset(); cmd('layout', 'side'); await wait(600)");
-      assert.deepEqual(quiet, [false, 1.1, true, 34]);
+      assert.deepEqual(quiet, [false, 1.1, true, 34], JSON.stringify(quiet));
     });
     await step('меню правой кнопки у вкладки', async () => {
       await run(`gBrowser.removeAllTabsBut(gBrowser.selectedTab, { animate: false }); await wait(300)`);

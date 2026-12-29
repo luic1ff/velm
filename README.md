@@ -29,7 +29,7 @@ Velm is a browser with an interface of its own on top of the Firefox engine: gla
 </div>
 
 > [!NOTE]
-> This is a test version. Updates do not arrive by themselves yet, so please do not make it your main browser.
+> This is a test version: small bugs are possible. Updates arrive by themselves.
 
 ## What it can do
 
@@ -46,6 +46,7 @@ Velm is a browser with an interface of its own on top of the Firefox engine: gla
 
 - **Protection:** blocks ads and trackers, can be turned off for one site
 - **Translation on your computer:** the text of the page is not sent anywhere
+- **Equalizer:** five sliders for the sound of sites
 - **No telemetry:** Velm has no servers, accounts or statistics
 - **Smooth motion** at the refresh rate of your screen, tested at 200 Hz
 - **Rostok,** a small sprout who sits on the search field of the new tab: reads, fishes, drinks tea, listens to your music. Can be turned off

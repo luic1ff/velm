@@ -14,7 +14,11 @@ const { places, shift, burst, grow, squeeze, move, spring, enable, still } = win
 // The highlight is a drop on a spring, and the longer its way, the farther it swings past its item. At the first and the last item the edge of the list cut it off.
 // Here the edge is a wall: the drop comes up against it, is pressed a little and springs back. On the way it stretches backwards, like a tail.
 let swing;
+// A push which fades on the same spring: what was still moving when a new goal came keeps its speed.
+const kick = (ms) => { const t = ms / 460, u = Math.max(0, (t - 0.6) / 0.4); return (1 - u * u * (3 - 2 * u)) * Math.exp(-4.965 * t) * Math.sin(6.283 * t) / 6.283 * 460; };
 function flow(box, target) {
+  const run = box.drop?.run, late = run ? (performance.now() - run.at) / 460 * (run.path.length - 1) : -1, step = Math.floor(late);
+  const speed = run && step >= 0 && step < run.path.length - 1 ? [0, 1].map((n) => Math.max(-2.5, Math.min(2.5, (run.path[step + 1][n] - run.path[step][n]) * (run.path.length - 1) / 460))) : [0, 0]; // px in a millisecond
   const was = box.drop?.at, before = was && getComputedStyle(box.drop).scale.split(' ').map(Number);
   window.VelmMotion.flow(box, target);
   const { drop } = box, to = drop.at;
@@ -26,21 +30,26 @@ function flow(box, target) {
   swing ||= spring().match(/[\d.]+/g).map(Number);
   // Upright lists are already scrolled to the item, those that lie are still on their way: for them the end is where the items end.
   const room = Math.max(0, (flat ? (way > 0 ? box.scrollWidth - to.x - to.w : to.x) : way > 0 ? box.scrollTop + box.clientHeight - to.y - to.h : to.y - box.scrollTop) - 2);
-  const pull = Math.min(0.22, Math.hypot(to.x - was.x, to.y - was.y) / 500) + 0.04, last = swing.length - 1, path = [], shape = [];
+  const pull = Math.min(0.22, Math.hypot(to.x - was.x, to.y - was.y) / 500) + 0.04, last = swing.length - 1, path = [], shape = [], seen = [];
+  const least = flat ? Math.min(x, 0) : Math.min(y, box.scrollTop), most = flat ? Math.max(x, box.scrollWidth - to.w) : Math.max(y, box.scrollTop + box.clientHeight - to.h);
   const [sx, sy = sx] = before[0] ? before : [1, 1], ease = (k) => k * k * (3 - 2 * k);
   swing.forEach((v, i) => {
-    const over = (v - 1) * far, at = way > 0 ? Math.min(over, room) : -Math.min(over, room), ms = i / last * 460, u = ms / 170;
+    const ms = i / last * 460, u = ms / 170, push = kick(ms), over = (v - 1) * far + speed[flat ? 0 : 1] * push * Math.sign(way), at = way > 0 ? Math.min(over, room) : -Math.min(over, room);
+    const along_ = Math.max(least, Math.min(most, (flat ? to.x : to.y) + at)), across = flat ? y + (to.y - y) * v + speed[1] * push : x + (to.x - x) * v + speed[0] * push;
     const long = u < 1 ? ease(u) : u < 2 ? ease(2 - u) : 0, press = Math.min(Math.max(0, over - room) * 0.6 / size, 0.2), stay = Math.max(0, 1 - ms / 120);
     const along = 1 + pull * (flat ? 0.5 : 1) * long - press, thick = 1 - pull * 0.5 * long + press * 0.15;
-    path.push({ translate: flat ? to.x + at + 'px ' + (y + (to.y - y) * v) + 'px' : x + (to.x - x) * v + 'px ' + (to.y + at) + 'px' });
+    seen.push(flat ? [along_, across] : [across, along_]);
+    path.push({ translate: seen[i][0] + 'px ' + seen[i][1] + 'px' });
     shape.push({ scale: flat ? along + (sx - 1) * stay + ' ' + (thick + (sy - 1) * stay) : thick + (sx - 1) * stay + ' ' + (along + (sy - 1) * stay) });
   });
   drop.getAnimations().forEach((a) => a.cancel());
   drop.style.transformOrigin = flat ? (way > 0 ? '100% 50%' : '0 50%') : way > 0 ? '50% 100%' : '50% 0';
+  drop.run = { at: performance.now(), path: seen };
   move(drop, path, { duration: 460 }); // where it is and its shape only: these two the video card moves itself
   move(drop, shape, { duration: 460 });
   if (parseFloat(start.width) !== to.w || parseFloat(start.height) !== to.h) move(drop, [{ width: start.width, height: start.height }, { width: to.w + 'px', height: to.h + 'px' }], { duration: 460, easing: spring() });
 }
+const settling = () => getComputedStyle(document.documentElement).getPropertyValue('--settle').trim() || 'ease-out';
 const { say } = window.VelmLang;
 let state = null;
 // Markup of our own only: a privileged page strips what innerHTML gets.
@@ -131,7 +140,7 @@ function drawReload(current) {
 
 // Buttons of one's own choice under the tabs.
 const QUICK = {
-  bookmarks: ['star', 'Закладки', 'popup', 'library:bookmarks'], history: ['clock', 'История', 'popup', 'library:history'], downloads: ['down', 'Загрузки', 'popup', 'library:downloads'], settings: ['gear', 'Настройки', 'popup', 'library:settings'],
+  bookmarks: ['star', 'Закладки', 'popup', 'library:bookmarks'], history: ['clock', 'История', 'popup', 'library:history'], downloads: ['down', 'Загрузки', 'popup', 'library:downloads'], settings: ['gear', 'Настройки', 'popup', 'library:settings'], equal: ['waves', 'Эквалайзер', 'popup', 'equal'],
   private: ['veil', 'Приватное окно', 'private'], extensions: ['puzzle', 'Расширения', 'extensions'], reopen: ['bring', 'Вернуть закрытую вкладку', 'reopen'], dark: ['moon', 'Затемнять сайты', 'dark']
 };
 function quickButton(name) {
@@ -142,10 +151,12 @@ function quickButton(name) {
   label(el, say(text));
   return el;
 }
+// The button shows that the sound is being changed.
+const lightEqual = (box) => $('[data-quick=equal]', box)?.classList.toggle('lit', state.equal.some(Boolean));
 function drawQuick() {
   const key = state.quick.join() + state.lang;
   for (const box of document.querySelectorAll('.quick')) {
-    if (box.key === key) continue;
+    if (box.key === key) { lightEqual(box); continue; }
     const was = box.key && box.classList.contains('quick-isle') ? box.offsetWidth : null;
     box.key = key;
     box.replaceChildren(...state.quick.map((name) => {
@@ -154,6 +165,7 @@ function drawQuick() {
       if (value) el.dataset.value = value;
       return el;
     }));
+    lightEqual(box);
     // In the island a button makes room for itself: the drop grows or shrinks around it.
     if (was !== null && was !== box.offsetWidth) move(box, [{ width: was + 'px' }, { width: box.offsetWidth + 'px' }], { duration: 420, easing: spring() });
   }
@@ -207,7 +219,7 @@ function drawIsland(current) {
     squeeze(island, state.compact ? 0.96 : 1.05, state.compact ? 1.08 : 0.9);
   }
   island.classList.toggle('loading', !!current?.loading);
-  if (isle.classList.contains('small') !== !!(state.compact || state.cramped)) stretch(() => isle.classList.toggle('small'));
+  isle.classList.add('small'); // each drop grows under the cursor by itself, not together with the island
   drawFind();
   drawLive();
   const id = state.active + host;
@@ -308,7 +320,7 @@ function drawFind() {
   if (none && !finding) {
     if (!lift(island) && island.hidden) {
       island.hidden = false;
-      if (was) { box.hidden = true; move(island, [{ width: was + 'px' }, { width: island.offsetWidth + 'px' }], { duration: 520, easing: spring() }); follow(900); } else rise();
+      if (was) { box.hidden = true; move(island, [{ width: was + 'px' }, { width: island.offsetWidth + 'px' }], { duration: 460, easing: settling() }); follow(900); } else rise();
     }
   } else if (!island.hidden && !island.sinking) { if (finding) island.hidden = true; else sink(island, null, () => { island.hidden = true; }); }
   if (finding) { if (!lift(box)) box.hidden = false; } else if (!box.hidden && !box.sinking) sink(box, null, () => { box.hidden = true; });
@@ -458,7 +470,10 @@ function drawLive() {
       el.ondragstart = (event) => window.velm.drag(event, el.item.id);
       // It opens under the cursor; the view makes room first.
       el.onpointerenter = () => { clearTimeout(el.away); if (el.sinking || el.classList.contains('open')) return; fit(0, 260); stretch(() => el.classList.add('open')); follow(); };
-      el.onpointerleave = () => { if (!el.sinking) el.away = setTimeout(() => { stretch(() => el.classList.remove('open')); follow(); fit(600); }, 220); };
+      const close = (ms) => { el.away = setTimeout(() => { if (el.sinking) return; stretch(() => el.classList.remove('open')); follow(); fit(600); }, ms); };
+      el.onpointerleave = () => { if (!el.sinking) close(220); };
+      // What has just begun says its name once; then it is small and opens under the cursor, like the island.
+      if (!state.cramped) { el.classList.add('open'); close(4000); }
     }
     known.delete(item.kind);
     DRIPS[item.kind].draw(el, item);
@@ -510,7 +525,7 @@ if (part === 'island') {
   };
   document.querySelectorAll('[data-by]').forEach((b) => { b.onclick = () => { send('seek', { text: field.value, by: Number(b.dataset.by) }); field.focus(); }; });
   $('.island').onclick = (event) => {
-    if (state?.compact) send('expand');
+    if (state?.compact && event.pointerType !== 'mouse') send('expand'); // a finger has no hover: its first touch opens the island
     else if (event.target.closest('#address')) send('address');
   };
   let turned = 0, last = 0;
@@ -530,7 +545,15 @@ if (part === 'island') {
 let lastLayout = '';
 
 function drawChrome(current) {
-  $('#address').textContent = current?.host || '';
+  const address = $('#address'), host = current?.host || '';
+  if (address.textContent !== host) {
+    const was = address.textContent && address.offsetWidth;
+    address.getAnimations().forEach((a) => a.id === 'words' && a.cancel());
+    address.textContent = host;
+    const now = host && address.offsetWidth;
+    // The buttons beside it make room smoothly, and the new words come up from below.
+    if (was && now) for (const a of [was !== now && move(address, [{ width: was + 'px' }, { width: now + 'px' }], { duration: 360, easing: settling() }), move(address, [{ color: 'transparent' }, { color: getComputedStyle(address).color }], { duration: 240, easing: 'ease-out' })]) if (a) a.id = 'words';
+  }
   drawWays();
   drawReload(current);
   drawQuick();
@@ -706,6 +729,13 @@ window.velm.on('icon', ({ n, data, gone }) => {
   icons.set(n, it);
   // A black sign is lost on the dark glass, and a white one on the light: those get a plate under them.
   image.onload = () => {
+    it.plate = plateOf(image);
+    if (it.plate) document.querySelectorAll('.pic[data-n="' + n + '"]').forEach((el) => { el.dataset.plate = it.plate; });
+  };
+  image.onerror = () => { icons.set(n, null); document.querySelectorAll('.pic[data-n="' + n + '"]').forEach((el) => { el.classList.remove('has'); }); };
+  image.src = data;
+});
+function plateOf(image) {
     try {
       const canvas = Object.assign(document.createElement('canvas'), { width: 16, height: 16 }), context = canvas.getContext('2d', { willReadFrequently: true });
       context.drawImage(image, 0, 0, 16, 16);
@@ -713,13 +743,9 @@ window.velm.on('icon', ({ n, data, gone }) => {
       let light = 0, count = 0;
       for (let i = 0; i < p.length; i += 4) if (p[i + 3] > 100) { count++; light += (p[i] * .3 + p[i + 1] * .59 + p[i + 2] * .11) / 255; }
       light /= count || 1;
-      it.plate = count > 235 ? '' : light < .22 ? 'ink' : light > .9 ? 'chalk' : '';
-    } catch { /* it cannot be read: shown as it is */ }
-    if (it.plate) document.querySelectorAll('.pic[data-n="' + n + '"]').forEach((el) => { el.dataset.plate = it.plate; });
-  };
-  image.onerror = () => { icons.set(n, null); document.querySelectorAll('.pic[data-n="' + n + '"]').forEach((el) => { el.classList.remove('has'); }); };
-  image.src = data;
-});
+      return count > 235 ? '' : light < .22 ? 'ink' : light > .9 ? 'chalk' : '';
+    } catch { return ''; /* it cannot be read: shown as it is */ }
+}
 function drawPic(el, t) {
   const pic = $('.pic', el), it = t.icon && icons.get(t.icon), img = $('img', pic);
   pic.dataset.n = t.icon;
@@ -922,7 +948,7 @@ function roll(list) {
     go((goal ?? list.scrollLeft) + (event.deltaMode === 1 ? by * 40 : event.deltaMode === 2 ? by * list.clientWidth : by), event.deltaMode !== 0 || Math.abs(by) > 30);
   }, { passive: false });
   list.addEventListener('scroll', ends, { passive: true });
-  new ResizeObserver(() => { const on = $('.tab.on', list); if (on) list.show(on, false); ends(); }).observe(list);
+  new ResizeObserver(() => { const on = $('.tab.on', list); if (on) list.show(on, goal !== null); ends(); }).observe(list);
   list.ends = ends;
 }
 
@@ -1323,6 +1349,7 @@ function drawOverlay(current) {
   window.VelmSettings.draw();
   drawSite();
   drawAddons();
+  drawEqual();
   drawTranslate();
   document.querySelectorAll('.talk').forEach((b) => { b.hidden = !state.feedback; });
   $('#star-button').hidden = !current?.url || !!current.error;
@@ -1389,6 +1416,45 @@ function drawAddons() {
     return el;
   });
   if (rows.length !== box.childElementCount || rows.some((el, i) => box.children[i] !== el)) box.replaceChildren(...rows);
+}
+
+// Five sliders for the sound of all sites. While one is being drawn the card itself is ahead of the browser, which is told once a frame.
+const BANDS = [60, 250, 1000, 4000, 14000], REACH_DB = 12, equal = { now: null, told: 0 };
+function showBand(i, v) {
+  const el = $('.bands').children[i], n = Math.round(v);
+  equal.now[i] = v;
+  $('input', el).value = v;
+  $('output', el).textContent = (n > 0 ? '+' : n < 0 ? '−' : '') + Math.abs(n);
+  el.style.setProperty('--v', -v / REACH_DB);
+  el.classList.toggle('set', n !== 0);
+  $('#flat').disabled = !equal.now.some((x) => Math.round(x));
+}
+function tellEqual() { equal.told ||= requestAnimationFrame(() => { equal.told = 0; send('equal', equal.now.map(Math.round)); }); }
+function drawEqual() {
+  const box = $('.bands');
+  if (box.key !== state.lang) {
+    box.key = state.lang;
+    equal.now ||= [0, 0, 0, 0, 0];
+    box.replaceChildren(...BANDS.map((hz, i) => {
+      const el = document.createElement('label'), name = hz < 1000 ? hz + ' ' + say('Гц') : hz / 1000 + ' ' + say('кГц');
+      el.className = 'band';
+      html(el, '<output></output><span><input type="range" min="-12" max="12" step="1"></span><small></small>');
+      $('small', el).textContent = name;
+      const input = $('input', el);
+      input.ariaLabel = name;
+      input.oninput = () => { box.playing = null; showBand(i, Number(input.value)); tellEqual(); };
+      input.ondblclick = () => glideEqual(equal.now.map((v, at) => (at === i ? 0 : v)));
+      return el;
+    }));
+    equal.now.forEach((v, i) => showBand(i, v));
+  }
+  if (!equal.told && !box.playing && !$('input:active', box)) state.equal.forEach((v, i) => { if (v !== equal.now[i]) showBand(i, v); });
+  $('#equal-text').hidden = !state.deaf;
+}
+function glideEqual(goal) {
+  const box = $('.bands'), was = [...equal.now], way = curve('--spring');
+  send('equal', goal);
+  play(box, 420, (k) => was.forEach((v, i) => { if (v !== goal[i]) showBand(i, k < 1 ? v + (goal[i] - v) * way(k) : goal[i]); }), () => { box.playing = null; });
 }
 
 // The page in another language.
@@ -1483,11 +1549,15 @@ const curve = (name) => { const p = (/linear\(([^)]*)\)/.exec(getComputedStyle(d
 function play(el, ms, frame, done, delay = 0) {
   const run = (el.playing = {});
   if (still.matches) { frame(1); done?.(); return; }
-  let from = 0;
+  let from = 0, last = 0;
   frame(0);
   const next = (now) => {
     if (el.playing !== run) return;
     from ||= now + delay;
+    // After a late frame it goes on from where it was seen, not from where it should be: a slow computer shows a slightly longer movement, not a jump.
+    // Not when it leaves: the window under it is put away in time (hideTimer in velm.js), and a card cut short would stay there.
+    if (last && now - last > 34 && !el.classList?.contains('leaving')) from += now - last - 34;
+    last = now;
     const k = Math.min(1, Math.max(0, (now - from) / ms));
     frame(k);
     if (k < 1) requestAnimationFrame(next); else done?.();
@@ -1508,7 +1578,8 @@ function pour(card) {
 }
 function drain(card, done) {
   const s = Number(card.style.scale) || 1, o = card.style.opacity === '' ? 1 : Number(card.style.opacity);
-  play(card, 160, (k) => { card.style.scale = s - 0.2 * k * k; card.style.opacity = o * (1 - k * k); }, () => { done(); Object.assign(card.style, looks); });
+  const deep = card.matches('.library, .welcome, .feedback') ? 0.1 : 0.42, round = parseFloat(getComputedStyle(card).borderTopLeftRadius);
+  play(card, 190, (k) => { const w = k * k * (1.6 - 0.6 * k); card.style.scale = s * (1 - deep * w); card.style.opacity = o * (1 - k ** 1.7); if (deep > 0.2) card.style.borderRadius = round + 14 * w + 'px'; }, () => { done(); Object.assign(card.style, looks); });
 }
 
 // The height of the search is a real spring: the list grows and shrinks with every letter, and a new goal does not stop what is already moving.
@@ -1721,6 +1792,7 @@ if (part === 'overlay') {
     shift(before, services.values());
   };
 
+  $('#flat').onclick = () => glideEqual([0, 0, 0, 0, 0]);
   $('#translate-go').addEventListener('click', ({ currentTarget: b }) => {
     if (b.dataset.cmd !== 'copyPhrase') return;
     b.classList.add('copied');
@@ -2054,19 +2126,22 @@ if (part === 'overlay') {
   fixed.push(invite); // the language is changed right here, with the field in sight
   function openSection(name) {
     const [, chapter] = name.split('/'); // "settings/tabs" opens that chapter
+    // From a section to the next one the content goes the way the highlight goes.
+    const order = [...document.querySelectorAll('[data-section]')].map((b) => b.dataset.section), from = order.indexOf(section), known = $('.library').classList.contains('rested');
     name = section = name.split('/')[0];
+    const goes = order.indexOf(name), way = !known || from === goes ? 0 : goes < 0 || (from >= 0 && goes > from) ? 1 : -1;
     languages.hidden = true;
     document.querySelectorAll('[data-section]').forEach((b) => b.classList.toggle('on', b.dataset.section === (name === 'import' ? 'bookmarks' : ABOUT[name] ? 'settings' : name)));
     flow($('.library nav'), $('.library nav .on'));
-    move($(name === 'settings' ? '#settings' : '#list'), [{ opacity: 0, translate: '0 10px' }, { opacity: 1, translate: '0 0' }], { duration: 260, easing: 'ease-out' });
+    move($(name === 'settings' ? '#settings' : '#list'), [{ opacity: 0, translate: way ? way * 22 + 'px 0' : '0 10px' }, { opacity: 1, translate: '0 0' }], { duration: way ? 340 : 260, easing: way ? settling() : 'ease-out' });
     find.hidden = !['bookmarks', 'history', 'settings'].includes(name);
     find.value = '';
     invite();
     list.hidden = name === 'settings';
     $('#settings').hidden = name !== 'settings';
     if (name === 'settings') { window.VelmSettings.show(chapter); window.VelmSettings.draw(); }
-    $('.library footer').hidden = !['history', 'bookmarks'].includes(name);
-    wipe.hidden = name !== 'history';
+    $('.library footer').hidden = !['history', 'bookmarks', 'downloads'].includes(name);
+    wipe.hidden = name !== 'history' && name !== 'downloads';
     $('#bring-marks').hidden = name !== 'bookmarks';
     calm();
     list.replaceChildren();
@@ -2076,10 +2151,11 @@ if (part === 'overlay') {
   }
 
   const ask = () => send('library', { section, q: find.value });
-  const calm = () => { wipe.classList.remove('sure'); wipe.textContent = say('Очистить историю'); };
+  const calm = () => { wipe.classList.remove('sure'); wipe.textContent = section === 'downloads' ? say('Очистить список') : say('Очистить историю'); };
   find.oninput = () => (section === 'settings' ? window.VelmSettings.show(undefined, find.value) : ask());
   document.querySelectorAll('[data-section]').forEach((b) => { b.onclick = () => openSection(b.dataset.section); });
   wipe.onclick = () => {
+    if (section === 'downloads') return send('clearLoads'); // the files stay where they are
     if (!wipe.classList.contains('sure')) {
       wipe.classList.add('sure');
       wipe.textContent = say('Удалить всю историю?');
@@ -2144,7 +2220,9 @@ if (part === 'overlay') {
     if (!next.items.length) {
       const p = document.createElement('p');
       p.className = 'empty';
-      p.textContent = next.q ? say('Ничего не нашлось.') : say(EMPTY[section]);
+      html(p, '<svg aria-hidden="true"><use/></svg><span></span>');
+      $('use', p).setAttribute('href', '#' + (next.q ? 'lens' : { bookmarks: 'star', history: 'clock', downloads: 'down' }[section]));
+      p.lastChild.textContent = next.q ? say('Ничего не нашлось.') : say(EMPTY[section]);
       list.replaceChildren(p);
     } else if (section === 'downloads') drawDownloads(next.items);
     else drawPages(next.items);
@@ -2181,7 +2259,7 @@ if (part === 'overlay') {
     let day = '';
     const before = closing && new Map([...list.children].map((el) => [el.dataset.key, el.offsetTop]));
     closing = false;
-    const out = [];
+    const out = [], face = new Map(items.filter((i) => i.face !== undefined).map((i) => [i.site, i.face]));
     for (const item of items) {
       if (item.time && dayName(item.time) !== day) {
         day = dayName(item.time);
@@ -2189,13 +2267,18 @@ if (part === 'overlay') {
         h.textContent = h.dataset.key = day;
         out.push(h);
       }
-      const clock = item.time ? new Date(item.time).toLocaleTimeString(state.lang, { hour: '2-digit', minute: '2-digit' }) + '  ' : '';
-      const el = row(item.title || item.host, clock + (item.folder ? item.folder + '  ' : '') + item.host);
+      const clock = item.time ? new Date(item.time).toLocaleTimeString(state.lang, { hour: '2-digit', minute: '2-digit' }) : '';
+      const el = row(item.title || item.host, (item.folder ? item.folder + ' · ' : '') + item.host);
+      if (clock) $('.go', el).append(Object.assign(document.createElement('span'), { className: 'when', textContent: clock }));
       el.dataset.key = item.url + (item.time || '');
-      const dot = document.createElement('i');
-      dot.className = 'dot';
-      dot.style.setProperty('--dot', vivid(item.color) ? item.color : '#5b7a86');
-      $('.go', el).prepend(dot);
+      // The sign of the site, as on its tab: the icon, else its first letter.
+      const pic = document.createElement('span'), data = face.get(item.site);
+      pic.className = 'pic';
+      html(pic, '<i class="dot"></i><b aria-hidden="true"></b><img alt="">');
+      pic.style.setProperty('--dot', vivid(item.color) ? item.color : '#5b7a86');
+      $('b', pic).textContent = ([...(item.host || item.title || '')].find((c) => /[\p{L}\p{N}]/u.test(c)) || '·').toUpperCase();
+      if (data) { const img = $('img', pic); pic.classList.add('has'); img.onload = () => { pic.dataset.plate = plateOf(img); }; img.onerror = () => pic.classList.remove('has'); img.src = data; }
+      $('.go', el).prepend(pic);
       $('.go', el).title = item.url;
       $('.go', el).onclick = (event) => send('visit', { url: item.url, fresh: event.ctrlKey });
       $('.go', el).onauxclick = (event) => { if (event.button === 1) send('visit', { url: item.url, fresh: true }); };
@@ -2217,7 +2300,7 @@ if (part === 'overlay') {
   const number = (n, digits) => n.toLocaleString(state.lang, { minimumFractionDigits: digits, maximumFractionDigits: digits });
   const size = (bytes) => (bytes < 1e6 ? number(Math.max(1, bytes / 1024), 0) + ' ' + say('КБ') : bytes < 1e9 ? number(bytes / 1048576, 1) + ' ' + say('МБ') : number(bytes / 1073741824, 2) + ' ' + say('ГБ'));
   const about = (d) => ({
-    done: `${size(d.got)}  ${d.host}`, cancelled: say('Отменено'), failed: say('Не скачалось'),
+    done: `${size(d.got)} · ${d.host}`, cancelled: say('Отменено'), failed: say('Не скачалось'),
     going: (d.paused ? say('На паузе') + ', ' : '') + (d.total ? say('{got} из {total}', { got: size(d.got), total: size(d.total) }) : size(d.got))
   })[d.state];
 
@@ -2230,6 +2313,14 @@ if (part === 'overlay') {
       if (!el) {
         const act = (name) => () => send('download', { id: d.id, act: name });
         el = row(d.name, '');
+        el.classList.add('load');
+        // What it is, and the name over the rest: a long one gets the whole line.
+        const two = document.createElement('span'), kind = document.createElement('i'), ext = /\.([\p{L}\d]{1,4})$/u.exec(d.name)?.[1];
+        two.className = 'two';
+        kind.className = 'kind';
+        if (ext) kind.textContent = ext.toUpperCase(); else html(kind, '<svg><use href="#down"/></svg>');
+        two.append(...$('.go', el).childNodes, Object.assign(document.createElement('i'), { className: 'way' }));
+        $('.go', el).append(kind, two);
         el.dataset.key = key;
         el.classList.toggle('gone', d.state === 'cancelled' || d.state === 'failed');
         $('.go', el).onclick = act('open');
@@ -2243,6 +2334,8 @@ if (part === 'overlay') {
       }
       $('.title', el).textContent = d.name;
       $('.meta', el).textContent = about(d);
+      $('.way', el).hidden = d.state !== 'going' || !d.total;
+      $('.way', el).style.setProperty('--done', d.total ? Math.min(1, d.got / d.total) : 0);
       return el;
     }));
   }

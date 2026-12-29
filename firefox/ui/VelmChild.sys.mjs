@@ -2,7 +2,7 @@
  * License, v. 2.0. If a copy of the MPL was not distributed with this
  * file, You can obtain one at http://mozilla.org/MPL/2.0/. */
 
-// Stands beside every web page, invisible to it. Tells Velm which way the page is being scrolled and that there is a video.
+// Stands beside every web page, invisible to it. Tells Velm that there is a video.
 const DARK = "data:text/css," + encodeURIComponent('html{background:#fff!important;filter:invert(.92) hue-rotate(180deg)!important}img,video,canvas,[style*="background-image"]{filter:invert(1) hue-rotate(180deg)!important}');
 function isDark(win, document) {
   for (const el of [document.body, document.documentElement]) {
@@ -49,10 +49,70 @@ const YOUTUBE = `(() => {
   document.addEventListener("loadedmetadata", skip, true);
 })()`;
 
+// ---- the equalizer
+const BANDS = [60, 250, 1000, 4000, 14000];
+const wanted = () => Services.cpmm.sharedData.get("velm.equal") || null;
+
 export class VelmChild extends JSWindowActorChild {
-  places = new WeakMap();
-  run = 0;
-  said = null;
+  // The sound of the page goes through five filters. Nothing is made until a slider has been moved; what has been led through them once cannot be led back, so at zero they only let it pass.
+  rig = null;
+  led = new WeakSet();
+  // The engine gives silence instead of the sound of another site, and refuses protected video: such ones are left alone.
+  open(el) {
+    const url = el.currentSrc, { location, performance } = this.contentWindow;
+    if (!url || el.srcObject || el.mediaKeys || el.sinkId || el.mozAudioCaptured) return false; // captured: the page leads the sound itself
+    if (/^(blob|data):/.test(url) || el.crossOrigin !== null) return true;
+    try { if (new URL(url).origin != location.origin || location.origin == "null") return false; } catch { return false; }
+    const seen = performance.getEntriesByName(url).at(-1);
+    return !seen || seen.responseStart > 0; // no times: it was led on to another site
+  }
+  async equalize(el) {
+    const bands = wanted();
+    if (this.rig) this.tune(bands || [0, 0, 0, 0, 0]);
+    if (this.led.has(el)) return void this.wake();
+    if (!bands?.some(Boolean) || el.paused) return;
+    // A moment later: by then a player has told whether its video is protected.
+    await new Promise((done) => this.contentWindow.setTimeout(done, 700));
+    if (el.paused || this.led.has(el) || !wanted()?.some(Boolean)) return;
+    if (el.muted) return void el.addEventListener("volumechange", () => this.equalize(el).catch(() => {}), { once: true }); // a video which starts without sound: when the sound is turned on
+    const say = (can) => { if (this.document?.documentURI) this.sendAsyncMessage("equal", can); };
+    if (!this.open(el) || !(await this.ready())) return say(false);
+    if (this.led.has(el)) return;
+    try { this.rig.audio.createMediaElementSource(el).connect(this.rig.first); } catch { return say(false); } // the page itself has already led it somewhere
+    this.led.add(el);
+    this.rig.playing.add(el);
+    for (const name of ["pause", "ended", "emptied"]) el.addEventListener(name, () => this.rest(el));
+    say(true);
+  }
+  making = null;
+  ready() {
+    if (this.rig) return this.wake().then(() => true);
+    return (this.making ||= (async () => {
+      const win = this.contentWindow, audio = new win.AudioContext(), first = audio.createGain();
+      // Without a sound card or leave to play it would never start, and the page would fall silent.
+      await Promise.race([audio.resume().catch(() => {}), new Promise((done) => win.setTimeout(done, 1500))]);
+      if (audio.state != "running") { audio.close().catch(() => {}); return false; }
+      const filters = BANDS.map((hz) => { const f = audio.createBiquadFilter(); f.type = "peaking"; f.frequency.value = hz; f.Q.value = 0.8; f.gain.value = 0; return f; });
+      [first, ...filters, audio.destination].reduce((a, b) => (a.connect(b), b));
+      this.rig = { audio, first, filters, playing: new Set(), timer: 0 };
+      this.tune(wanted() || [0, 0, 0, 0, 0]);
+      return true;
+    })().catch(() => false).finally(() => { this.making = null; }));
+  }
+  tune(bands) {
+    const { audio, first, filters } = this.rig, now = audio.currentTime;
+    filters.forEach((f, i) => f.gain.setTargetAtTime(bands[i], now, 0.03));
+    first.gain.setTargetAtTime(10 ** (-0.7 * Math.max(0, ...bands) / 20), now, 0.03); // room for what is raised, otherwise it crackles
+  }
+  // No sound, no work.
+  wake() { const { rig } = this; this.contentWindow.clearTimeout(rig.timer); return rig.audio.state == "suspended" ? rig.audio.resume().catch(() => {}) : Promise.resolve(); }
+  rest(el) {
+    const { rig } = this;
+    rig.playing.delete(el);
+    if (rig.playing.size) return;
+    this.contentWindow.clearTimeout(rig.timer);
+    rig.timer = this.contentWindow.setTimeout(() => { if (!rig.playing.size) rig.audio.suspend().catch(() => {}); }, 2000);
+  }
 
   // Sites without a dark look of their own are turned over; pictures are turned back.
   darken() {
@@ -66,7 +126,7 @@ export class VelmChild extends JSWindowActorChild {
     this.darkened = on;
   }
   darkened = false;
-  receiveMessage({ name, data }) { if (name == "dark") this.darken(); else if (name == "laid") return this.laid(data); else if (name == "sheet") return this.sheet(); }
+  receiveMessage({ name, data }) { if (name == "dark") this.darken(); else if (name == "equal") { if (this.rig) this.tune(data); for (const el of this.document.querySelectorAll("video,audio")) if (!el.paused) this.equalize(el).catch(() => {}); } else if (name == "laid") return this.laid(data); else if (name == "sheet") return this.sheet(); }
   // How large the whole page is and which part of it is seen, for a picture of it.
   sheet() {
     const { document: d, contentWindow: w } = this, e = d.scrollingElement || d.documentElement;
@@ -75,6 +135,7 @@ export class VelmChild extends JSWindowActorChild {
   // Answers when the page has its new width and has been drawn with it.
   async laid(width) {
     const { contentWindow: win } = this, frame = () => new Promise((done) => win.requestAnimationFrame(done));
+    if (!win) return; // closed in this very moment
     for (let i = 0; i < 90 && Math.abs(win.innerWidth - width) > 2; i++) await frame();
     await frame();
     await frame();
@@ -122,18 +183,8 @@ export class VelmChild extends JSWindowActorChild {
     if (type == "DOMContentLoaded") { this.tellTheme(); return this.darken(); }
     if (type == "play") {
       if (target.localName == "video" && target.videoWidth) this.sendAsyncMessage("video");
-      return;
+      if (this.led.has(target)) this.rig.playing.add(target);
+      if (this.rig || wanted()?.some(Boolean)) this.equalize(target).catch(() => {});
     }
-    const { document, contentWindow } = this;
-    const box = target == document ? document.scrollingElement : target;
-    if (!box || this.browsingContext.parent || box.clientHeight < contentWindow.innerHeight / 2) return; // small lists inside the page do not count
-    const y = box.scrollTop, moved = y - (this.places.get(box) || 0);
-    this.places.set(box, y);
-    if (!moved) return;
-    this.run = moved > 0 == this.run > 0 ? this.run + moved : moved;
-    const down = y <= 8 ? false : this.run > 28 ? true : this.run < -28 ? false : null;
-    if (down === null || down === this.said) return;
-    this.said = down;
-    this.sendAsyncMessage("scroll", down);
   }
 }

@@ -76,9 +76,9 @@ if (document.documentElement.getAttribute("windowtype") == "navigator:browser") 
   try {
     ChromeUtils.registerWindowActor("Velm", {
       parent: { esModuleURI: velm.BASE + "VelmParent.sys.mjs" },
-      child: { esModuleURI: velm.BASE + "VelmChild.sys.mjs", events: { scroll: { capture: true, passive: true }, play: { capture: true }, DOMContentLoaded: {}, DOMWindowCreated: {}, DOMDocElementInserted: {} } },
+      child: { esModuleURI: velm.BASE + "VelmChild.sys.mjs", events: { play: { capture: true }, DOMContentLoaded: {}, DOMWindowCreated: {}, DOMDocElementInserted: {} } },
       matches: ["http://*/*", "https://*/*", "file:///*"], allFrames: true, messageManagerGroups: ["browsers"],
-      safeForUntrustedWebProcess: true, // it can only say "down", "up" and "there is a video"
+      safeForUntrustedWebProcess: true, // it can only say "there is a video" and the like
     });
   } catch (e) { /* another window has done it */ }
   ChromeUtils.importESModule(velm.BASE + "VelmAds.sys.mjs").VelmAds.start();
@@ -130,9 +130,26 @@ Object.assign(velm, (() => {
     return values.includes(value) ? value : values[0];
   };
   const theme = () => (Services.prefs.prefHasUserValue(THEME) ? (Services.prefs.getIntPref(THEME) ? "dark" : "light") : "system");
-  const QUICK = ["bookmarks", "history", "downloads", "settings", "private", "extensions", "reopen", "dark"];
-  const quick = () => { const on = Services.prefs.getStringPref("velm.quick", "bookmarks,history,downloads,settings").split(","); return QUICK.filter((name) => on.includes(name)); };
+  const QUICK = ["bookmarks", "history", "downloads", "settings", "equal", "private", "extensions", "reopen", "dark"];
+  const quick = () => { const on = Services.prefs.getStringPref("velm.quick", "bookmarks,history,downloads,settings,equal").split(","); return QUICK.filter((name) => on.includes(name)); };
   const favourites = () => Services.prefs.getStringPref("velm.favourites", "").split(",").filter(Boolean);
+
+  // ---- the equalizer: five numbers from -12 to 12. The pages read them from the shared data, those with sound are told at once (VelmChild).
+  const EQUAL = "velm.equal";
+  const equal = () => { const v = Services.prefs.getStringPref(EQUAL, "").split(",").map(Number); return v.length == 5 && v.every((n) => Math.abs(n) <= 12) ? v : [0, 0, 0, 0, 0]; };
+  function shareEqual() {
+    const v = equal(), now = Services.ppmm.sharedData.get(EQUAL);
+    if (now ? now.join() == v.join() : !v.some(Boolean)) return;
+    Services.ppmm.sharedData.set(EQUAL, v);
+    Services.ppmm.sharedData.flush();
+  }
+  function tellEqual() {
+    shareEqual();
+    for (const w of Services.wm.getEnumerator("navigator:browser")) for (const tab of w.gBrowser?.tabs ?? []) {
+      if (!tab.soundPlaying && more(tab).equal === undefined) continue;
+      for (const context of tab.linkedBrowser.browsingContext?.getAllBrowsingContextsInSubtree() ?? []) try { context.currentWindowGlobal.getActor("Velm").sendAsyncMessage("equal", equal()); } catch { /* not a web page */ }
+    }
+  }
 
   function set({ key, value }) {
     if (key == "theme") {
@@ -1068,7 +1085,7 @@ Object.assign(velm, (() => {
   // ---- popups
   let popup = null, field = null, section = "", secret = false, showTimer = 0, hideTimer = 0, stopped = 0;
   const { parts } = velm;
-  const POPUPS = ["palette", "menu", "guard", "tabs", "library", "google", "ai", "translate", "welcome", "feedback", "snap", "addons"];
+  const POPUPS = ["palette", "menu", "guard", "tabs", "library", "google", "ai", "translate", "welcome", "feedback", "snap", "addons", "equal"];
 
   function openPopup(kind, text = "", typed = "", at = null) {
     if (popup?.kind == kind) return closePopup();
@@ -1114,7 +1131,7 @@ Object.assign(velm, (() => {
   function warm(on) {
     // Without a video card the processor draws everything: then the big card is painted in one colour while it moves, see [plain] in ui.css.
     const weak = /software/i.test(window.windowUtils.layerManagerType);
-    parts.overlay.win?.document.documentElement.toggleAttribute("plain", weak);
+    for (const p of ["overlay", "island"]) parts[p].win?.document.documentElement.toggleAttribute("plain", weak);
     document.documentElement.toggleAttribute("velm-weak", weak); // there a page fades out instead of being blurred in every frame, see velm.css
     if (on && popup) return;
     parts.overlay.el.toggleAttribute("warm", on);
@@ -1146,7 +1163,21 @@ Object.assign(velm, (() => {
     if (name == "history") await readPast();
     const items = name == "history" ? search(past, q, 300).map(colored) : name == "bookmarks" ? search(marks, q, 300).map(colored) : name == "downloads" ? loads.list.slice(0, 200).map(entry) : [];
     if (name == "downloads" && !going().length) { loads.fresh = false; push(); }
+    if (items[0]?.url) await faces(items);
     velm.emit("overlay", "library", { section: name, q, items });
+  }
+  // The icons of the sites in the lists, from what the engine has kept. Each site is asked for once.
+  const faceOf = new Map();
+  async function faces(items) {
+    if (faceOf.size > 400) faceOf.clear();
+    const asked = new Map();
+    for (const { url } of items) { const host = hostOf(url); if (!faceOf.has(host) && !asked.has(host) && asked.size < 150) asked.set(host, url); }
+    await Promise.all([...asked].map(async ([host, url]) => {
+      const it = await lazy.PlacesUtils.favicons.getFaviconForPage(Services.io.newURI(url), 32).catch(() => null), data = it?.dataURI?.spec || "";
+      faceOf.set(host, data.length < 40000 ? data : "");
+    }));
+    const sent = new Set();
+    for (const i of items) { const host = hostOf(i.url); i.site = host; if (!sent.has(host)) { sent.add(host); i.face = faceOf.get(host) || ""; } }
   }
 
   // Search suggestions, asked without cookies: the search engine gets the words, not who asks.
@@ -1232,6 +1263,7 @@ Object.assign(velm, (() => {
     },
     // The list is read again only when they are really gone, otherwise the old ones would come back into it.
     forget: async ({ url }) => { await lazy.PlacesUtils.history.remove(url); pastGone(); },
+    clearLoads: () => { for (const d of loads.list.filter((x) => x.stopped && !(x.canceled && x.hasPartialData))) commands.download({ id: entry(d).id, act: "remove" }); },
     clearHistory: async () => { await lazy.PlacesUtils.history.clear(); pastGone(); },
     clearSites: () => {
       const P = Services.prompt, sure = P.confirmEx(window, "Velm", say("Удалить cookie и данные всех сайтов?") + "\n" + say("Вы выйдете из аккаунтов на сайтах. История и закладки останутся."),
@@ -1316,6 +1348,12 @@ Object.assign(velm, (() => {
     // The background for the small window in the settings.
     viewWall: async () => { let bytes = null; if (!secret && Services.prefs.getStringPref(WALL, "")) try { bytes = await IOUtils.read(wallFile(false)); } catch { /* it has just been taken away */ } velm.emit("overlay", "view", bytes); },
     quick: (name) => { const on = quick(); Services.prefs.setStringPref("velm.quick", QUICK.filter((n) => (n == name) != on.includes(n)).join(",")); },
+    equal: (list) => {
+      if (!Array.isArray(list) || list.length != 5 || !list.every((n) => Number.isInteger(n) && Math.abs(n) <= 12) || list.join() == equal().join()) return;
+      if (list.some(Boolean)) Services.prefs.setStringPref(EQUAL, list.join()); else Services.prefs.clearUserPref(EQUAL);
+      tellEqual();
+      push();
+    },
     dark: () => { closePopup(); set({ key: "dark", value: !get("dark") }); },
     extensions: () => { if (addons().length) openPopup("addons"); else commands.addonsPage(); },
     addonsPage: () => { closePopup(); window.BrowserAddonUI.openAddonsMgr("addons://list/extension"); },
@@ -1604,8 +1642,17 @@ Object.assign(velm, (() => {
   const panelOpen = () => !!document.querySelector("panel[panelopen], menupopup[open]");
 
   // ---- the island and the window buttons
-  let islandBox = null, lastBox = null, islandKey = "", islandUntil = 0, cornerUntil = 0, near = false, cornerOn = false, watching = 0, placed = "";
-  const isCompact = () => !!more(gBrowser.selectedTab).scrolled && !near && !popup && !finding;
+  let islandBox = null, lastBox = null, roomy = { w: 0, h: 0 }, islandKey = "", islandUntil = 0, cornerUntil = 0, near = false, cornerOn = false, watching = 0, placed = "", cursor = null, dwell = 0;
+  // The island is small and grows only under the cursor: not from scrolling, a new page or an opened card.
+  const isCompact = () => !near && !finding;
+  // The capsule itself, not the clear frame around it and not the drops beside it; below it down to the edge of the window.
+  function overIsland() {
+    if (!cursor || cursor.y < window.innerHeight - 120) return false;
+    const el = parts.island.win?.document.querySelector(".island");
+    if (!el || el.hidden) return false;
+    const f = parts.island.el.getBoundingClientRect(), r = el.getBoundingClientRect();
+    return cursor.x >= f.x + r.x - 6 && cursor.x <= f.x + r.right + 6 && cursor.y >= f.y + r.y - 6;
+  }
   const islandWanted = () => get("layout") == "none" || !!finding || live.length > 0;
   // No longer needed: its place is kept until it has gone down, whoever notices it first.
   function leaveIsland() {
@@ -1623,12 +1670,16 @@ Object.assign(velm, (() => {
     lastBox = shown ? box : null;
     let w = Math.min(box.width + 32, width - 16);
     w += (width - w) % 2;
-    const next = [w, box.height + 28, shown].join();
+    const h = box.height + 28, was = el.hasAttribute("shown");
+    // While it is seen the view itself never gets smaller, only the part of it which is not cut off: with a new size it was drawn for one frame in its old place, and the island jumped.
+    const wide = was && shown ? Math.min(Math.max(w, roomy.w), width - 16 - ((width - 16 - w) % 2)) : w, tall = Math.max(h, 74, was && shown ? roomy.h : 0);
+    roomy = { w: wide, h: tall };
+    const next = [w, h, wide, tall, shown].join();
     if (next == placed) return;
     placed = next;
-    const was = el.hasAttribute("shown");
-    el.style.width = w + "px";
-    el.style.height = box.height + 28 + "px";
+    el.style.width = wide + "px";
+    el.style.height = tall + "px";
+    el.style.clipPath = wide == w && tall == h ? "" : `inset(${tall - h}px ${(wide - w) / 2}px 0)`;
     el.toggleAttribute("shown", shown);
     if (shown && !was) velm.emit("island", "shown");
   }
@@ -1662,18 +1713,20 @@ Object.assign(velm, (() => {
       if (!out) { clearTimeout(peekTimer); peekTimer = 0; } else peekTimer ||= setTimeout(hideSide, 160);
     }
     if (get("layout") != "none") return;
-    const now = Date.now(), r = parts.island.el.getBoundingClientRect();
-    if (x >= r.x && x < r.right && y >= r.y) islandUntil = Math.max(islandUntil, now + 500);
+    const now = Date.now();
+    cursor = { x, y };
+    // Passing over it on the way elsewhere, or with a button held, does not open it.
+    if (overIsland()) { if (near) islandUntil = Math.max(islandUntil, now + 350); else if (!buttons) dwell ||= setTimeout(() => { dwell = 0; if (overIsland()) { islandUntil = Math.max(islandUntil, Date.now() + 350); watch(); } }, 60); }
     if (y <= STRIP || (cornerOn && y < 50 && x > window.innerWidth - 160)) cornerUntil = now + 400;
     watch();
   }
   function watch() {
-    const now = Date.now();
-    if (near != now < islandUntil || cornerOn != now < cornerUntil) { near = now < islandUntil; cornerOn = now < cornerUntil; push(); }
+    const now = Date.now(), open = popup ? near : now < islandUntil; // under an open card it stays as it was
+    if (near != open || cornerOn != now < cornerUntil) { near = open; cornerOn = now < cornerUntil; push(); }
     clearTimeout(watching);
     if (near || cornerOn) watching = setTimeout(() => {
       // Resting on the island keeps it open: no new movement comes then.
-      if (parts.island.el.matches(":hover")) islandUntil = Date.now() + 300;
+      if (overIsland()) islandUntil = Math.max(islandUntil, Date.now() + 300);
       if (parts.corner.el.matches(":hover")) cornerUntil = Date.now() + 300;
       watch();
     }, 120);
@@ -1758,7 +1811,7 @@ Object.assign(velm, (() => {
       translate: translation(tab), phrase: phrase && { from: phrase.from, to: phrase.to, state: phrase.state, result: phrase.result },
       shield: get("shield"), spared: spared(), shieldReady: true, feedback: fixedPref("url") ? aboutHere() : "", shieldFailed: false, stopped: popup?.kind == "guard" ? (stopped = countStopped()) : stopped, site: popup?.kind == "guard" ? siteNow() : null, extensions: !!addons().length, addons: popup?.kind == "addons" ? addonsNow() : null,
       active: idOf(tab), panes: panesOf(tab).map(idOf), seam: seamNow(), choice: choosing() && all().filter((t) => canJoin(t) && !isStart(t)).sort((a, b) => b.lastAccessed - a.lastAccessed).map(idOf), canBack: gBrowser.canGoBack, canForward: gBrowser.canGoForward, popup: popup?.kind || null,
-      accentLight: secret ? "lavender" : get("accentLight"), accentDark: secret ? "lavender" : get("accentDark"), theme: theme(), engine: get("engine"), ask: !Services.prefs.getBoolPref(PLACE, true), keep: Services.prefs.getIntPref(KEEP, 3) == 3, folder, ownFolder: ownFolder(), hints: get("hints"), dark: get("dark"), motion: get("motion"), pass: get("pass"), pet: get("pet"), passing: !!more(tab).passing, google: get("google"), ai: get("ai"), favourites: favourites(), quick: quick(), sets: { on: setNow(), back: !!before() }, wall: !!Services.prefs.getStringPref(WALL, ""),
+      accentLight: secret ? "lavender" : get("accentLight"), accentDark: secret ? "lavender" : get("accentDark"), theme: theme(), engine: get("engine"), ask: !Services.prefs.getBoolPref(PLACE, true), keep: Services.prefs.getIntPref(KEEP, 3) == 3, folder, ownFolder: ownFolder(), hints: get("hints"), dark: get("dark"), motion: get("motion"), pass: get("pass"), pet: get("pet"), passing: !!more(tab).passing, google: get("google"), ai: get("ai"), favourites: favourites(), quick: quick(), equal: equal(), deaf: popup?.kind == "equal" && equal().some(Boolean) && !!tab.soundPlaying && more(tab).equal === false, sets: { on: setNow(), back: !!before() }, wall: !!Services.prefs.getStringPref(WALL, ""),
       corner: cornerOn, field: isStart(tab) ? field : null, compact: isCompact(), islandKey, starred: starred.has(url), marks: marks.slice(0, 8).map((m) => ({ url: m.url, title: m.title, color: colors.get(hostOf(m.url)) || null })),
       downloads: { shown: loads.fresh, progress: progress() }, tabs: all().map(describe),
     };
@@ -1812,6 +1865,7 @@ Object.assign(velm, (() => {
   function listen(win, part) {
     win.addEventListener("keydown", onKey, true);
     win.addEventListener("mousemove", (event) => { const r = parts[part].el.getBoundingClientRect(); onMove(event.clientX + r.x, event.clientY + r.y, event.buttons); }, { passive: true });
+    win.addEventListener("mouseout", (event) => { if (!event.relatedTarget) cursor = null; }, { passive: true }); // out of the window: it must not stay open for ever
     for (const name of ["mouseover", "mouseout", "mousedown"]) win.addEventListener(name, sign, { passive: true });
     if (part != "overlay") win.addEventListener("click", () => setTimeout(() => { // these are for the mouse only: the keyboard goes back to the page
       if (popup) parts.overlay.win.focus();
@@ -1910,7 +1964,7 @@ Object.assign(velm, (() => {
         if (tab && !(flags & Ci.nsIWebProgressListener.LOCATION_CHANGE_SAME_DOCUMENT)) {
           const it = more(tab);
           came(tab);
-          it.scrolled = it.video = it.itself = false;
+          it.video = it.itself = false;
           // The same page loaded again (that is how the original comes back) keeps what was chosen for it.
           if (it.page != location.specIgnoringRef) Object.assign(it, { page: location.specIgnoringRef, from: "", to: "", byHand: false });
           if (!tab.soundPlaying) it.sound = null; // the music went away with its page
@@ -1962,6 +2016,7 @@ Object.assign(velm, (() => {
     window.addEventListener("activate", () => { if (popup) push(); }); // back from the settings of Windows
     window.openLocation = editAddress; // other code of the browser asks for the address too
     soon();
+    shareEqual();
     delayedStartupPromise.then(letGo);
     delayedStartupPromise.then(() => Promise.all([readFolder(), watchDownloads(), sameEngine(), greet()])).catch(console.error);
     for (const tab of gBrowser.tabs) if (tab.soundPlaying) listenTo(tab);
@@ -1980,9 +2035,9 @@ Object.assign(velm, (() => {
   function heard(browser, name, value) {
     const tab = gBrowser.getTabForBrowser(browser);
     if (!tab) return;
-    if (name == "painted") return melt(tab, false);
-    if (name == "scroll") more(tab).scrolled = value;
+    if (name == "painted") { more(tab).equal = undefined; return melt(tab, false); }
     if (name == "video") more(tab).video = true;
+    if (name == "equal") more(tab).equal = value;
     if (name == "theme") more(tab).theme = { host: hostOf(urlOf(tab)), color: value };
     push();
   }

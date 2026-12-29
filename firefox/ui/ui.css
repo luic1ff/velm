@@ -13,8 +13,8 @@ file, You can obtain one at http://mozilla.org/MPL/2.0/. */
 .in-main,.in-island{transition:--h .5s ease,--s .5s ease,--l .35s ease}
 :root{
   color-scheme:light dark;
-  --spring:linear(0,0.0271,0.0974,0.1959,0.3101,0.43,0.5479,0.6582,0.7572,0.8428,0.9141,0.9711,1.0146,1.046,1.0667,1.0786,1.0833,1.0824,1.0775,1.0699,1.0607,1.0508,1.0408,1.0314,1.0228,1.0152,1.0089,1.0038,0.9998,0.9969,0.9949,0.9937,1);
-  --settle:linear(0,0.0206,0.0728,0.1448,0.2277,0.3148,0.4015,0.4845,0.5618,0.6321,0.6948,0.75,0.7977,0.8385,0.8729,0.9015,0.9251,0.9443,0.9597,0.9718,0.9813,0.9886,0.9941,0.9981,1.0009,1.0028,1.004,1.0047,1.005,1.005,1.0048,1.0045,1);
+  --spring:linear(0,0.00743,0.02817,0.06,0.10087,0.14889,0.20233,0.25965,0.31945,0.38052,0.44178,0.50232,0.56137,0.61828,0.67255,0.72375,0.7716,0.81588,0.85647,0.8933,0.92638,0.95577,0.98158,1.00395,1.02304,1.03906,1.05221,1.06271,1.0708,1.0767,1.08064,1.08284,1.08353,1.08291,1.08118,1.07852,1.07511,1.0711,1.06663,1.06175,1.05621,1.05026,1.04413,1.03803,1.03215,1.02662,1.02155,1.01701,1.01304,1.00965,1.00684,1.00456,1.00279,1.00146,1.00052,0.99991,0.99955,0.9994,0.99939,0.99948,0.99961,0.99976,0.99988,0.99997,1);
+  --settle:linear(0,0.00537,0.02021,0.04277,0.07152,0.10512,0.1424,0.18237,0.22415,0.267,0.31029,0.35351,0.3962,0.43802,0.47868,0.51794,0.55564,0.59164,0.62585,0.65821,0.68871,0.71733,0.74408,0.76902,0.79217,0.81361,0.83338,0.85157,0.86826,0.88352,0.89743,0.91007,0.92152,0.93188,0.9412,0.94957,0.95706,0.96374,0.96968,0.97497,0.9798,0.98411,0.98788,0.99112,0.99382,0.99604,0.99781,0.99918,1.00019,1.0009,1.00136,1.00161,1.0017,1.00167,1.00154,1.00136,1.00115,1.00092,1.0007,1.00049,1.00032,1.00018,1.00008,1.00002,1);
   --h:192;--s:30%;--l:89%;--ink:#0e1d25;--quiet:#33454e;
   --soft:rgba(255,255,255,.34);--hover:rgba(14,29,37,.07);--raised:rgba(255,255,255,.7);--field:rgba(255,255,255,.62);--edge:rgba(255,255,255,.85);
   --card:#fff;--sheet:hsl(var(--h) var(--s) 95%);--press:rgba(14,29,37,.08);--rule:rgba(14,29,37,.1);--accent:hsl(var(--h) calc(var(--s) * 1.25) 27%);--mark:color-mix(in srgb,var(--accent) 13%,transparent);--off:#74858d;
@@ -44,14 +44,14 @@ svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:1.5;stroke
 .glass{height:100%;display:flex;flex-direction:column;background-color:hsla(var(--h),var(--gs,var(--s)),var(--l),var(--glass));background-image:radial-gradient(60% 75% at 96% 0,var(--warm),transparent),radial-gradient(75% 85% at 0 100%,var(--cool),transparent);-moz-window-dragging:drag}
 /* Regions are inherited and Windows remembers them as they were in the middle of a movement: whole lists are clickable, not only their items. */
 button,.tab,.tabs-side,.tabs-top,.drop{-moz-window-dragging:no-drag}
-.ic{display:grid;place-items:center;width:34px;height:34px;border-radius:10px;flex:none}
+.ic{display:grid;place-items:center;width:34px;height:34px;border-radius:11px;flex:none}
 .ic:hover,.address:hover,.new-side:hover,.tab:not(.on):hover{background-color:var(--hover)} /* on the light glass it grows a little darker: white is for what is chosen */
 .ic.on{background-color:var(--pick);box-shadow:var(--lift)}
 .ic:disabled{opacity:.35}
 
 header{height:48px;flex:none;display:flex;align-items:center;gap:2px;padding-left:8px}
 .middle{flex:1;min-width:0;display:flex;align-items:center;justify-content:center;gap:2px;padding:0 6px}
-.address{max-width:100%;height:34px;padding:0 18px;border-radius:10px;font-weight:500;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+.address{max-width:100%;height:34px;padding:0 18px;border-radius:11px;font-weight:500;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
 .address:empty{visibility:hidden}
 .controls{display:flex;align-self:stretch;margin-left:8px;flex:none}
 .controls button{width:42px;display:grid;place-items:center}
@@ -221,7 +221,7 @@ body.wall .choosing h2{color:var(--on);text-shadow:0 1px 14px var(--halo)}
 body.wall .choice>button{background-color:light-dark(rgba(255,255,255,.88),rgba(22,32,38,.8))}
 .marks{display:flex;flex-wrap:wrap;justify-content:center;gap:2px;max-width:600px;margin-top:18px}
 .marks:empty{display:none}
-.marks button{display:flex;align-items:center;gap:8px;height:34px;padding:0 12px;border-radius:10px;max-width:190px;color:var(--quiet)}
+.marks button{display:flex;align-items:center;gap:8px;height:34px;padding:0 12px;border-radius:11px;max-width:190px;color:var(--quiet)}
 .marks button:hover{background:var(--hover)}
 .marks span{overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
 
@@ -233,10 +233,9 @@ body.wall .choice>button{background-color:light-dark(rgba(255,255,255,.88),rgba(
 .quick-side{margin-top:auto;padding-top:6px}
 .quick .ic{position:relative;color:var(--quiet)}
 .quick .ic:hover{color:var(--ink)}
-.quick svg{width:17px;height:17px}
 .layout-side .quick-top,.layout-none .quick-top,.single .quick{display:none}
 #reload.going svg{width:11px;height:11px}
-.picks{display:flex;gap:2px;flex:none}
+.picks{display:flex;flex-wrap:wrap;justify-content:flex-end;min-width:0;gap:2px;flex:0 1 auto}
 .picks .ic{color:var(--quiet)}
 .picks .ic i{display:none}
 .picks .ic[aria-checked=true]{color:var(--accent);background:var(--mark)}
@@ -254,7 +253,7 @@ body.wall .pane.start .search{background:light-dark(rgba(255,255,255,.88),rgba(2
 body.wall .marks button{color:inherit}
 body.wall .marks button:hover{background:color-mix(in srgb,var(--on) 14%,transparent)}
 .wall-tools{position:absolute;right:12px;bottom:12px;display:flex;gap:4px;color:var(--quiet)}
-.wall-tools .add{display:flex;align-items:center;gap:7px;height:34px;padding:0 13px 0 10px;border-radius:10px;font-size:13.5px}
+.wall-tools .add{display:flex;align-items:center;gap:7px;height:34px;padding:0 13px 0 10px;border-radius:11px;font-size:14px}
 .wall-tools .add svg{width:15px;height:15px}
 .wall-tools .off svg{width:11px;height:11px}
 .wall-tools .add:hover{background:var(--hover)}
@@ -270,8 +269,8 @@ body:not(.wall) .wall-tools .ic,body.wall .wall-tools .add,.private .wall-tools{
 
 /* The island: everything shrinks by its children, so the capsule follows smoothly. */
 .isle{position:fixed;left:0;right:0;bottom:20px;margin:auto;width:max-content;max-width:calc(100vw - 32px);display:flex;align-items:center;gap:10px}
-.island{flex:0 1 auto;min-width:0;height:46px;padding:0 6px;display:flex;align-items:center;gap:2px;border-radius:23px;overflow:hidden;transition:height .42s var(--ease),padding .42s var(--ease),border-radius .42s var(--ease);--ease:var(--spring)}
-.island .ic{transition:width .42s var(--settle),opacity .18s,scale .3s var(--spring),background-color .15s;border-radius:17px;overflow:hidden}
+.island{flex:0 1 auto;min-width:0;height:46px;padding:0 6px;display:flex;align-items:center;justify-content:center;gap:2px;border-radius:23px;overflow:hidden;transition:height .42s var(--ease),padding .42s var(--ease),border-radius .42s var(--ease);--ease:var(--spring)}
+.island .ic{transition:width .42s var(--settle),opacity .18s,scale .3s var(--spring),background-color .15s,rotate 0s .3s;border-radius:17px;overflow:hidden}
 .island .address{display:flex;align-items:center;gap:9px;min-width:0;height:34px;padding:0 12px;border-radius:17px;font-size:14px;transition:font-size .34s var(--settle),padding .42s var(--settle),height .42s var(--settle),scale .3s var(--spring)}
 .island .address span{overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
 .island .address .dot{transition:width .3s var(--ease),margin .3s var(--ease),opacity .18s}
@@ -294,14 +293,16 @@ body:not(.wall) .wall-tools .ic,body.wall .wall-tools .add,.private .wall-tools{
 .drip{padding:0 5px 0 15px;transition:height .42s var(--spring),padding .42s var(--settle)}
 .layout-side .drip,.layout-top .drip{--tall:42px}
 .drip .sign{display:grid;place-items:center;width:18px;height:18px;flex:none}
-.drip .text{display:block;line-height:var(--tall);width:auto;min-width:0;max-width:190px;padding:0 9px 0 10px;height:100%;overflow:hidden;text-overflow:ellipsis;text-align:left;font-weight:500;font-size:13.5px;transition:padding .42s var(--settle),opacity .2s}
-.drip .ic{border-radius:17px;overflow:hidden;transition:width .42s var(--settle),opacity .18s,scale .3s var(--spring),background-color .15s}
+.drip .text{display:block;line-height:1.4;border:solid transparent;border-width:8px 0;width:auto;min-width:0;max-width:190px;padding:0 9px 0 10px;overflow:hidden;text-overflow:ellipsis;text-align:left;font-weight:500;font-size:13.5px;transition:padding .42s var(--settle),opacity .2s}
+.drip .ic{border-radius:17px;overflow:hidden;transition:width .42s var(--settle),opacity .18s,scale .3s var(--spring),background-color .15s,rotate 0s .3s}
 .drip .ic:hover,.find .ic:hover{background:var(--press)}
 .drip .ic[data-act=stop] svg,.drip .ic[data-act=hide] svg,.find .shut svg{width:11px;height:11px}
 .drip:not(.open) .extra{width:0;opacity:0}
 .small .drip:not(.open):not(.ringing){--tall:28px;padding:0 5px}
 .small .drip:not(.open):not(.ringing) .text{width:0;padding:0;opacity:0}
 .small .drip:not(.open):not(.ringing) .ic{width:0;opacity:0}
+/* a timer without its time would be of no use */
+.small .drip[data-kind=timer]:not(.open,.ringing) .text{width:auto;padding:0 5px 0 7px;opacity:1}
 /* how large the page is: read at a glance, so it is never made small */
 .drip[data-kind=zoom],.small .drip[data-kind=zoom]:not(.open){padding:0 6px;--tall:46px}
 :is(.layout-side,.layout-top) .drip[data-kind=zoom]{--tall:42px}
@@ -326,9 +327,11 @@ body:not(.wall) .wall-tools .ic,body.wall .wall-tools .add,.private .wall-tools{
 .small .drip[data-kind=shot]:not(.open) .text{width:auto;padding:0 9px 0 10px;opacity:1}
 /* music */
 .drip .eq{display:flex;align-items:center;justify-content:center;gap:2px;height:16px;color:var(--shown,var(--dot))}
-.eq i{width:3px;height:100%;border-radius:2px;background:currentColor;scale:1 .3;animation:beat .6s steps(9) infinite alternate;transform-origin:50% 50%}
-.eq i:nth-child(1){animation-duration:calc(44s/60);animation-timing-function:steps(11)}.eq i:nth-child(2){animation-duration:calc(32s/60);animation-timing-function:steps(8);animation-delay:-.3s}.eq i:nth-child(3){animation-duration:calc(40s/60);animation-timing-function:steps(10);animation-delay:-.5s}.eq i:nth-child(4){animation-duration:.6s;animation-delay:-.1s}
-@keyframes beat{0%{scale:1 .25}25%{scale:1 .41}50%{scale:1 .67}75%{scale:1 .79}100%{scale:1 1}}
+.eq i{width:3px;height:100%;border-radius:2px;background:currentColor;scale:1 .3;rotate:.03deg;animation:beat 1.4s ease-in-out infinite alternate;transform-origin:50% 50%}
+.eq i:nth-child(2){animation-duration:1.1s;animation-delay:-.7s}.eq i:nth-child(3){animation-duration:1.25s;animation-delay:-1.9s}.eq i:nth-child(4){animation-duration:1.6s;animation-delay:-.4s}
+/* no video card: 30 times a second is enough */
+[plain] .eq i{animation-timing-function:steps(8)}
+@keyframes beat{0%{scale:1 .28}22%{scale:1 .82}41%{scale:1 .42}66%{scale:1 1}84%{scale:1 .55}100%{scale:1 .9}}
 .quiet .eq i{animation:none;scale:1 .22;transition:scale .4s var(--spring)}
 /* a download fills like a glass */
 .water{position:absolute;inset:0;z-index:-1;translate:0 calc(100% - var(--p,0)*100%);transition:translate .7s var(--settle);color:var(--accent);opacity:.3}
@@ -386,10 +389,10 @@ body:not(.wall) .wall-tools .ic,body.wall .wall-tools .add,.private .wall-tools{
 .layout-none .menu,.layout-none .guard,.layout-none .addons,.layout-none .translate,.layout-none .tabs{left:50%;right:auto;top:auto;bottom:78px;translate:-50% 0;transform-origin:50% calc(100% + 30px)}
 
 /* In a low window they are scrolled: otherwise their last lines were below its edge. */
-.menu,.guard,.addons,.translate{max-height:calc(100% - 66px);overflow-y:auto;scrollbar-width:thin}
+.menu,.guard,.addons,.translate,.equal{max-height:calc(100% - 66px);overflow-y:auto;scrollbar-width:thin}
 .layout-none :is(.menu,.guard,.addons,.translate){max-height:calc(100% - 94px)}
 .translate.beside{max-height:calc(100% - var(--y) - 16px)}
-.menu{transform-origin:17px -26px;left:80px;top:50px;width:272px;white-space:nowrap}
+.menu{transform-origin:17px -26px;left:80px;top:50px;width:max-content;min-width:272px;max-width:calc(100% - 24px);white-space:nowrap}
 .menu>button{display:flex;align-items:center;gap:12px;width:100%;height:38px;padding:0 12px;text-align:left}
 .menu hr{margin:6px 12px;border:0;border-top:1px solid var(--rule)}
 .menu>.seg{margin-bottom:6px}
@@ -406,13 +409,39 @@ body:not(.layout-none) .only-none{display:none}
 .seg .drop{border-radius:9px;background:var(--pick);box-shadow:var(--lift)}
 @media (prefers-color-scheme:dark){.seg .drop{background:var(--pick)}}
 
+/* Five sliders. The line grows from the middle, up or down; the knob is the engine's own one. */
+.equal{transform-origin:40px calc(100% + 26px);left:12px;bottom:56px;width:300px;padding:8px}
+.layout-top .equal{transform-origin:calc(100% - 91px) -26px;left:auto;right:98px;top:50px;bottom:auto}
+.layout-none .equal{left:50%;bottom:78px;translate:-50% 0;transform-origin:50% calc(100% + 30px)}
+.equal header{display:flex;align-items:center;justify-content:space-between;height:34px;padding:0 0 0 12px;font-weight:600;-moz-window-dragging:no-drag}
+.equal header button{height:34px;padding:0 12px;color:var(--quiet);opacity:1;transition:opacity .2s,background-color .15s}
+.equal header button:disabled{opacity:0}
+.bands{display:flex;gap:4px;padding:6px 4px 4px}
+.band{flex:1;display:flex;flex-direction:column;align-items:center;gap:4px;min-width:0;font-size:13px;font-variant-numeric:tabular-nums}
+.band output{color:var(--quiet);transition:color .2s}
+.band.set output{color:var(--ink)}
+.band small{font-size:13px;color:var(--quiet);white-space:nowrap}
+.band span{position:relative;width:32px;height:148px;border-radius:11px;transition:background-color .15s}
+.band span:hover{background:var(--press)}
+.band span::before,.band span::after{content:"";position:absolute;left:50%;width:4px;margin-left:-2px;border-radius:2px;pointer-events:none}
+.band span::before{top:9px;bottom:9px;background:var(--off);opacity:.35}
+.band span::after{top:50%;height:65px;transform-origin:50% 0;scale:1 var(--v,0);background:var(--accent)}
+.band input{appearance:none;position:absolute;inset:0;z-index:1;width:32px!important;height:148px;margin:0;padding:0;border:0;background:none;writing-mode:vertical-lr;direction:rtl;cursor:default!important;outline:none}
+.band input::-moz-range-track{background:none;width:4px}
+.band input::-moz-range-thumb{width:18px;height:18px;border:0;border-radius:50%;background:#fff;box-shadow:0 0 0 .5px rgba(0,0,0,.12),0 1px 4px rgba(0,0,0,.3);transition:scale .3s var(--spring)}
+.band input:hover::-moz-range-thumb{scale:1.1}
+.band input:active::-moz-range-thumb{scale:.92}
+.band input:focus-visible::-moz-range-thumb{box-shadow:0 0 0 2.5px var(--accent)}
+.equal p{margin:6px 12px 8px;font-size:13px;color:var(--quiet)}
+.quick .ic.lit,.quick .ic.lit:hover{color:var(--accent)}
+
 .guard{transform-origin:calc(100% - 55px) -26px;right:134px;top:50px;width:288px;padding:8px}
 .guard button{display:flex;align-items:center;justify-content:space-between;width:100%;height:40px;padding:0 12px;font-weight:600}
 .guard p{margin:2px 12px 8px;font-size:13px;color:var(--quiet)}
 #site hr{margin:4px 12px;border:0;border-top:1px solid var(--rule)}
 #safe,#rights>div{display:flex;align-items:center;gap:11px;padding:7px 12px;min-width:0}
 #site span{flex:1;min-width:0;overflow-wrap:anywhere}
-#site small{display:block;font-size:12.5px;color:var(--quiet)}
+#site small{display:block;font-size:13px;color:var(--quiet)}
 #rights>div{padding-right:5px}
 .guard #rights button{width:32px;height:32px;flex:none;padding:0;justify-content:center;color:var(--quiet)}
 #rights svg{width:10px;height:10px}
@@ -423,14 +452,14 @@ body:not(.layout-none) .only-none{display:none}
 .addon{position:relative;border-radius:13px}
 .addon .run{display:flex;align-items:center;gap:12px;width:100%;min-height:58px;padding:8px 46px 8px 9px;border-radius:13px;text-align:left}
 .addon .run:disabled{opacity:.55}
-.addon .run:active .face{scale:.94}
-.addon .face{position:relative;display:grid;place-items:center;flex:none;width:40px;height:40px;border-radius:12px;background:var(--raised);box-shadow:inset 0 0 0 1px var(--edge);transition:scale .15s}
+.addon .run:active .face{scale:.94;rotate:.03deg;transition:scale .11s cubic-bezier(.2,.7,.3,1)}
+.addon .face{position:relative;display:grid;place-items:center;flex:none;width:40px;height:40px;border-radius:12px;background:var(--raised);box-shadow:inset 0 0 0 1px var(--edge);transition:scale .3s var(--spring),rotate 0s .3s}
 .addon .face img{width:24px;height:24px;object-fit:contain}
 .addon .face svg,.addon.bare .face img{display:none}
 .addon.bare .face svg{display:block;width:20px;height:20px;color:var(--quiet)}
 .addon .run>span{flex:1;min-width:0}
 .addon b{display:block;font-weight:600;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
-.addon small{display:block;margin-top:1px;font-size:12.5px;line-height:1.3;color:var(--quiet)}
+.addon small{display:block;margin-top:1px;font-size:13px;line-height:1.3;color:var(--quiet)}
 /* A small light on the icon: it works here, or it waits to be allowed. */
 .addon .face::after{content:"";position:absolute;right:0;bottom:0;width:9px;height:9px;border-radius:50%;background:var(--accent);box-shadow:0 0 0 2.5px var(--sheet);scale:0;transition:scale .25s var(--spring)}
 .addon:is([data-state=on],[data-state=once],[data-state=asks],[data-state=barred]) .face::after{scale:1}
@@ -566,13 +595,19 @@ body.layout-none:not(.at-field) #results button{border-radius:14px}
 .library nav .on,.library nav .on:hover{background:none;color:var(--ink);font-weight:500}
 .library nav .close{margin-left:auto;padding:0}
 .library nav .close svg{width:11px;height:11px}
-#find{height:42px;flex:none;margin:10px 0 6px;padding:0 13px;border-radius:12px;background:var(--press)}
-#list{flex:1;min-height:0;overflow-y:auto}
+.lens{position:absolute;left:27px;top:70px;width:18px;height:18px;color:var(--quiet);pointer-events:none}
+.library:has(#find[hidden]) .lens{display:none}
+#find{height:42px;flex:none;margin:10px 0 6px;padding:0 13px 0 42px;border-radius:12px;background:var(--press)}
+#list{flex:1;min-height:0;overflow-y:auto;padding-bottom:14px}
+/* What is longer than the card melts away at its lower edge. */
+:is(#list,.lines){mask-image:linear-gradient(#000 calc(100% - 22px),transparent)}
+[plain] :is(#list,.lines){mask-image:none}
 #find[hidden]+#list{margin-top:10px}
 #list h3{margin:14px 13px 6px;font-size:13px;font-weight:500;color:var(--quiet)}
 #list h3:first-child{margin-top:6px}
-#list .empty{margin:0;padding:72px 40px;text-align:center;color:var(--quiet)}
-.row{display:flex;align-items:center;border-radius:11px}
+#list .empty{display:grid;justify-items:center;gap:14px;margin:0;padding:96px 40px;text-align:center;color:var(--quiet)}
+#list .empty svg{width:34px;height:34px;stroke-width:1.1;opacity:.6}
+.row{display:flex;align-items:center;border-radius:11px;transition:background-color .15s}
 .row:hover{background:var(--press)}
 .row .go{flex:1;min-width:0;min-height:42px;display:flex;align-items:center;gap:12px;padding:0 13px;text-align:left}
 .row .go:hover,.row .ic:hover{background:none}
@@ -580,6 +615,18 @@ body.layout-none:not(.at-field) #results button{border-radius:14px}
 .row .meta{flex:none;margin-left:auto;font-size:13px;color:var(--quiet);max-width:46%;overflow:hidden;white-space:pre;text-overflow:ellipsis}
 .row .ic{color:var(--quiet);width:32px}
 .row .ic:hover{color:var(--ink)}
+.row .when{flex:none;min-width:38px;font-size:13px;color:var(--quiet);text-align:right;font-variant-numeric:tabular-nums}
+.mark-dots .row .pic .dot{display:block}
+/* The crosses are seen beside the row one is at: a long list is calmer without a column of them. */
+@media (hover:hover){#list .row:not(.load) .ic.x{opacity:0}#list .row:is(:hover,:focus-within) .ic.x{opacity:1}}
+.load .go{min-height:56px}
+.kind{display:grid;place-items:center;flex:none;width:38px;height:38px;border-radius:11px;background:var(--raised);box-shadow:inset 0 0 0 1px var(--edge);color:var(--accent);font-style:normal;font-size:11px;font-weight:600;letter-spacing:.2px}
+.kind svg{width:18px;height:18px}
+.two{flex:1;min-width:0;display:grid;gap:1px}
+.row .two .meta{margin:0;max-width:none}
+.way{height:3px;margin-top:5px;border-radius:2px;background:linear-gradient(var(--accent),var(--accent)) 0/calc(var(--done,0)*100%) 100% no-repeat,var(--rule);transition:background-size .3s}
+.way[hidden]{display:none}
+.load.gone .kind{color:var(--quiet);opacity:.6}
 .row .ic svg{width:16px;height:16px}
 .row .ic.x svg{width:10px;height:10px}
 .row.gone .title{color:var(--quiet);text-decoration:line-through}
@@ -587,7 +634,19 @@ body.layout-none:not(.at-field) #results button{border-radius:14px}
 #settings[hidden]{display:none}
 .lines{flex:1;min-height:0;overflow-y:auto;scrollbar-width:none}
 .lines h3{display:none;margin:14px 13px 4px;font-size:13px;font-weight:500;color:var(--quiet)}
-.asked .lines h3{display:block}
+.asked .lines h3{display:block;margin:0;padding:12px 13px 2px}
+/* The lines of a chapter are one block, parted by hair lines. */
+.lines section{margin:6px 0 12px;border-radius:14px;overflow:hidden;background:color-mix(in srgb,var(--raised) 60%,transparent);box-shadow:inset 0 0 0 1px var(--edge)}
+.lines section>:is(.line,.sets){border-bottom:1px solid var(--rule);border-radius:0}
+/* While a card grows, everything in it is drawn anew for each size, and thin edges with their round clips cost the most: they come in when it stands. */
+.library:not(.rested) :is(.lines section,.view,.sets button,.tile,.kind){box-shadow:none}
+.library:not(.rested) .lines section{overflow:visible}
+.lines section,.view,.kind{transition:box-shadow .25s}
+.lines section>:focus-visible{outline-offset:-3px}
+/* This one leads further. */
+.lines button.line:not([role=switch])::after{content:"";flex:none;width:7px;height:7px;margin-right:5px;border:solid var(--quiet);border-width:1.5px 1.5px 0 0;rotate:45deg;transition:translate .3s var(--spring)}
+.lines button.line:not([role=switch]):hover::after{translate:3px 0}
+.lines button.line:not([role=switch])>kbd{margin-right:-8px}
 .lines .missed{display:none!important}
 .nothing{margin:0;padding:52px 40px;text-align:center;color:var(--quiet)}
 .chapters{position:relative;display:flex;flex-wrap:wrap;flex:none;gap:0;margin:10px 0 4px}
@@ -704,7 +763,7 @@ body.layout-none:not(.at-field) #results button{border-radius:14px}
 .feedback{max-height:calc(100% - 32px);overflow-y:auto;scrollbar-width:thin;top:50%;left:50%;translate:-50% -50%;width:calc(100% - 32px);max-width:440px;padding:24px;border-radius:24px}
 .feedback form{display:flex;flex-direction:column;gap:14px}
 .feedback h2{margin:0;font-size:22px;line-height:1.25;font-weight:600;letter-spacing:-.3px;text-align:center}
-.feedback :is(textarea,input){width:100%;padding:12px 14px;border:0;border-radius:14px;outline:none;background:var(--field);box-shadow:inset 0 0 0 1px var(--rule);color:inherit;font:inherit;user-select:text;cursor:text;resize:none}
+.feedback :is(textarea,input){width:100%;padding:12px 14px;border:0;border-radius:12px;outline:none;background:var(--field);box-shadow:inset 0 0 0 1px var(--rule);color:inherit;font:inherit;user-select:text;cursor:text;resize:none}
 .feedback textarea{scrollbar-width:thin}
 .feedback :is(textarea,input):focus{box-shadow:inset 0 0 0 2px var(--accent)}
 .feedback ::placeholder{color:var(--quiet);opacity:1}
@@ -758,15 +817,15 @@ body.layout-none:not(.at-field) #results button{border-radius:14px}
 .source .bring{grid-column:2;grid-row:1/3}
 .kinds{margin-bottom:12px}
 .kinds [aria-checked=false]{color:var(--quiet);background:none;box-shadow:inset 0 0 0 1px var(--rule)}
-.bring{flex:none;height:34px;padding:0 14px;border-radius:10px;background:var(--pick);box-shadow:var(--lift);line-height:34px;font-weight:500}
+.bring{flex:none;height:34px;padding:0 14px;border-radius:11px;background:var(--pick);box-shadow:var(--lift);line-height:34px;font-weight:500}
 #welcome-marks p{text-align:center;color:var(--quiet)}
 .welcome footer{flex:none;display:flex;align-items:center;gap:6px;padding-top:16px}
 .welcome footer button{height:40px;padding:0 16px;color:var(--quiet)}
 .welcome #next-step{min-width:112px;background:var(--accent);color:#fff;font-weight:500}
 .welcome #next-step:hover{background:color-mix(in srgb,var(--accent) 88%,var(--ink))}
-.dots{display:flex;gap:6px;margin:0 auto 0 8px}
-.dots i{width:7px;height:7px;border-radius:4px;background:var(--off);opacity:.45;transition:width .4s var(--spring),opacity .2s,background-color .2s}
-.dots .on{width:20px;background:var(--accent);opacity:1}
+.welcome .dots{display:flex;gap:6px;margin:0 auto 0 8px}
+.welcome .dots i{width:7px;height:7px;border-radius:4px;background:var(--off);opacity:.45;transition:width .4s var(--spring),opacity .2s,background-color .2s}
+.welcome .dots .on{width:20px;background:var(--accent);opacity:1}
 .library footer button{height:36px;padding:0 13px;color:var(--quiet)}
 .library footer .sure{background:#c42b1c;color:#fff}
 
@@ -778,9 +837,12 @@ body.layout-none:not(.at-field) #results button{border-radius:14px}
 .tabs .tabs-side .drop{background:var(--pick)}
 body.layout-none:not(.at-field) #results .drop{border-radius:14px}
 .tab,.seg button,.library nav button,#results button{position:relative;z-index:1}
-.ic,.tab,.new-side,.address,.marks button,.retry,.menu>button,.seg button,.swatches button,.app{transition:scale .3s var(--spring),background-color .15s}
+.ic,.tab,.new-side,.address,.marks button,.retry,.menu>button,.seg button,.swatches button,.app{transition:scale .3s var(--spring),background-color .15s,opacity .2s,rotate 0s .3s}
+/* Under the finger it gives way at once, and only then springs back. */
+:is(.ic,.tab:not(.held,.landing),.new-side,.address,.marks button,.retry,.menu>button,.tile,.choice>button,.sets>div button):active:not(:disabled){transition:scale .11s cubic-bezier(.2,.7,.3,1),background-color .15s,opacity .2s;rotate:.03deg}
+/* The engine puts an upright sign on whole pixels, so its middle jumped while it grew or shrank. The hair of an angle, until it has come to rest, keeps it in its place. */
 .ic:active:not(:disabled){scale:.86}
-[data-cmd=forward]{overflow:hidden;transition:width .3s var(--settle),margin .3s var(--settle),opacity .2s,scale .3s var(--spring),background-color .15s}
+[data-cmd=forward]{overflow:hidden;transition:width .3s var(--settle),margin .3s var(--settle),opacity .2s,scale .3s var(--spring),background-color .15s,rotate 0s .3s}
 [data-cmd=forward].none{width:0;margin-right:-2px;opacity:0;pointer-events:none}
 .tab:active,.new-side:active,.menu>button:active{scale:.97}
 .address:active,.marks button:active,.retry:active{scale:.95}
@@ -822,8 +884,8 @@ body.layout-none:not(.at-field) #results .drop{border-radius:14px}
 .app{position:relative;display:flex;flex-direction:column;align-items:center;gap:9px;min-width:0;padding:12px 4px 10px;font-size:13px}
 .card .app{border-radius:14px}
 .app span{max-width:100%;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
-.app svg{width:34px;height:34px;fill:currentColor;stroke:none;transition:scale .35s var(--spring)}
-.app:hover svg{scale:1.12}
+.app svg{width:34px;height:34px;fill:currentColor;stroke:none;transition:scale .35s var(--spring),rotate 0s .35s}
+.app:hover svg{scale:1.12;rotate:.03deg;transition:scale .35s var(--spring)}
 .app:active svg{scale:.9}
 /* While editing, every service carries a small sign of what a click will do. */
 .app::after{content:"+";position:absolute;left:calc(50% + 11px);top:5px;width:19px;height:19px;border-radius:50%;background:var(--accent);color:#fff;font-size:15px;line-height:18px;font-weight:600;scale:0;transition:scale .35s var(--spring)}
@@ -831,7 +893,7 @@ body.layout-none:not(.at-field) #results .drop{border-radius:14px}
 .editing .app::after{scale:1}
 
 /* Language and "About" */
-#language{height:38px;padding:0 10px 0 14px;border-radius:12px;background:var(--press);display:flex;align-items:center;gap:8px}
+#language{height:36px;padding:0 10px 0 14px;border-radius:11px;background:var(--press);display:flex;align-items:center;gap:8px}
 #language svg{width:15px;height:15px;color:var(--quiet);transition:rotate .3s var(--spring)}
 #language[aria-expanded=true] svg{rotate:180deg}
 #languages{position:absolute;z-index:2;min-width:190px;padding:5px;border-radius:15px;background:var(--sheet);box-shadow:0 0 0 1px var(--rule),0 10px 30px color-mix(in srgb,var(--shade) 55%,transparent);transform-origin:calc(100% - 40px) -14px}

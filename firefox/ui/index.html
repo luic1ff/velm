@@ -24,6 +24,7 @@ file, You can obtain one at http://mozilla.org/MPL/2.0/. -->
   <symbol id="pin" viewBox="0 0 18 18"><path d="M6.500 3h5l-.6 5 2.600 2.500h-9L7.100 8ZM9 10.500V15"/></symbol>
   <symbol id="hush" viewBox="0 0 18 18"><path d="M7 13.500V4.500l7-1.500v8.500M3 3l12 12"/><circle cx="5" cy="13.500" r="2"/></symbol>
   <symbol id="plus" viewBox="0 0 18 18"><path d="M9 4v10M4 9h10"/></symbol>
+  <symbol id="waves" viewBox="0 0 18 18"><path d="M3 7.500v3M6 5v8M9 2.500v13M12 5.500v7M15 7.500v3"/></symbol>
   <symbol id="moon" viewBox="0 0 18 18"><path d="M15 11A6.5 6.5 0 0 1 7 3a6.5 6.5 0 1 0 8 8Z"/></symbol>
   <symbol id="more" viewBox="0 0 18 18"><path d="M4 9h.01M9 9h.01M14 9h.01" stroke-width="2.4"/></symbol>
   <symbol id="star" viewBox="0 0 18 18"><path d="m9 2.5 2 4.2 4.6.6-3.4 3.2.9 4.6L9 12.8l-4.1 2.3.9-4.6L2.400 7.300 7 6.700Z"/></symbol>
@@ -231,6 +232,7 @@ file, You can obtain one at http://mozilla.org/MPL/2.0/. -->
       <button data-section="bookmarks">Закладки</button><button data-section="history">История</button><button data-section="downloads">Загрузки</button><button data-section="settings">Настройки</button>
       <button class="ic close" data-cmd="closePopup" aria-label="Закрыть" title="Закрыть (Esc)"><svg><use href="#x"/></svg></button>
     </nav>
+    <svg class="lens" aria-hidden="true"><use href="#lens"/></svg>
     <input id="find" spellcheck="false" autocomplete="off">
     <div id="list"></div>
     <div id="settings">
@@ -352,6 +354,12 @@ file, You can obtain one at http://mozilla.org/MPL/2.0/. -->
     <div id="addon-list"></div>
     <hr>
     <div class="feet"><button data-cmd="addonsPage"><svg><use href="#gear"/></svg><span>Все расширения</span></button><button data-cmd="moreAddons"><svg><use href="#plus"/></svg><span>Найти новые</span></button></div>
+  </div>
+
+  <div class="card equal" role="dialog" aria-label="Эквалайзер" hidden>
+    <header><span>Эквалайзер</span><button id="flat">Сбросить</button></header>
+    <div class="bands"></div>
+    <p id="equal-text" hidden>Звук этого сайта закрыт для эквалайзера</p>
   </div>
 
   <div class="card guard" role="dialog" aria-label="Защита" hidden>

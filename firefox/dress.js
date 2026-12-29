@@ -11,6 +11,26 @@ section { max-width: 34em; line-height: 1.6; text-align: center; }
 section > ul { display: none; }
 `;
 
+// The viewer of PDF files: the colours and the letters of Velm on its bar, its panels and its lists.
+const PAPERS = `@font-face { font-family: "Velm Onest"; font-weight: 100 900; src: url(chrome://browser/content/velm/onest-cyrillic.woff2); unicode-range: U+0301, U+0400-045F, U+0490-0491, U+04B0-04B1, U+2116; }
+@font-face { font-family: "Velm Onest"; font-weight: 100 900; src: url(chrome://browser/content/velm/onest-latin.woff2); unicode-range: U+0000-00FF, U+2000-206F, U+20AC, U+2122, U+2212; }
+@media not (forced-colors: active) {
+  :root {
+    --velm-ink: light-dark(#0e1d25, #e8eff2); --velm-paper: light-dark(#e6eff2, #1a2428); --velm-sheet: light-dark(#f7fbfc, #243136); --velm-accent: light-dark(#2b5a66, #8cc3d2); --velm-press: light-dark(rgba(14,29,37,.09), rgba(255,255,255,.12)); --velm-rule: light-dark(rgba(14,29,37,.12), rgba(255,255,255,.12));
+    --main-color: var(--velm-ink) !important; --text-color: var(--velm-ink) !important; --body-bg-color: light-dark(#d5e1e5, #121a1d) !important;
+    --toolbar-bg-color: var(--velm-paper) !important; --sidebar-toolbar-bg-color: var(--velm-paper) !important; --sidebar-narrow-bg-color: var(--velm-paper) !important; --toolbar-background-color: var(--velm-paper) !important;
+    --toolbar-border-color: var(--velm-rule) !important; --separator-color: var(--velm-rule) !important; --doorhanger-border-color: var(--velm-rule) !important; --doorhanger-separator-color: var(--velm-rule) !important; --border-color-deemphasized: var(--velm-rule) !important;
+    --toolbar-icon-bg-color: var(--velm-ink) !important; --toolbar-icon-hover-bg-color: var(--velm-ink) !important; --toolbarbutton-icon-fill: var(--velm-ink) !important;
+    --button-hover-color: var(--velm-press) !important; --button-hover-text-color: var(--velm-ink) !important; --toggled-btn-color: var(--velm-ink) !important; --toggled-btn-text-color: var(--velm-ink) !important; --toggled-btn-bg-color: color-mix(in srgb, var(--velm-accent) 22%, transparent) !important; --toggled-hover-active-btn-color: color-mix(in srgb, var(--velm-accent) 30%, transparent) !important;
+    --dropdown-btn-bg-color: var(--velm-press) !important; --dropdown-btn-border: 1px solid transparent !important; --field-color: var(--velm-ink) !important; --field-bg-color: var(--velm-sheet) !important; --field-border-color: var(--velm-rule) !important;
+    --doorhanger-bg-color: var(--velm-sheet) !important; --doorhanger-hover-color: var(--velm-ink) !important; --background-color-box: var(--velm-sheet) !important; --background-color-canvas: var(--velm-paper) !important;
+    --color-accent-primary: var(--velm-accent) !important; --button-background-color-primary: var(--velm-accent) !important; --progressBar-color: var(--velm-accent) !important; --progressBar-bg-color: var(--velm-paper) !important; --progressBar-blend-color: color-mix(in srgb, var(--velm-accent) 45%, var(--velm-paper)) !important;
+    --editor-toolbar-bg-color: var(--velm-sheet) !important; --editor-toolbar-fg-color: var(--velm-ink) !important;
+  }
+  body, button, input, select, label, .toolbarLabel { font-family: "Velm Onest", "Segoe UI", sans-serif !important; }
+}
+`;
+
 // ---- pictures
 const FOX = /(^|[-_])(fox|foxy|kit|firefox|mascot)([-_.\d]|$)/i;
 const ALSO = {
@@ -68,6 +88,7 @@ module.exports = function dress(roots) {
       if (entry.isDirectory()) walk(file);
       else if (SHEETS.test(entry.name)) add(file, css);
       else if (entry.name == 'login-intro.css') add(file, LOGINS);
+      else if (entry.name == 'viewer.css' && /pdfjs/.test(file)) add(file, PAPERS);
       else if (/\.x?html$/.test(entry.name)) letters(file);
       else if (/\.(svg|png|gif)$/i.test(entry.name) && picture(file, entry.name)) done.pictures.push(file);
     }
@@ -75,7 +96,7 @@ module.exports = function dress(roots) {
   let root;
   for (root of roots) walk(root);
   const names = new Set(done.sheets.map((file) => path.basename(file)));
-  if (names.size < 8) throw new Error('windows of the engine have moved, found only: ' + [...names].join(', '));
+  if (names.size < 9) throw new Error('windows of the engine have moved, found only: ' + [...names].join(', '));
   return done;
 };
 if (require.main === module) { const done = module.exports([path.resolve(process.argv[2])]); console.log(done.sheets.length, 'sheets,', done.pictures.length, 'pictures'); if (process.env.LIST) console.log(done.pictures.map((f) => path.basename(f)).join(' ')); }
