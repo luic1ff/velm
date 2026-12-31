@@ -925,7 +925,7 @@ function carry(list, top) {
   };
   list.addEventListener('pointerdown', (event) => {
     const el = event.target.closest('.tab,.group');
-    if (event.button || !(el?.dataset.id || el?.dataset.group) || event.target.closest('.shut,.aside,.tone,input')) return;
+    if (event.button || !(el?.dataset.id || el?.dataset.group) || event.target.closest('.shut,.aside,.mark,.tone,input')) return; // these are pressed, not carried: the capture below would take the click from them
     held = { el, list, x: event.clientX, y: event.clientY };
     try { $('.open', el).setPointerCapture(event.pointerId); } catch { /* the button is already up */ } // even a quick jerk away is heard
   });

@@ -159,7 +159,9 @@ aside .tab,aside .group{scroll-margin:34px 0}
 .tab.asleep .dot,.tab.start .dot{background-color:transparent}
 .tab.asleep{color:var(--quiet)}
 .tab .moon{width:14px;height:14px;display:none}
-.tab.asleep .moon{display:block}
+.tab.asleep .moon{display:block;transition:opacity .15s}
+/* Under the mouse the clock ("Later") comes to where the moon is, and the moon makes room for it. */
+.tab.puts:hover .moon,.tab:has(.aside:focus-visible) .moon{opacity:0}
 .tab .shut{width:30px;height:40px;display:grid;place-items:center;flex:none;opacity:0}
 .tab .shut svg{width:10px;height:10px}
 .tab:hover .shut,.shut:focus-visible{opacity:1}

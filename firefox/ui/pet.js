@@ -34,7 +34,19 @@
   const go = (t) => { for (const k in t) P[k].to = t[k]; wake(); };
   const kick = (t) => { for (const k in t) P[k].v += t[k]; wake(); };
   const set = (t) => { for (const k in t) { P[k].x = P[k].to = t[k]; P[k].v = 0; } wake(); };
-  const pose = (more) => go({ ...HOME, ...POSE[mood], night: +(mood === 'sleep' && isNight()), ...more });
+  // The rod is cast to his left. At the left end of the field there is no field to cast into, so there he does it all the other way round.
+  let way = 1;
+  const turned = (t) => {
+    if (way > 0) return t;
+    const { ax, ay, bx, by, ...r } = t;
+    for (const k of ['ex', 'rot', 'swing']) if (k in r) r[k] = -r[k];
+    if (ax !== undefined) Object.assign(r, { bx: 72 - ax, by: ay });
+    if (bx !== undefined) Object.assign(r, { ax: 72 - bx, ay: by });
+    return r;
+  };
+  const aim = () => { if (P.rod.x < .3) { const left = 50 + room() + spot(), right = 80 + 20 - spot(); way = left < 95 && right > left ? -1 : 1; } };
+  const stand = () => (mood === 'fish' ? turned(POSE.fish) : POSE[mood]);
+  const pose = (more) => { if (mood === 'fish') aim(); go({ ...HOME, ...stand(), night: +(mood === 'sleep' && isNight()), ...more }); };
 
   // ---- drawing
   const cap = (v, most) => Math.max(-most, Math.min(most, v)), unit = (v) => Math.max(0, Math.min(1, v)), f = (n) => n.toFixed(2);
@@ -89,13 +101,13 @@
     put('page', 'fill', `color-mix(in srgb,#efe4d0,#fffaf0 ${f(100 * page)}%)`);
     at('page', 36, 45, 0, Math.cos(Math.PI * page), 1);
 
-    const a = (v('cast') + v('rot') * .5) * Math.PI / 180, long = v('rod');
-    const tx = 22 + (26 * Math.sin(a) - 36 * Math.cos(a)) * long, ty = 44 + up - (36 * Math.sin(a) + 26 * Math.cos(a)) * long;
+    const a = (v('cast') + v('rot') * way * .5) * Math.PI / 180, long = v('rod'), hand = way > 0 ? 22 : 50;
+    const tx = hand + (26 * Math.sin(a) - 36 * Math.cos(a)) * long * way, ty = 44 + up - (36 * Math.sin(a) + 26 * Math.cos(a)) * long;
     const fx = tx + v('swing'), fy = ty + Math.max(4, 48 * long - Math.max(0, v('cast')) * 1.05) + v('bob');
     put('rod', 'opacity', f(unit(long * 2)));
     put('tackle', 'opacity', f(unit(long * 2 - .6)));
     if (long > .01) {
-      put('rod', 'd', `M22 ${f(44 + up)}L${f(tx)} ${f(ty)}`);
+      put('rod', 'd', `M${hand} ${f(44 + up)}L${f(tx)} ${f(ty)}`);
       put('line', 'd', `M${f(tx)} ${f(ty)}Q${f(tx)} ${f((ty + fy) / 2)} ${f(fx)} ${f(fy)}`);
       at('float', fx, fy);
       put('catch', 'opacity', f(unit(v('fish'))));
@@ -203,7 +215,7 @@
       el.animate([{ transform: `translate(${x}px,${y}px)`, opacity: 1 }, { transform: `translate(${x + dx * .9}px,${y + dy * .9}px)`, opacity: 1, offset: .45, easing: 'ease-in' }, { transform: `translate(${x + dx}px,${y + dy + 16}px) scale(.4)`, opacity: 0 }], { duration: 1700, easing: 'cubic-bezier(.1,.7,.3,1)', fill: 'both' }).onfinish = () => el.remove();
     }
   }
-  const splash = (n) => { for (let i = 0; i < n; i++) bit('drop', P.swing.x - 14 + (i - n / 2) * 1.5, 64, (i - (n - 1) / 2) * 5, 2, 520); };
+  const splash = (n) => { for (let i = 0; i < n; i++) bit('drop', P.swing.x + (way > 0 ? -14 : 86) + (i - n / 2) * 1.5, 64, (i - (n - 1) / 2) * 5, 2, 520); };
 
   // ---- scenes. A new one breaks off the one before; the springs carry over, so nothing jumps.
   async function act(run, fast = false) {
@@ -225,7 +237,8 @@
     playing = below = false;
     clearTimeout(timer);
     drive = null;
-    set({ ...HOME, ...POSE[mood], night: +(mood === 'sleep' && isNight()), duck: ducked ? PEEK : 0 });
+    if (mood === 'fish') aim();
+    set({ ...HOME, ...stand(), night: +(mood === 'sleep' && isNight()), duck: ducked ? PEEK : 0 });
     later();
   }
   const any = (list, not) => { const rest = list.filter((x) => x !== not); return rest[Math.floor(Math.random() * rest.length)] || list[0]; };
@@ -280,11 +293,11 @@
     },
     fish: {
       bobbing: async (wait) => { for (let i = 0; i < 2; i++) { go({ bob: 2.2 }); await wait(620); go({ bob: -.8 }); await wait(620); } go({ bob: 0 }); },
-      empty: async (wait) => { go({ cast: 17 }); await wait(620); go({ ey: .4 }); kick({ swing: 20 }); await wait(900); go({ cast: 0 }); await wait(300); splash(2); pose(); },
+      empty: async (wait) => { go({ cast: 17 }); await wait(620); go({ ey: .4 }); kick(turned({ swing: 20 })); await wait(900); go({ cast: 0 }); await wait(300); splash(2); pose(); },
       bite: async (wait) => {
-        kick({ bob: 90 }); go({ ey: 1.8, ex: -2.6 }); await wait(420); kick({ bob: 120, la: -150, lb: 150 }); go({ oh: .45 }); await wait(420);
-        splash(4); go({ fish: 1, oh: 0, cast: 26, rot: 7, sq: .05, lid: 1 }); kick({ swing: 70 }); await wait(620); go({ joy: 1 }); kick({ y: 70 }); await wait(300); kick({ swing: -60 }); await wait(750);
-        go({ joy: 0, rot: 0, cast: 0, ex: -2.4 }); await wait(330); go({ fish: 0 }); splash(4); await wait(400); go({ ey: 1.8 }); bit('heart', 14, 30, -3, -12); await wait(650); pose(); // he lets it go
+        kick({ bob: 90 }); go(turned({ ey: 1.8, ex: -2.6 })); await wait(420); kick({ bob: 120, la: -150, lb: 150 }); go({ oh: .45 }); await wait(420);
+        splash(4); go(turned({ fish: 1, oh: 0, cast: 26, rot: 7, sq: .05, lid: 1 })); kick(turned({ swing: 70 })); await wait(620); go({ joy: 1 }); kick({ y: 70 }); await wait(300); kick(turned({ swing: -60 })); await wait(750);
+        go(turned({ joy: 0, rot: 0, cast: 0, ex: -2.4 })); await wait(330); go({ fish: 0 }); splash(4); await wait(400); go({ ey: 1.8 }); bit('heart', way > 0 ? 14 : 58, 30, -3 * way, -12); await wait(650); pose(); // he lets it go
       },
     },
     music: {
@@ -357,21 +370,24 @@
     },
     // Let go below the field, he throws a rope over its edge and climbs, one paw after the other.
     climb: async (wait) => {
-      const x0 = P.px.x, y0 = P.y.x, x1 = spot(), n = Math.max(3, Math.min(12, Math.round(-y0 / 16))), T = .7 + n * .34;
+      const x0 = P.px.x, y0 = P.y.x, x1 = spot(), wide = (x1 - x0) / 1.5, side = wide < -20 ? -1 : 1, n = Math.max(3, Math.min(12, Math.round(Math.hypot(y0, wide) / 16))), T = .7 + n * .34;
       swift = !weak;
-      go({ ...HOME, y: y0, phones: POSE[mood].phones || 0, ex: 1.5, ey: -2.5 });
-      const edge = () => { cord.x = 49 + (x1 - P.px.x) / 1.5; };
-      edge(); Object.assign(cord, { y: 40 - y0, tx: 51, ty: 58 - y0, bend: 0 }); set({ rope: 1 });
-      path(T, (t) => {
-        const k = Math.max(0, (t - .7) / .34), i = Math.min(n - 1, Math.floor(k)), part = k - i, right = i % 2, thrown = ease(t, .1, .5);
-        const y = y0 * (1 - (i + ease(part, .1, .7)) / n);
-        set({ y, px: mix(x0, x1, k / n) }); edge();
-        const rope = cord.x + 3;
-        cord.y = 50 - (1 - thrown) * (y0 + 10); cord.bend = 1 + Math.sin(t * 5) * 5 * (1 - ease(t, .4, .8));
-        cord.tx = 51 + (rope - 51) * .3; cord.ty = Math.max(54, 58 - y);
-        if (t > .5) go({ ax: 45 + (rope - 45) * .5, ay: 26 - (right ? 0 : 9) * (1 - ease(part, 0, .5)), bx: rope, by: 30 - (right ? 9 : 0) * (1 - ease(part, 0, .5)), rot: k ? (right ? 5 : -5) * Math.sin(unit(part) * Math.PI) : 0, ex: 1.5, ey: -2.5 });
-        else go({ bx: 57, by: 26 });
-      });
+      go({ ...HOME, y: y0, phones: POSE[mood].phones || 0 });
+      // The rope goes straight from the hook to his paws, from wherever he hangs: the paws stay with him.
+      const hold = (t) => {
+        const k = Math.max(0, (t - .7) / .34), i = Math.min(n - 1, Math.floor(k)), part = k - i, right = i % 2, thrown = ease(t, .1, .5), up = -P.y.x;
+        const gx = 36 + side * 15, gy = Math.max(26 + up, 46), hx = 36 + side * 16 + (x1 - P.px.x) / 1.5, hy = 50;
+        const far = Math.hypot(hx - gx, hy - gy), near = unit((far - 6) / 14), dx = (hx - gx) / (far || 1) * near, dy = mix(-1, (hy - gy) / (far || 1), near);
+        cord.x = gx + (hx - gx) * thrown - 3; cord.y = gy + (hy - gy) * thrown;
+        cord.tx = gx - dx * 12; cord.ty = gy - dy * 12; cord.bend = Math.sin(t * 5) * 7 * (1 - ease(t, .4, .8));
+        const lean = cap(Math.atan2(dx, -dy) * 57 * .3, 20), a = -P.rot.x * Math.PI / 180;
+        const paw = (s) => { const x = gx + dx * s - 36, y = gy + dy * s - up - 52; return [36 + x * Math.cos(a) - y * Math.sin(a), 52 + x * Math.sin(a) + y * Math.cos(a)]; };
+        const pull = 9 * (1 - ease(part, 0, .5)), [ax, ay] = paw(right ? 0 : k ? pull : 0), [bx, by] = paw(right ? pull : 5);
+        go({ ...(side > 0 ? { ax, ay, bx, by } : { ax: bx, ay: by, bx: ax, by: ay }), ...(t < .5 ? { [side > 0 ? 'ax' : 'bx']: side > 0 ? 17 : 55, [side > 0 ? 'ay' : 'by']: 42 } : {}), rot: lean * thrown + (k ? (right ? 4 : -4) * Math.sin(unit(part) * Math.PI) : 0), ex: dx * 2.5, ey: dy * 2.5 });
+        return (i + ease(part, .1, .7)) / n;
+      };
+      hold(0); set({ rope: 1 });
+      path(T, (t) => { const done = hold(t); set({ y: y0 * (1 - done), px: x0 + (x1 - x0) * done }); });
       await wait(T * 1000); swift = true; set({ y: 0, px: x1 }); go({ rope: 0, rot: 0, ax: 17, ay: 42, bx: 55, by: 42, ex: 0, ey: 0 }); kick({ y: 110 }); await wait(260); kick({ sq: -1.4 });
     },
     // Shaken, he sees stars.
@@ -487,7 +503,7 @@
       mood = next;
       if (next === 'sleep') { await yawn(wait); if (isNight()) { go({ lid: 1, ey: -2, ax: 24, ay: 26, bx: 50, by: 26 }); await wait(250); go({ night: 1 }); await wait(420); } pose(); return wait(700); }
       if (next === 'music') { go({ ey: -2, la: -20, lb: 20 }); await wait(260); }
-      else if (TOOL[next]) { const side = next === 'fish' ? -1 : 1; go({ rot: 5 * side, ex: 2.3 * side, ey: 1.8 }); await wait(330); } // he takes it from beside him
+      else if (TOOL[next]) { if (next === 'fish') aim(); const side = next === 'fish' ? -way : 1; go({ rot: 5 * side, ex: 2.3 * side, ey: 1.8 }); await wait(330); } // he takes it from beside him
       pose();
       kick({ sq: -.8 });
       if (next === 'fish') { set({ cast: 30 }); go({ cast: 0 }); await wait(420); splash(4); }
@@ -606,7 +622,7 @@
     keep();
     if (still.matches) { set({ px: spot() }); return settle(); }
     const after = async (wait) => { if (it.dizzy) return VISIT.dizzy(wait); go({ joy: 1 }); await wait(800); pose(); await wait(300); };
-    if (event.timeStamp - it.at > 90) it.speed = it.up = 0; // he was held still before that
+    if (event.timeStamp - it.at > 45) it.speed = it.up = 0; // he was held still before that
     const fast = Math.hypot(it.speed, it.up);
     if (fast > .7) {
       const most = Math.min(1, 2 / fast);
@@ -663,7 +679,7 @@
       if (!weak) go({ rot: x / far * k * 6, la: x / far * k * 9, lb: x / far * k * 9 });
     }
     clearTimeout(back);
-    back = setTimeout(() => { if (!ducked && mood !== 'sleep') go({ ex: POSE[mood].ex || 0, ey: POSE[mood].ey || 0, ...(mood === 'sit' && !playing ? { rot: 0, la: 0, lb: 0 } : {}) }); }, 1400);
+    back = setTimeout(() => { if (!ducked && mood !== 'sleep') go({ ex: stand().ex || 0, ey: POSE[mood].ey || 0, ...(mood === 'sit' && !playing ? { rot: 0, la: 0, lb: 0 } : {}) }); }, 1400);
   }, { passive: true });
   window.parent.addEventListener('activate', () => { moved = Date.now(); later(); });
   window.velm.on('typed', read);
@@ -722,7 +738,7 @@
     // On two screens a search in the other one is none of his business: he stays where he sits and only looks there.
     const search = state.popup === 'palette', asking = search && id === state.active, beside = search && !asking && state.panes.includes(state.active), hush = state.passing || state.popup === 'welcome', loud = state.tabs.some((t) => t.sound);
     const shut = covered;
-    if (beside !== glance) { glance = beside; if (!still.matches && mood !== 'sleep') go({ ex: beside ? (state.panes.indexOf(state.active) > state.panes.indexOf(id) ? 2.7 : -2.7) : POSE[mood].ex || 0, ey: beside ? .6 : POSE[mood].ey || 0 }); }
+    if (beside !== glance) { glance = beside; if (!still.matches && mood !== 'sleep') go({ ex: beside ? (state.panes.indexOf(state.active) > state.panes.indexOf(id) ? 2.7 : -2.7) : stand().ex || 0, ey: beside ? .6 : POSE[mood].ey || 0 }); }
     covered = !!state.popup && !asking;
     if (secret !== state.private) { secret = state.private; wake(); }
     if (root.nextElementSibling !== field) field.before(root);
