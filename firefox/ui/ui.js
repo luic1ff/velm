@@ -1765,9 +1765,12 @@ function play(el, ms, frame, done, delay = 0) {
 const looks = { scale: '', opacity: '', borderRadius: '' };
 // How it looks on its way: from `s` in size and `o` in opacity, k from 0 to 1.
 function posing(card, s, o) {
-  const small = card.matches('.library, .welcome, .feedback') ? 0.86 : card.classList.contains('palette') && fromBelow() ? 0.6 : 0.35, way = curve('--spring'), round = parseFloat(getComputedStyle(card).borderTopLeftRadius);
+  const small = card.matches('.library, .welcome, .feedback') ? 0.86 : card.classList.contains('palette') && fromBelow() ? 0.6 : 0.35, way = curve('--spring'), held = card.style.borderRadius;
+  // The corners go on from where they are seen, to what the styles say: read in the middle of the way, they jumped to a bubble and stayed too round.
+  card.style.borderRadius = '';
+  const round = parseFloat(getComputedStyle(card).borderTopLeftRadius), bend = (s && parseFloat(held || round)) || 60;
   s ||= small;
-  return { ms: small > 0.8 ? 400 : 460, pose: (k) => { const w = way(k); Object.assign(card.style, { scale: s + (1 - s) * w, opacity: Math.min(1, o + k * 4), borderRadius: small > 0.8 ? '' : Math.max(round, 60 + (round - 60) * w * 1.1) + 'px' }); } };
+  return { ms: small > 0.8 ? 400 : 460, pose: (k) => { const w = way(k); Object.assign(card.style, { scale: s + (1 - s) * w, opacity: Math.min(1, o + k * 4), borderRadius: small > 0.8 ? '' : Math.max(round, bend + (round - bend) * w * 1.1) + 'px' }); } };
 }
 function pour(card) {
   // Called back while it was leaving, it goes on from where it is seen.
