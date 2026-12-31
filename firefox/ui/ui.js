@@ -221,6 +221,19 @@ function drawLoads() {
 
 let islandKey = null, islandHost = null, settle = null;
 
+// One star for the page, wherever the address stands: in its field, in the chosen tab at the top, in the island.
+// It jumps when it is given and sinks when it is taken; another page with a star of its own only shows it.
+function drawStar(current) {
+  const none = !current?.url || !!current.error || state.private, turned = state.starred !== document.body.classList.contains('starred') && drawStar.url === current?.url;
+  for (const star of document.querySelectorAll('.url .mark,.tabs-top .tab.on .mark,.island .mark')) {
+    star.hidden = none;
+    label(star, state.starred ? say('Убрать из закладок') : say('Добавить в закладки'));
+    if (turned) move($('svg', star), state.starred ? [{ scale: .7, rotate: '-24deg' }, { scale: 1, rotate: '0deg' }] : [{ scale: .8, rotate: '.03deg' }, { scale: 1, rotate: '.03deg' }], { duration: state.starred ? 560 : 360, easing: spring() });
+  }
+  drawStar.url = current?.url;
+  document.body.classList.toggle('starred', state.starred);
+}
+
 function drawIsland(current) {
   const island = $('.island'), isle = $('.isle'), host = current?.host || say('Поиск или адрес');
   document.body.classList.toggle('open-lock', state.trust === 'open');
@@ -229,6 +242,7 @@ function drawIsland(current) {
   $('.dot').hidden = !current?.url;
   drawWays();
   drawReload(current);
+  drawStar(current);
   $('.quick-isle').hidden = state.tight;
   drawQuick();
   $('#count').textContent = state.tabs.length > 99 ? '99' : state.tabs.length;
@@ -589,7 +603,7 @@ if (part === 'island') {
 let lastLayout = '';
 
 function drawChrome(current) {
-  const address = $('#address'), host = current?.host || '', url = $('.url'), guard = $('#guard'), star = $('#mark');
+  const address = $('#address'), host = current?.host || '', url = $('.url'), guard = $('#guard'), star = $('.url .mark');
   // The lock says what the words said, and they are on its card. The shield stands by the site it is about; with the tabs at the top there is no field, and it is among the buttons.
   if (state.layout === 'top' ? url.contains(guard) : !url.contains(guard)) { if (state.layout === 'top') $('#extensions').before(guard); else star.before(guard); }
   url.classList.toggle('none', !host);
@@ -597,12 +611,6 @@ function drawChrome(current) {
   const sign = state.trust === 'open' ? '#unlock' : state.trust ? '#lock' : '#info', use = $('.lock use'), another = use.getAttribute('href') !== sign;
   if (another) { use.setAttribute('href', sign); if (address.textContent && host) move($('.lock svg'), [{ opacity: 0, scale: .6 }, { opacity: 1, scale: 1 }], { duration: 380, easing: spring() }); }
   label($('.lock'), state.trust === 'open' ? say('Соединение не защищено') : state.trust ? say('Соединение защищено') : say('Защита'));
-  star.hidden = !current?.url || !!current.error || state.private;
-  label(star, state.starred ? say('Убрать из закладок') : say('Добавить в закладки'));
-  // The star jumps when it is given and sinks when it is taken; another page with a star of its own only shows it.
-  if (state.starred !== document.body.classList.contains('starred') && drawChrome.url === current?.url) move($('svg', star), state.starred ? [{ scale: .7, rotate: '-24deg' }, { scale: 1, rotate: '0deg' }] : [{ scale: .8, rotate: '.03deg' }, { scale: 1, rotate: '.03deg' }], { duration: state.starred ? 560 : 360, easing: spring() });
-  drawChrome.url = current?.url;
-  document.body.classList.toggle('starred', state.starred);
   crowd();
   if (address.textContent !== host) {
     // The old name leaves upwards and the new one comes after it from below: short, for tabs are changed all day long.
@@ -635,6 +643,7 @@ function drawChrome(current) {
   drawSide();
   if (state.layout === 'side') drawTabs($('.tabs-side'));
   if (state.layout === 'top') drawTabs($('.tabs-top'), true);
+  drawStar(current);
   $('aside').checkHint();
   drawPanes();
   if (lastLayout && lastLayout !== state.layout) {
@@ -1063,7 +1072,8 @@ function drawTabs(list, top = false) {
     if (!el) {
       el = document.createElement('div');
       el.dataset.id = t.id;
-      html(el, '<button class="open"><svg class="bare"><use href="#unlock"/></svg><span class="pic"><i class="dot"></i><b aria-hidden="true"></b><img alt=""><svg class="petals" viewBox="0 0 20 20"><path d="M2 3c5 1 7 6 8 14C5 15 2 10 2 3Z"/><path d="M18 3c-1 6-3 10-6.5 13C11.5 10 13 5 18 3Z" opacity=".5"/></svg><svg class="tune"><use/></svg></span><span class="name"></span></button><svg class="pin"><use href="#pin"/></svg><svg class="moon" role="img"><use href="#moon"/></svg><button class="aside"><svg><use href="#later"/></svg></button><button class="shut"><svg><use href="#x"/></svg></button>');
+      html(el, '<button class="open"><svg class="bare"><use href="#unlock"/></svg><span class="pic"><i class="dot"></i><b aria-hidden="true"></b><img alt=""><svg class="petals" viewBox="0 0 20 20"><path d="M2 3c5 1 7 6 8 14C5 15 2 10 2 3Z"/><path d="M18 3c-1 6-3 10-6.5 13C11.5 10 13 5 18 3Z" opacity=".5"/></svg><svg class="tune"><use/></svg></span><span class="name"></span></button><svg class="pin"><use href="#pin"/></svg><svg class="moon" role="img"><use href="#moon"/></svg><button class="aside"><svg><use href="#later"/></svg></button>' + (top ? '<button class="mark"><svg><use href="#star"/></svg></button>' : '') + '<button class="shut"><svg><use href="#x"/></svg></button>');
+      if (top) $('.mark', el).onclick = () => send('star');
       $('.open', el).onclick = () => (top && state.active === t.id ? send('address') : send('pick', t.id));
       $('.shut', el).onclick = () => send('close', t.id);
       $('.aside', el).onclick = () => { fly(el); send('later', t.id); };
@@ -1396,6 +1406,7 @@ function drawShelf() {
   if (!box) return;
   if (state.shelf && shelfAt !== state.shelf) { shelfAt = state.shelf; send('shelf'); }
   const shown = shelf.total > 6 ? shelf.items.slice(0, 5) : shelf.items, cards = $('.puts-on', box), key = JSON.stringify([shown, shelf.total, state.lang]);
+  document.body.classList.toggle('no-shelf', !state.shelfOn);
   if (state.private || cards.key === key) return;
   const anew = cards.key === undefined, before = anew || !cards.offsetWidth ? null : places(cards.children), known = new Map([...cards.children].filter((el) => !el.inert).map((el) => [el.dataset.key, el]));
   cards.key = key;

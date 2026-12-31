@@ -128,7 +128,7 @@ Object.assign(velm, (() => {
     layout: ["velm.layout", ["side", "top", "none"]], language: ["velm.language", ["auto", "ru", "uk", "en", "de", "es", "fr", "pl"]], engine: ["velm.engine", ["google", "duckduckgo"]],
     accentLight: ["velm.accent.light", ACCENTS], accentDark: ["velm.accent.dark", ACCENTS],
     mark: ["velm.tabs.mark", ["icons", "dots"]], narrow: ["velm.side.narrow", YES],
-    motion: ["velm.motion", YES], pass: ["velm.pass", YES], pet: ["velm.pet", YES], live: ["velm.live", YES], google: ["velm.google", YES], ai: ["velm.ai", YES], hints: ["velm.hints", YES],
+    motion: ["velm.motion", YES], pass: ["velm.pass", YES], pet: ["velm.pet", YES], shelfOn: ["velm.shelf", YES], live: ["velm.live", YES], google: ["velm.google", YES], ai: ["velm.ai", YES], hints: ["velm.hints", YES],
     shield: ["privacy.trackingprotection.enabled", YES], dark: ["velm.dark", YES], renew: ["velm.update.auto", YES],
   };
   const THEME = "ui.systemUsesDarkTheme", PLACE = "browser.download.useDownloadDir", KEEP = "browser.startup.page"; // 3: the tabs of the last time, 1: a new tab
@@ -186,9 +186,9 @@ Object.assign(velm, (() => {
   // Ready sets: several settings with one press. The theme, the colours and what goes to the search engine by letters are never switched on by them.
   const SETS = {
     calm: { live: false, google: false, ai: false, hints: false, motion: true, pass: true, pet: true, shield: true },
-    least: { layout: "none", live: false, google: false, ai: false, hints: false, pet: false, motion: true, pass: true, shield: true, quick: "" },
+    least: { layout: "none", live: false, google: false, ai: false, hints: false, pet: false, shelfOn: false, motion: true, pass: true, shield: true, quick: "" },
     weak: { motion: false, pass: false, pet: false, live: false, shield: true },
-    full: { live: true, google: true, ai: true, motion: true, pass: true, pet: true, shield: true, quick: QUICK.join(",") },
+    full: { live: true, google: true, ai: true, motion: true, pass: true, pet: true, shelfOn: true, shield: true, quick: QUICK.join(",") },
   }, BEFORE = "velm.set.before";
   const valueOf = (key) => (key == "quick" ? quick().join(",") : get(key));
   const setNow = () => Object.keys(SETS).find((name) => Object.entries(SETS[name]).every(([key, value]) => valueOf(key) === value)) || "";
@@ -1958,7 +1958,7 @@ Object.assign(velm, (() => {
     // The last drop sinks before its page goes.
     leaveIsland();
     const cramped = window.innerWidth < (layout == "none" ? 400 + quick().length * 36 : 40) + live.reduce((sum, i) => sum + (i.kind == "zoom" ? 150 : i.brief ? 210 : 250), 0);
-    const tight = window.innerWidth < 360 + quick().length * 36 + live.length * 60; // no room for the quick buttons
+    const tight = window.innerWidth < 396 + quick().length * 36 + live.length * 60; // no room for the quick buttons
     const key = [idOf(tab), hostOf(urlOf(tab)), trust(tab), isCompact(), cramped, tight, quick().join("+"), gBrowser.canGoForward, finding?.n, layout, ...live.map((i) => [i.kind, i.id, i.title, i.state, i.paused, i.ringing, i.brief])].join();
     if (key != islandKey) { islandKey = key; islandBox = null; }
     placeIsland();
@@ -1977,7 +1977,7 @@ Object.assign(velm, (() => {
       translate: translation(tab), phrase: phrase && { from: phrase.from, to: phrase.to, state: phrase.state, result: phrase.result },
       shield: get("shield"), spared: spared(), shieldReady: true, feedback: fixedPref("url") ? aboutHere() : "", shieldFailed: false, stopped: popup?.kind == "guard" ? (stopped = countStopped()) : stopped, site: popup?.kind == "guard" ? siteNow() : null, extensions: !!addons().length, addons: popup?.kind == "addons" ? addonsNow() : null,
       active: idOf(tab), panes: panesOf(tab).map(idOf), seam: seamNow(), choice: choosing() && all().filter((t) => canJoin(t) && !isStart(t)).sort((a, b) => b.lastAccessed - a.lastAccessed).map(idOf), canBack: gBrowser.canGoBack, canForward: gBrowser.canGoForward, popup: popup?.kind || null,
-      accentLight: secret ? "lavender" : get("accentLight"), accentDark: secret ? "lavender" : get("accentDark"), theme: theme(), engine: get("engine"), ask: !Services.prefs.getBoolPref(PLACE, true), keep: Services.prefs.getIntPref(KEEP, 3) == 3, folder, ownFolder: ownFolder(), hints: get("hints"), dark: get("dark"), motion: get("motion"), pass: get("pass"), pet: get("pet"), passing: !!more(tab).passing, google: get("google"), ai: get("ai"), favourites: favourites(), quick: quick(), equal: equal(), deaf: popup?.kind == "equal" && equal().some(Boolean) && !!tab.soundPlaying && more(tab).equal === false, sets: { on: setNow(), back: !!before() }, wall: !!Services.prefs.getStringPref(WALL, ""),
+      accentLight: secret ? "lavender" : get("accentLight"), accentDark: secret ? "lavender" : get("accentDark"), theme: theme(), engine: get("engine"), ask: !Services.prefs.getBoolPref(PLACE, true), keep: Services.prefs.getIntPref(KEEP, 3) == 3, folder, ownFolder: ownFolder(), hints: get("hints"), dark: get("dark"), motion: get("motion"), pass: get("pass"), pet: get("pet"), shelfOn: get("shelfOn"), passing: !!more(tab).passing, google: get("google"), ai: get("ai"), favourites: favourites(), quick: quick(), equal: equal(), deaf: popup?.kind == "equal" && equal().some(Boolean) && !!tab.soundPlaying && more(tab).equal === false, sets: { on: setNow(), back: !!before() }, wall: !!Services.prefs.getStringPref(WALL, ""),
       corner: cornerOn, ownApps: ownApps().length, field: isStart(tab) ? field : null, compact: isCompact(), islandKey, starred: starred.has(url), trust: trust(tab), marks: marks.slice(0, 8).map((m) => ({ url: m.url, title: m.title, color: colors.get(hostOf(m.url)) || null })),
       downloads: { shown: loads.fresh, progress: progress() }, tabs: all().map(describe), groups: groupsNow(), shelf: secret ? 0 : VelmLater.version,
     };

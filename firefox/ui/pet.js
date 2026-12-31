@@ -410,12 +410,15 @@
     paint();
   }
 
+  let glance = false;
   // Told about every change of the window. `field` is the field he sits on, none when there is no new tab in sight.
   function tell(state, field, id) {
     if (!state.pet || !field) { root?.remove(); was = false; return; }
     if (!root) make();
-    const asking = state.popup === 'palette', hush = state.passing || state.popup === 'welcome', loud = state.tabs.some((t) => t.sound);
+    // On two screens a search in the other one is none of his business: he stays where he sits and only looks there.
+    const search = state.popup === 'palette', asking = search && id === state.active, beside = search && !asking && state.panes.includes(state.active), hush = state.passing || state.popup === 'welcome', loud = state.tabs.some((t) => t.sound);
     const shut = covered;
+    if (beside !== glance) { glance = beside; if (!still.matches && mood !== 'sleep') go({ ex: beside ? (state.panes.indexOf(state.active) > state.panes.indexOf(id) ? 2.7 : -2.7) : POSE[mood].ex || 0, ey: beside ? .6 : POSE[mood].ey || 0 }); }
     covered = !!state.popup && !asking;
     if (secret !== state.private) { secret = state.private; wake(); }
     if (root.nextElementSibling !== field) field.before(root);

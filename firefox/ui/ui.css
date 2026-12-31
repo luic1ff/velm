@@ -64,9 +64,17 @@ header{height:48px;flex:none;display:flex;align-items:center;gap:2px;padding-lef
 .url .ic:hover{color:var(--ink)}
 .url svg{width:17px;height:17px}
 .open-lock .lock,.open-lock .lock:hover,.bare{color:var(--warn)}
-#mark svg{fill:transparent;transition:fill .25s}
-.starred #mark,.starred #mark:hover{color:var(--accent)}
-.starred #mark svg{fill:var(--accent)}
+.mark svg{fill:transparent;transition:fill .25s}
+.starred .mark,.starred .mark:hover{color:var(--accent)}
+.starred .mark svg{fill:var(--accent)}
+/* In the tab at the top the address is the chosen tab, so the star is there. */
+.tab .mark{display:none;place-items:center;flex:none;width:28px;height:28px;margin:3px 0;border-radius:8px;color:var(--quiet);transition:scale .3s var(--spring),background-color .15s,rotate 0s .3s}
+.tabs-top .tab.on .mark:not([hidden]){display:grid}
+.tab .mark svg{width:16px;height:16px}
+.tab .mark:hover{background:var(--hover);color:var(--ink)}
+.tab .mark:active{scale:.86;rotate:.03deg}
+.tab.pinned .mark{display:none!important}
+.tabs-top .tab.on .aside{right:58px}
 .middle{container-type:inline-size}
 @container (max-width:230px){.url .ic:not(.lock){display:none}}
 .controls{display:flex;align-self:stretch;margin-left:8px;flex:none}
@@ -88,10 +96,11 @@ aside .tabs-side{margin:-8px;padding:8px}
 .tab{display:flex;align-items:center;border-radius:11px;flex:none;min-width:0}
 /* Many tabs at the top get narrower down to their icons, as in every browser; the chosen one can always be read. */
 .tabs-top .tab{flex:0 1 200px;width:200px;min-width:36px;container-type:inline-size}
-.tabs-top .tab.on{min-width:150px}
+.tabs-top .tab.on{min-width:176px;flex-basis:230px}
 @container (max-width:104px){.tabs-top .tab :is(.shut,.aside,.moon){display:none!important}}
 @container (max-width:62px){.tabs-top .tab .name{display:none}.tabs-top .tab .open{padding-left:9px}.mark-dots .tabs-top .tab .open{padding-left:14px}}
-@container (max-width:170px){.tabs-top .tab.on .shut{position:absolute;right:0;top:0}.tabs-top .tab.on .open{padding-right:11px}.tabs-top .tab.on:hover .name{mask:linear-gradient(-90deg,transparent 18px,#000 36px)}}
+@container (max-width:215px){.tabs-top .tab.on .aside{display:none!important}}
+@container (max-width:170px){.tabs-top .tab.on .mark{display:none!important}.tabs-top .tab.on .shut{position:absolute;right:0;top:0}.tabs-top .tab.on .open{padding-right:11px}.tabs-top .tab.on:hover .name{mask:linear-gradient(-90deg,transparent 18px,#000 36px)}}
 .bare{display:none;width:15px;height:15px;flex:none;margin-right:-4px}
 .tabs-top .tab.on.unsafe .bare,.open-lock .island .bare{display:block}
 .crowd .quick-top .ic:is([data-quick=bookmarks],[data-quick=history],[data-quick=downloads],[data-quick=settings],[data-quick=private],[data-quick=extensions]){display:none}
@@ -289,13 +298,12 @@ aside :is(.name,.new-side span,.moon){transition:opacity .16s}
 .choice .name:has(+small:empty){grid-row:1/3;align-self:center}
 @keyframes pop{from{opacity:0;scale:.7}}
 .choosing .search{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-body.wall .choosing .unchoose{color:var(--on)}
-body.wall .choosing h2{color:var(--on);text-shadow:0 1px 14px var(--halo)}
-body.wall .choice>button{background-color:light-dark(rgba(255,255,255,.88),rgba(22,32,38,.8))}
+body.wall .choosing .unchoose{background:var(--plate)}
+body.wall .choice>button{background-color:var(--plate)}
 .marks{display:flex;flex-wrap:wrap;justify-content:center;gap:2px;max-width:600px;margin-top:18px}
 .marks:empty{display:none}
 /* The shelf hangs under the bookmarks and takes no height: whatever is on it, the search stays where it was. */
-.shelf{width:100%;max-width:540px;height:0;margin:var(--off,20px) 0 calc(-1*var(--off,20px))}
+.shelf{width:100%;max-width:540px;height:0;margin:var(--sink,16px) 0 calc(-1*var(--sink,16px))}
 .shelf>div>button{display:flex;align-items:center;gap:7px;height:30px;padding:0 10px 0 8px;margin-bottom:6px;border-radius:10px;color:var(--quiet)}
 .shelf>div>button:hover{background:var(--hover);color:var(--ink)}
 .shelf>div>button svg{width:16px;height:16px}
@@ -316,9 +324,8 @@ body.wall .choice>button{background-color:light-dark(rgba(255,255,255,.88),rgba(
 .put .shut:hover{background:var(--hover);opacity:1}
 .put:hover .name{mask:linear-gradient(-90deg,transparent 12px,#000 30px)}
 .rest-of{color:var(--quiet);font-weight:500}
-.private .shelf,.two .shelf,.asking .shelf{display:none}
-body.wall .shelf>div>button,body.wall .shelf>div>button small{color:var(--on);text-shadow:0 1px 14px var(--halo)}
-body.wall .put{background-color:light-dark(rgba(255,255,255,.88),rgba(22,32,38,.8))}
+.private .shelf,.two .shelf,.asking .shelf,.no-shelf .shelf{display:none}
+body.wall .put{background-color:var(--plate)}
 @media (max-height:760px){.puts-on>:nth-child(n+4){display:none}}
 @media (max-height:600px),(max-width:640px){.shelf{display:none}}
 .marks button{display:flex;align-items:center;gap:8px;height:34px;padding:0 12px;border-radius:11px;max-width:190px;color:var(--quiet)}
@@ -345,20 +352,26 @@ body.wall .put{background-color:light-dark(rgba(255,255,255,.88),rgba(22,32,38,.
 body.wall .glass{--veil:.84;background:linear-gradient(hsla(var(--h),var(--gs,var(--s)),var(--l),var(--veil)) 0 0),var(--wall-soft) 50%/cover}
 @media (prefers-color-scheme:dark){body.wall .glass{--veil:.66}}
 body.wall .pane:is(.start,.site){background:var(--wall) 50%/cover}
-body.wall .pane.start{--on:#10242b;--halo:rgba(255,255,255,.55)}
-body.wall.wall-dark .pane.start{--on:#fff;--halo:rgba(0,0,0,.45)}
-body.wall .pane.start>:is(h1,p,.marks){color:var(--on);text-shadow:0 1px 14px var(--halo)}
-body.wall .pane.start h1 svg{fill:currentColor}
-body.wall .pane.start .search{background:light-dark(rgba(255,255,255,.88),rgba(22,32,38,.8));border-color:light-dark(#fff,rgba(255,255,255,.16))}
-body.wall .marks button{color:inherit}
-body.wall .marks button:hover{background:color-mix(in srgb,var(--on) 14%,transparent)}
+/* Any picture may lie under the name: bright, dark, or leaves with sky between them. So the name brings its own quiet: a soft cloud without edges,
+   a thin shadow along the letters and a wide one around. The logo has the same, a shadow of text does not reach a drawing. Small words stand on plates, like the search. */
+body.wall .pane.start{--on:#10242b;--rim:rgba(255,255,255,.75);--halo:rgba(255,255,255,.6);--cloud:255,255,255;--thick:.6;--plate:light-dark(rgba(255,255,255,.9),rgba(20,30,36,.86))}
+body.wall.wall-dark .pane.start{--on:#fff;--rim:rgba(0,0,0,.5);--halo:rgba(0,0,0,.5);--cloud:6,14,18;--thick:.5}
+body.wall .pane.start>:is(h1,p),body.wall .choosing h2{color:var(--on);text-shadow:0 1px 2px var(--rim),0 2px 18px var(--halo)}
+body.wall .pane.start h1{position:relative;z-index:0}
+body.wall .pane.start h1::before{content:"";position:absolute;z-index:-1;inset:-66px -230px -84px;pointer-events:none;background:radial-gradient(closest-side,rgba(var(--cloud),var(--thick)),rgba(var(--cloud),calc(var(--thick)*.86)) 28%,rgba(var(--cloud),calc(var(--thick)*.5)) 54%,rgba(var(--cloud),calc(var(--thick)*.16)) 78%,transparent)}
+body.wall .pane.start h1 svg{fill:currentColor;overflow:visible;filter:drop-shadow(0 1px 1.5px var(--rim)) drop-shadow(0 2px 9px var(--halo))}
+body.wall .pane.start h1 path+path{opacity:.72}
+body.wall .pane.start .search{background:var(--plate);border-color:light-dark(#fff,rgba(255,255,255,.16));color:color-mix(in srgb,var(--ink) 78%,var(--quiet))}
+body.wall .marks{gap:6px}
+body.wall :is(.marks button,.shelf>div>button,.wall-tools .ic){background:var(--plate);color:var(--ink)}
+body.wall :is(.marks button,.shelf>div>button,.wall-tools .ic):hover{background:color-mix(in srgb,var(--plate),var(--ink) 9%)}
 .wall-tools{position:absolute;right:12px;bottom:12px;display:flex;gap:4px;color:var(--quiet)}
 .wall-tools .add{display:flex;align-items:center;gap:7px;height:34px;padding:0 13px 0 10px;border-radius:11px;font-size:14px}
 .wall-tools .add svg{width:15px;height:15px}
 .wall-tools .off svg{width:11px;height:11px}
 .wall-tools .add:hover{background:var(--hover)}
 body:not(.wall) .wall-tools .ic,body.wall .wall-tools .add,.private .wall-tools{display:none}
-.wall .wall-tools .ic{color:var(--ink);background:light-dark(rgba(255,255,255,.72),rgba(22,32,38,.66));opacity:.55;transition:opacity .2s}
+.wall .wall-tools .ic{opacity:.8;transition:opacity .2s}
 .wall .wall-tools .ic:is(:hover,:focus-visible){opacity:1}
 
 .loads{position:relative}
@@ -747,7 +760,7 @@ body.layout-none:not(.at-field) #results button{border-radius:14px}
 .pet-lights i:last-child{background:url("data:image/svg+xml,%3Csvg%20xmlns%3D%27http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%27%20width%3D%2796%27%20height%3D%2724%27%3E%3Cg%20transform%3D%27translate(30%208)%20rotate(-4)%27%3E%3Ccircle%20cy%3D%276%27%20r%3D%277%27%20fill%3D%27%2357b36a%27%20opacity%3D%27.18%27%2F%3E%3Crect%20x%3D%27-1.5%27%20y%3D%27-1%27%20width%3D%273%27%20height%3D%273%27%20rx%3D%271%27%20fill%3D%27%237d8a90%27%2F%3E%3Cpath%20fill%3D%27%2357b36a%27%20d%3D%27M-2.9%204.5a2.9%202.9%200%200%201%205.8%200c0%202.3-1.3%204.3-2.9%205.5c-1.6-1.2-2.9-3.2-2.9-5.5Z%27%2F%3E%3C%2Fg%3E%3Cg%20transform%3D%27translate(66%208)%20rotate(4)%27%3E%3Ccircle%20cy%3D%276%27%20r%3D%277%27%20fill%3D%27%23c67bd0%27%20opacity%3D%27.18%27%2F%3E%3Crect%20x%3D%27-1.5%27%20y%3D%27-1%27%20width%3D%273%27%20height%3D%273%27%20rx%3D%271%27%20fill%3D%27%237d8a90%27%2F%3E%3Cpath%20fill%3D%27%23c67bd0%27%20d%3D%27M-2.9%204.5a2.9%202.9%200%200%201%205.8%200c0%202.3-1.3%204.3-2.9%205.5c-1.6-1.2-2.9-3.2-2.9-5.5Z%27%2F%3E%3C%2Fg%3E%3C%2Fsvg%3E") 50% 0/96px 24px round no-repeat}
 .asking .pet-lights{opacity:0}
 .pet.festive~:is(.marks,.only-private){margin-top:32px}
-.pet.festive~.marks:empty~.shelf{--off:32px}
+.pet.festive~.marks:empty~.shelf{--sink:32px}
 .pet-lights.one i:last-child,.pet-lights.two i:first-child{opacity:.45}
 @container (max-width:330px){.pet :is(svg,.pet-legs,.pet-face,.pet-lights){display:none}}
 .pane.asking .ask{visibility:hidden;transition:visibility 0s .18s} /* the open field comes up over it and melts back into it */
@@ -1160,7 +1173,7 @@ body.layout-none:not(.at-field) #results .drop{border-radius:14px}
 #languages [aria-checked=true] svg{opacity:1}
 /* A window a site opened for itself: no tabs, only where it is. */
 .single aside,.single .tabs-top,.single .new-top,.single header>.ic{display:none!important}
-.single .url :is(#guard,#mark){display:none}
+.single .url :is(#guard,.mark){display:none}
 .plain{height:36px;padding:0 14px;background:var(--press)}
 #folder>span:first-child{min-width:0}
 #folder small{overflow:hidden;white-space:nowrap;text-overflow:ellipsis;direction:rtl;text-align:left} /* the end of a long path tells more than its beginning */

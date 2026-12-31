@@ -81,7 +81,7 @@ file, You can obtain one at http://mozilla.org/MPL/2.0/. -->
           <button class="ic lock" data-cmd="popup" data-value="guard"><svg><use href="#lock"/></svg></button>
           <button class="address" id="address" data-cmd="address" title="Адрес, поиск и команды (Ctrl + K)"></button>
           <button class="ic" id="guard" data-cmd="popup" data-value="guard" aria-label="Защита" title="Защита"><svg><use href="#shield"/></svg></button>
-          <button class="ic" id="mark" data-cmd="star"><svg><use href="#star"/></svg></button>
+          <button class="ic mark" data-cmd="star"><svg><use href="#star"/></svg></button>
         </div>
         <nav class="tabs-top" aria-label="Вкладки"></nav>
         <button class="ic new-top" data-cmd="new" aria-label="Новая вкладка" title="Новая вкладка (Ctrl + T)"><svg><use href="#plus"/></svg></button>
@@ -176,6 +176,7 @@ file, You can obtain one at http://mozilla.org/MPL/2.0/. -->
     <button class="ic none" data-cmd="forward" aria-label="Вперёд" title="Вперёд" disabled><svg><use href="#forward"/></svg></button>
     <button class="ic" id="reload" data-cmd="reload" aria-label="Обновить страницу" title="Обновить страницу (Ctrl + R)"><svg><use href="#reload-sign"/></svg></button>
     <button class="address" id="address" title="Адрес, поиск и команды (Ctrl + K). Колёсико листает вкладки."><i class="dot"></i><svg class="bare"><use href="#unlock"/></svg><span></span></button>
+    <button class="ic mark" data-cmd="star"><svg><use href="#star"/></svg></button>
     <nav class="quick quick-isle" aria-label="Быстрые кнопки"></nav>
     <button class="ic" data-cmd="popup" data-value="tabs" aria-label="Вкладки" title="Вкладки"><b id="count"></b></button>
     <button class="ic" data-cmd="popup" data-value="menu" aria-label="Меню" title="Меню"><svg><use href="#more"/></svg></button>
@@ -258,6 +259,7 @@ file, You can obtain one at http://mozilla.org/MPL/2.0/. -->
         <div class="line only-dark" data-also="палитра акцент color colour farbe couleur kolor палітра"><span>Цвет тёмной темы</span><div class="swatches" role="radiogroup" aria-label="Цвет тёмной темы"><button role="radio" class="sw-auto" data-set="accentDark" data-value="auto" aria-label="Под цвет сайта" title="Под цвет сайта"></button><button role="radio" class="sw-mint" data-set="accentDark" data-value="mint" aria-label="Мята" title="Мята"></button><button role="radio" class="sw-sea" data-set="accentDark" data-value="sea" aria-label="Море" title="Море"></button><button role="radio" class="sw-sky" data-set="accentDark" data-value="sky" aria-label="Небо" title="Небо"></button><button role="radio" class="sw-lavender" data-set="accentDark" data-value="lavender" aria-label="Лаванда" title="Лаванда"></button><button role="radio" class="sw-rose" data-set="accentDark" data-value="rose" aria-label="Роза" title="Роза"></button><button role="radio" class="sw-peach" data-set="accentDark" data-value="peach" aria-label="Персик" title="Персик"></button><button role="radio" class="sw-sand" data-set="accentDark" data-value="sand" aria-label="Песок" title="Песок"></button><button role="radio" class="sw-graphite" data-set="accentDark" data-value="graphite" aria-label="Графит" title="Графит"></button></div></div>
         <div class="line" data-also="обои картинка wallpaper background hintergrund fondo fond tapeta шпалери"><span>Фон<small>Картинка остаётся на этом компьютере</small></span><span class="links"><button class="plain" id="wall-off" data-cmd="wallpaperOff">Убрать фон</button><button class="plain" data-cmd="wallpaper">Выбрать картинку</button></span></div>
         <button class="line" data-also="маскот питомец mascot pet" role="switch" data-set="pet"><span>Росток на новой вкладке<small>Малыш на строке поиска: читает, рыбачит, слушает с вами музыку</small></span><span class="switch"><i></i></span></button>
+        <button class="line" data-also="отложенные полка later shelf später luego plus tard później" role="switch" data-set="shelfOn"><span>Полка «Потом» на новой вкладке<small>Без неё отложенные сайты остаются в библиотеке</small></span><span class="switch"><i></i></span></button>
         <button class="line" data-also="движение плавность тормозит motion speed bewegung" role="switch" data-set="motion"><span>Анимации<small>Без них всё открывается мгновенно</small></span><span class="switch"><i></i></span></button>
         <button class="line" data-also="размытие blur загрузка" role="switch" data-set="pass"><span>Плавный переход между страницами<small>Пока медленная страница загружается, старая мягко размывается</small></span><span class="switch"><i></i></span></button>
         <button class="line" data-also="темная ночь dark night глаза" role="switch" data-set="dark"><span>Затемнять сайты<small>Для сайтов, у которых нет своей тёмной темы</small></span><span class="switch"><i></i></span></button>

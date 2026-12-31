@@ -115,9 +115,10 @@ const site = http.createServer((ask, reply) => {
         await until(() => $('main', '.pane.start .pet') && !pet.ducked, 'сидит'); await wait(2800);
         const seat = $('main', '.pet').getBoundingClientRect(), field = $('main', '.pane.start .search').getBoundingClientRect(); out.seat = Math.abs(seat.y - field.y) + Math.abs(seat.right - field.right);
         cmd('address'); await until(() => velm.popup); await wait(900); out.hid = pet.ducked && +at('legs').style.opacity === 0; cmd('closePopup'); await wait(1500); out.back = !pet.ducked && +at('legs').style.opacity === 1;
+        cmd('split'); await until(() => $('main', '.pane.choosing')); await wait(900); cmd('address'); await until(() => velm.popup?.kind === 'palette'); await wait(900); out.beside = !pet.ducked && +at('legs').style.opacity === 1; cmd('closePopup'); cmd('unchoose'); await until(() => !$('main', '.pane.choosing')); await wait(1200);
         for (const m of ['read', 'tea', 'fish', 'music']) { pet.change(m); await wait(1900); out[m] = +at({ read: 'book', tea: 'mug', fish: 'rod', music: 'phones' }[m]).getAttribute('opacity'); }
         return out`);
-      assert.ok(r.seat < 1, 'мимо строки ' + r.seat); assert.ok(r.hid && r.back, JSON.stringify(r));
+      assert.ok(r.seat < 1, 'мимо строки ' + r.seat); assert.ok(r.hid && r.back, JSON.stringify(r)); assert.ok(r.beside, 'прячется от поиска в соседнем экране');
       for (const m of ['read', 'tea', 'fish', 'music']) assert.ok(r[m] > .95, m + ' ' + r[m]);
     });
     await step('Росток не дёргается, рисуется раз за кадр, выключается', async () => {
@@ -477,10 +478,10 @@ const site = http.createServer((ask, reply) => {
       const r = await run(`let n = 0; const l = { onStateChange(b, p, q, f) { if (f & 1 && f & 0x40000 && p.isTopLevel) n++; } }; gBrowser.addTabsProgressListener(l); await until(() => $('main', '#reload').dataset.cmd === 'reload'); $('main', '#reload').click(); await wait(800); gBrowser.removeTabsProgressListener(l);
         const names = () => $$('main', '.quick-side .ic').map((b) => b.dataset.quick), was = names(); cmd('quick', 'dark'); cmd('quick', 'history'); await wait(200); const now = names(); Services.prefs.clearUserPref('velm.quick');
         const canvas = new OffscreenCanvas(900, 600), g = canvas.getContext('2d'); g.fillStyle = '#123'; g.fillRect(0, 0, 900, 600); const file = PathUtils.join(PathUtils.profileDir, 'мой фон.png'); await IOUtils.write(file, new Uint8Array(await (await canvas.convertToBlob()).arrayBuffer()));
-        cmd('new'); await cmd('wallpaper', file); const body = part('main').body; await until(() => body.classList.contains('wall')); await wait(500); const wall = [body.classList.contains('wall-dark'), getComputedStyle($('main', '.pane.start')).backgroundImage.startsWith('url("blob:')];
+        cmd('new'); await cmd('wallpaper', file); const body = part('main').body; await until(() => body.classList.contains('wall')); await wait(500); const wall = [body.classList.contains('wall-dark'), getComputedStyle($('main', '.pane.start')).backgroundImage.startsWith('url("blob:'), velm.parts.main.win.getComputedStyle($('main', '.pane.start h1 svg')).filter.includes('drop-shadow'), velm.parts.main.win.getComputedStyle($('main', '.pane.start h1')).textShadow !== 'none'];
         cmd('wallpaperOff'); await until(() => !body.classList.contains('wall')); await wait(300); const left = await IOUtils.exists(PathUtils.join(PathUtils.profileDir, 'velm-background.jpg')); gBrowser.removeCurrentTab({ animate: false }); await wait(300);
         return { n, was, now, wall, left }`);
-      assert.equal(r.n, 1); assert.deepEqual(r.was, ['bookmarks', 'history', 'downloads', 'settings', 'equal']); assert.deepEqual(r.now, ['bookmarks', 'downloads', 'settings', 'equal', 'dark']); assert.deepEqual(r.wall, [true, true]); assert.equal(r.left, false);
+      assert.equal(r.n, 1); assert.deepEqual(r.was, ['bookmarks', 'history', 'downloads', 'settings', 'equal']); assert.deepEqual(r.now, ['bookmarks', 'downloads', 'settings', 'equal', 'dark']); assert.deepEqual(r.wall, [true, true, true, true]); assert.equal(r.left, false);
     });
     await step('боковая панель: ширина мышью, полоска, точки', async () => {
       await open(home + '/one');
@@ -500,7 +501,14 @@ const site = http.createServer((ask, reply) => {
       const r = await run(`cmd('layout', 'top'); const more = []; for (let i = 0; i < 45; i++) more.push(gBrowser.addTrustedTab(args[0] + '/t' + i)); await wait(1500); const l = $('main', '.tabs-top'), at = () => { const a = l.getBoundingClientRect(), b = $('main', '.tabs-top .tab.on').getBoundingClientRect(); return b.x >= a.x - 1 && b.right <= a.right + 1; };
         const least = Math.min(...$$('main', '.tabs-top .tab').map((t) => t.offsetWidth)); gBrowser.selectedTab = more.at(-1); await wait(900); const last = at() && $('main', '.tabs-top .tab.on').offsetWidth, far = l.scrollLeft; for (let i = 0; i < 3; i++) l.dispatchEvent(new velm.parts.main.win.WheelEvent('wheel', { deltaY: -3, deltaMode: 1, bubbles: true, cancelable: true })); await wait(700); const back = l.scrollLeft;
         gBrowser.selectedTab = gBrowser.tabs[0]; await wait(900); const first = at(); for (const t of more) gBrowser.removeTab(t, { animate: false }); cmd('layout', 'side'); await wait(600); return { least, last, first, wheel: back < far - 200 }`, [home]);
-      assert.deepEqual(r, { least: 36, last: 150, first: true, wheel: true });
+      assert.deepEqual(r, { least: 36, last: 176, first: true, wheel: true });
+    });
+    await step('звезда: в поле адреса, во вкладке сверху, в островке', async () => {
+      await open(home + '/one');
+      const r = await run(`const has = async () => !!(await PlacesUtils.bookmarks.fetch({ url: args[0] })), out = {}, W = velm.parts;
+        for (const [layout, p, s] of [['side', 'main', '.url .mark'], ['top', 'main', '.tabs-top .tab.on .mark'], ['none', 'island', '.island .mark']]) { cmd('layout', layout); await wait(900); const b = $(p, s), seen = b.offsetWidth > 0 || layout == 'none'; b.click(); await until(() => part(p).body.classList.contains('starred'), layout + ': звезда'); const on = await has(); b.click(); await until(() => !part(p).body.classList.contains('starred'), layout + ': снята'); out[layout] = [seen, on, await has()]; }
+        cmd('layout', 'side'); await wait(700); return out`, [home + '/one']);
+      assert.deepEqual(r, { side: [true, true, false], top: [true, true, false], none: [true, true, false] });
     });
     await step('пустая вкладка одна, своя папка для файлов', async () => {
       await open(home + '/one');
@@ -520,6 +528,7 @@ const site = http.createServer((ask, reply) => {
       await open(home + '/music');
       await page('document.getElementById("a").play()');
       const r = await run(`await until(() => gBrowser.selectedTab.soundPlaying, 'звук'); const song = gBrowser.selectedTab; cmd('new'); await until(() => $$('island', '.drip[data-kind=media]').length, 'капля'); await wait(1300);
+        for (let i = 0; i < 60 && $$('island', '.drip:not([data-kind=media])').length; i++) await wait(200); // beside another drop it leaves sideways, into it
         const el = velm.parts.island.el, drip = $('island', '.drip[data-kind=media]'), cut = [], tops = []; let on = true;
         const look = () => { if (drip.isConnected) { const d = drip.getBoundingClientRect(), f = el.getBoundingClientRect(); cut.push(Math.min(d.x, f.width - d.right)); tops.push(Math.round(d.y)); } if (on) requestAnimationFrame(look); }; look();
         const start = gBrowser.selectedTab; gBrowser.selectedTab = song; await wait(900); on = false; const left = !!$('island', '.drip[data-kind=media]');
@@ -764,7 +773,7 @@ const site = http.createServer((ask, reply) => {
         out.closed = n - gBrowser.tabs.length; out.still = Math.abs($('main', '.pane.start .search').getBoundingClientRect().y - field) < 1; out.drop = !!$('island', '[data-kind=later]'); out.file = (await IOUtils.readJSON(PathUtils.join(PathUtils.profileDir, 'velm-later.json'))).length; out.hidden = !$('main', '.flying'); return out`, [home]);
       shot('shell-shelf');
       assert.deepEqual(r, { closed: 2, still: true, drop: true, file: 2, hidden: true }, JSON.stringify(r));
-      const s = await run(`const put = () => [...$$('main', '.put .name')].length, out = {}; $('island', '[data-kind=later] [data-act=back]').click(); await until(() => url().startsWith(args[0]), 'вернуть'); cmd('new'); await until(() => put() === 1, 'одна'); await wait(300); $('main', '.put .take').click(); await until(() => url().startsWith(args[0]) && !$('main', '.put'), 'взять'); 
+      const s = await run(`const put = () => [...$$('main', '.put .name')].length, out = {}; $('island', '[data-kind=later] [data-act=back]').click(); await until(() => url().startsWith(args[0]), 'вернуть'); cmd('new'); await until(() => put() === 1, 'одна'); await wait(300); cmd('popup', 'library:settings/look'); await wait(700); const sw = $('overlay', '[data-set=shelfOn]'), box = $('main', '.shelf'); sw.click(); await until(() => !box.offsetWidth && sw.getAttribute('aria-checked') === 'false', 'полка спрятана'); sw.click(); await until(() => box.offsetWidth && sw.getAttribute('aria-checked') === 'true', 'полка снова видна'); cmd('closePopup'); await wait(400); $('main', '.put .take').click(); await until(() => url().startsWith(args[0]) && !$('main', '.put'), 'взять'); 
         cmd('later'); await until(() => $('main', '.tabs-side .tab')); await wait(400); cmd('popup', 'library:later'); await until(() => $$('overlay', '#list .row').length === 1, 'раздел'); $('overlay', '#list .row .x').click(); await until(() => $('overlay', '#list .empty'), 'пусто'); cmd('closePopup'); await wait(300); return true`, [home]);
       assert.equal(s, true);
     });
