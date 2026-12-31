@@ -654,7 +654,7 @@ body:not(.layout-none,.slim) .only-none,body:not(.slim) .only-slim{display:none}
 .none-yet{margin:0;padding:10px 12px 8px;color:var(--quiet);font-size:13.500px}
 .addons hr{margin:6px 12px;border:0;border-top:1px solid var(--rule)}
 .addon{position:relative;border-radius:13px}
-.addon .run{display:flex;align-items:center;gap:12px;width:100%;min-height:58px;padding:8px 46px 8px 9px;border-radius:13px;text-align:left}
+.addon .run{display:flex;align-items:center;gap:12px;width:100%;min-height:58px;padding:8px 80px 8px 9px;border-radius:13px;text-align:left}
 .addon .run:disabled{opacity:.55}
 .addon .run:active .face{scale:.94;rotate:.03deg;transition:scale .11s cubic-bezier(.2,.7,.3,1)}
 .addon .face{position:relative;display:grid;place-items:center;flex:none;width:40px;height:40px;border-radius:12px;background:var(--raised);box-shadow:inset 0 0 0 1px var(--edge);transition:scale .3s var(--spring),rotate 0s .3s}
@@ -669,6 +669,30 @@ body:not(.layout-none,.slim) .only-none,body:not(.slim) .only-slim{display:none}
 .addon:is([data-state=on],[data-state=once],[data-state=asks],[data-state=barred]) .face::after{scale:1}
 .addon:is([data-state=asks],[data-state=barred]) .face::after{background:#e0913a}
 .addon em{flex:none;max-width:56px;padding:2px 7px;border-radius:9px;background:var(--quiet);color:#fff;font-style:normal;font-size:11.5px;font-weight:600;line-height:1.35}
+.addon .keep{position:absolute;right:42px;top:50%;width:32px;height:32px;margin-top:-16px;color:var(--quiet);opacity:0}
+.addon:is(:hover,:focus-within) .keep,.addon .keep[aria-pressed=true]{opacity:1}
+.addon .keep:disabled{opacity:.35}
+.addon:not(:hover,:focus-within) .keep:disabled{opacity:0}
+.addon .keep[aria-pressed=true]{color:var(--accent)}
+.addon .keep[aria-pressed=true] svg{fill:currentColor}
+.pins{display:flex;flex:none;gap:2px}
+.pins:empty,.slim .pins,.single .pins{display:none}
+.pinned{position:relative}
+.pinned img{width:18px;height:18px;object-fit:contain}
+.pinned svg,.pinned.bare img{display:none}
+.pinned.bare svg{display:block}
+.pinned:disabled{opacity:.45}
+.pinned em{position:absolute;right:-1px;bottom:0;max-width:26px;overflow:hidden;padding:0 4px;border-radius:7px;background:var(--quiet);color:#fff;font-style:normal;font-size:9.5px;font-weight:600;line-height:14px}
+.news{top:50%;left:50%;translate:-50% -50%;width:calc(100% - 32px);max-width:400px;padding:26px 24px 20px;border-radius:24px}
+.news h2{margin:0;font-size:22px;line-height:1.25;font-weight:600;letter-spacing:-.3px;text-align:center}
+.news p{margin:4px 0 0;text-align:center;font-size:13px;color:var(--quiet)}
+.news ul{margin:20px 0;padding:0;list-style:none;display:grid;gap:14px}
+.news li{display:flex;align-items:center;gap:14px}
+.news i{display:grid;place-items:center;flex:none;width:42px;height:42px;border-radius:13px;background:var(--soft);color:var(--accent)}
+.news i svg{width:20px;height:20px}
+.news b{display:block;font-weight:600}
+.news small{display:block;text-wrap:balance;margin-top:1px;font-size:13px;line-height:1.35;color:var(--quiet)}
+.news .fine{width:100%;height:42px;background:var(--accent);color:#fff;font-weight:500}
 .addon .dots{position:absolute;right:8px;top:50%;width:32px;height:32px;margin-top:-16px;color:var(--quiet)}
 .feet{display:flex;gap:6px}
 .feet button{display:flex;align-items:center;justify-content:center;gap:8px;flex:1 1 auto;min-width:0;min-height:38px;padding:4px 10px}

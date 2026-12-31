@@ -454,6 +454,19 @@ Velm скопирует номер карты|Velm скопіює номер к�
 Отложено вкладок: {n}|Відкладено вкладок: {n}|Tabs put aside: {n}|Zurückgelegte Tabs: {n}|Pestañas guardadas: {n}|Onglets mis de côté : {n}|Odłożone karty: {n}|File puse deoparte: {n}
 Группа на полке|Група на полиці|Group on the shelf|Gruppe in der Ablage|Grupo en el estante|Groupe sur l’étagère|Grupa na półce|Grup pe raft
 Недавние вкладки|Недавні вкладки|Recent tabs|Letzte Tabs|Pestañas recientes|Onglets récents|Ostatnie karty|File recente
+Открыть отдельным окном|Відкрити окремим вікном|Open as its own window|In eigenem Fenster öffnen|Abrir en su propia ventana|Ouvrir dans sa propre fenêtre|Otwórz w osobnym oknie|Deschide în fereastră proprie
+Что нового|Що нового|What's new|Was ist neu|Novedades|Nouveautés|Co nowego|Ce e nou
+Новое в Velm|Нове у Velm|New in Velm|Neu in Velm|Novedades de Velm|Nouveau dans Velm|Nowości w Velm|Noutăți în Velm
+Своя карточка с поиском и надёжными паролями|Своя картка з пошуком і надійними паролями|A card of their own, with search and strong passwords|Eine eigene Karte mit Suche und sicheren Passwörtern|Su propia tarjeta, con búsqueda y contraseñas seguras|Leur propre carte, avec recherche et mots de passe solides|Własna karta z wyszukiwaniem i silnymi hasłami|Un card propriu, cu căutare și parole puternice
+Полка «Потом»|Полиця «Потім»|The “Later” shelf|Ablage „Später“|Estante «Luego»|Étagère « Plus tard »|Półka „Później”|Raftul „Mai târziu”
+Отложите сайт одним нажатием, он дождётся вас|Відкладіть сайт одним натиском, він вас дочекається|Put a site aside with one click, it will wait for you|Legen Sie eine Seite mit einem Klick beiseite, sie wartet auf Sie|Aparta un sitio con un clic y te esperará|Mettez un site de côté en un clic, il vous attendra|Odłóż stronę jednym kliknięciem, poczeka na ciebie|Pune un site deoparte cu un clic, te va aștepta
+Группы вкладок|Групи вкладок|Tab groups|Tab-Gruppen|Grupos de pestañas|Groupes d’onglets|Grupy kart|Grupuri de file
+Положите одну вкладку на другую|Покладіть одну вкладку на іншу|Drop one tab onto another|Ziehen Sie einen Tab auf einen anderen|Suelta una pestaña sobre otra|Déposez un onglet sur un autre|Upuść jedną kartę na drugą|Trage o filă peste alta
+Понятно|Зрозуміло|Got it|Verstanden|Entendido|Compris|Rozumiem|Am înțeles
+Беречь батарею|Берегти батарею|Save the battery|Akku schonen|Cuidar la batería|Économiser la batterie|Oszczędzaj baterię|Economisește bateria
+Ниже 30 % вкладки засыпают раньше, Росток спит|Нижче 30 % вкладки засинають раніше, Паросток спить|Below 30% tabs fall asleep sooner and the sprout sleeps|Unter 30 % schlafen Tabs früher ein, der Keimling schläft|Por debajo del 30 % las pestañas se duermen antes y el brote duerme|Sous 30 %, les onglets s’endorment plus tôt et la petite pousse dort|Poniżej 30% karty zasypiają wcześniej, a kiełek śpi|Sub 30 % filele adorm mai devreme, iar Rostok doarme
+Закрепить рядом с «Приложениями»|Закріпити поруч із «Застосунками»|Pin next to “Apps”|Neben „Apps“ anheften|Fijar junto a «Aplicaciones»|Épingler à côté de « Applications »|Przypnij obok „Aplikacji”|Fixează lângă „Aplicații”
+Закрепить можно не больше трёх|Закріпити можна не більше трьох|You can pin up to three|Höchstens drei lassen sich anheften|Se pueden fijar hasta tres|Trois au maximum|Można przypiąć najwyżej trzy|Se pot fixa cel mult trei
 `.trim().split("\n")) {
   const row = line.split("|");
   VelmLang.words.set(row[0], row);

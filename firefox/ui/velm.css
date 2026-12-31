@@ -175,6 +175,7 @@ tooltip { appearance: none; padding: 5px 10px; border: 1px solid var(--velm-rule
     position: fixed !important; top: 34px !important; left: calc(50% - 170px) !important; width: 20px !important; height: 12px !important; margin: 0 !important; padding: 0 !important; overflow: hidden !important;
   }
   :is(#unified-extensions-button, #downloads-button) { left: auto !important; right: 150px !important; }
+  #unified-extensions-button { right: var(--velm-addon, 150px) !important; }
   &[velm-layout=none] :is(#notification-popup-box, #trust-icon-container, #identity-box) { top: 0 !important; }
 
   /* The page is a card on the glass. */

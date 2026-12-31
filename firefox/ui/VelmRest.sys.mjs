@@ -7,10 +7,11 @@
 const QUIET = 60, SOON = 10, OFTEN = 5 * 60 * 1000;
 /* Pages nobody has looked at for two hours are put to sleep, with eight gigabytes or less after half an hour: the tab stays, a click loads the page again where it was.
    Not the pinned ones, not those with sound or a call, and the engine itself refuses where something would be lost. */
-const SMALL = 8.6e9, FORGOTTEN = 2 * 60 * 60 * 1000, SOONER = 30 * 60 * 1000;
+const SMALL = 8.6e9, FORGOTTEN = 2 * 60 * 60 * 1000, SOONER = 30 * 60 * 1000, LOW = 10 * 60 * 1000;
 let started = false, last = 0, timer = null;
 
 export const VelmRest = {
+  low: false, // the battery is running out: pages are put to sleep after ten minutes
   start() {
     if (started) return;
     started = true;
@@ -39,7 +40,7 @@ export const VelmRest = {
     timer = Cc["@mozilla.org/timer;1"].createInstance(Ci.nsITimer);
     timer.initWithCallback(() => VelmRest.sleep(), OFTEN, Ci.nsITimer.TYPE_REPEATING_SLACK);
   },
-  async sleep(longer = Services.sysinfo.getProperty("memsize") > SMALL ? FORGOTTEN : SOONER) {
+  async sleep(longer = VelmRest.low ? LOW : Services.sysinfo.getProperty("memsize") > SMALL ? FORGOTTEN : SOONER) {
     for (const w of Services.wm.getEnumerator("navigator:browser")) for (const tab of [...(w.gBrowser?.tabs ?? [])]) {
       const b = tab.linkedBrowser;
       if (tab.selected || !tab.linkedPanel || tab.pinned || tab.splitview || tab.soundPlaying || tab.hasAttribute("busy") || tab.hasAttribute("pictureinpicture") || b._sharingState?.webRTC?.sharing || !/^https?:/.test(b.currentURI.spec) || Date.now() - tab.lastAccessed < longer) continue;

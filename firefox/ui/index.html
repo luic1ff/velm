@@ -108,6 +108,7 @@ file, You can obtain one at http://mozilla.org/MPL/2.0/. -->
       <button class="ic loads" data-cmd="popup" data-value="library:downloads" aria-label="Загрузки" title="Загрузки (Ctrl + J)" hidden><svg><use href="#down"/></svg><i></i></button>
       <button class="ic" id="translate" data-cmd="popup" data-value="translate" aria-label="Перевод страницы" title="Перевод страницы" hidden><svg><use href="#words"/></svg></button>
       <button class="ic to-menu" data-cmd="popup" data-value="apps" aria-label="Приложения" title="Приложения"><svg><use href="#grid"/></svg></button>
+      <span class="pins"></span>
       <button class="ic" id="extensions" data-cmd="extensions" aria-label="Расширения" title="Расширения" hidden><svg><use href="#puzzle"/></svg></button>
       <button class="ic to-menu" id="split-button" data-cmd="split" aria-label="Два экрана" title="Два экрана"><svg><use href="#split"/></svg></button>
       <div class="controls">
@@ -286,6 +287,7 @@ file, You can obtain one at http://mozilla.org/MPL/2.0/. -->
         <button class="line" data-also="клавиатура сочетания снимок скриншот shortcuts hotkeys keyboard screenshot tasten teclas raccourcis skróty" data-section="keys"><span>Горячие клавиши<small>Любую можно заменить своей</small></span></button>
         <button class="line" data-also="обновление update" id="renew-auto" role="switch" data-set="renew" hidden><span>Обновлять Velm автоматически<small>Новая версия ставится, когда Velm закрыт</small></span><span class="switch"><i></i></span></button>
         <button class="line" data-also="начало welcome" data-cmd="popup" data-value="welcome"><span>Экран приветствия<small>Быстрая настройка и перенос из других браузеров</small></span></button>
+        <button class="line" data-also="батарея ноутбук заряд battery akku batería batterie bateria baterie" role="switch" data-set="saver"><span>Беречь батарею<small>Ниже 30 % вкладки засыпают раньше, Росток спит</small></span><span class="switch"><i></i></span></button>
       </section>
       <section data-part="look"><h3>Вид</h3>
         <div class="line" data-also="ночь темная светлая темна світла night dark light dunkel hell oscuro claro sombre clair ciemny jasny"><span>Тема</span><div class="seg" role="radiogroup" aria-label="Тема"><button role="radio" data-set="theme" data-value="system">Как в системе</button><button role="radio" data-set="theme" data-value="light">Светлая</button><button role="radio" data-set="theme" data-value="dark">Тёмная</button><button role="radio" data-set="theme" data-value="time">По времени</button></div></div>
@@ -363,6 +365,15 @@ file, You can obtain one at http://mozilla.org/MPL/2.0/. -->
     <footer><button id="skip-steps" data-cmd="closePopup">Пропустить</button><span class="dots" aria-hidden="true"><i></i><i></i><i></i></span><button id="prev-step" hidden>Назад</button><button id="next-step"><span class="go-on">Далее</span><span class="begin" hidden>Начать</span></button></footer>
   </div>
   <div class="card snap" role="toolbar" aria-label="Снимок страницы" hidden><span>Выделите мышью нужную часть</span><button data-snap="seen">Видимая часть</button><button data-snap="whole">Вся страница</button><button class="ic" data-cmd="closePopup" aria-label="Закрыть" title="Закрыть (Esc)"><svg><use href="#x"/></svg></button></div>
+  <div class="card news" role="dialog" aria-label="Новое в Velm" hidden>
+    <h2>Новое в Velm</h2><p></p>
+    <ul>
+      <li><i><svg><use href="#key"/></svg></i><span><b>Пароли</b><small>Своя карточка с поиском и надёжными паролями</small></span></li>
+      <li><i><svg><use href="#later"/></svg></i><span><b>Полка «Потом»</b><small>Отложите сайт одним нажатием, он дождётся вас</small></span></li>
+      <li><i><svg><use href="#top"/></svg></i><span><b>Группы вкладок</b><small>Положите одну вкладку на другую</small></span></li>
+    </ul>
+    <button class="fine" data-cmd="closePopup">Понятно</button>
+  </div>
   <div class="card feedback" role="dialog" aria-label="Оставить отзыв" hidden>
     <form>
       <h2>Как вам Velm?</h2>

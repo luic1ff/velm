@@ -129,6 +129,7 @@ Object.assign(velm, (() => {
   const say = (...a) => VelmLang.say(...a);
   const { VelmVoice } = ChromeUtils.importESModule(velm.BASE + "VelmVoice.sys.mjs");
   const { VelmUpdate } = ChromeUtils.importESModule(velm.BASE + "VelmUpdate.sys.mjs");
+  const { VelmRest } = ChromeUtils.importESModule(velm.BASE + "VelmRest.sys.mjs");
   const { VelmHome } = ChromeUtils.importESModule(velm.BASE + "VelmHome.sys.mjs");
 
   // ---- settings
@@ -137,7 +138,7 @@ Object.assign(velm, (() => {
     layout: ["velm.layout", ["side", "top", "none"]], language: ["velm.language", ["auto", "ru", "uk", "en", "de", "es", "fr", "pl", "ro"]], engine: ["velm.engine", [...VelmAddress.ORDER, "own"]],
     accentLight: ["velm.accent.light", ACCENTS], accentDark: ["velm.accent.dark", ACCENTS], mix: ["velm.accent.mix", ["none", ...TONES_OF_GLASS]], size: ["velm.size", ["usual", "large", "huge"]],
     mark: ["velm.tabs.mark", ["icons", "dots"]], narrow: ["velm.side.narrow", YES],
-    motion: ["velm.motion", YES], pass: ["velm.pass", YES], pet: ["velm.pet", YES], petWear: ["velm.pet.wear", ["season", "none", "glasses", "bow", "cap", "scarf"]], shelfOn: ["velm.shelf", YES], live: ["velm.live", YES], google: ["velm.google", YES], ai: ["velm.ai", YES], hints: ["velm.hints", YES],
+    motion: ["velm.motion", YES], pass: ["velm.pass", YES], pet: ["velm.pet", YES], petWear: ["velm.pet.wear", ["season", "none", "glasses", "bow", "cap", "scarf"]], shelfOn: ["velm.shelf", YES], saver: ["velm.saver", YES], live: ["velm.live", YES], google: ["velm.google", YES], ai: ["velm.ai", YES], hints: ["velm.hints", YES],
     shield: ["privacy.trackingprotection.enabled", YES], dark: ["velm.dark", YES], renew: ["velm.update.auto", YES],
   };
   const THEME = "ui.systemUsesDarkTheme", PLACE = "browser.download.useDownloadDir", KEEP = "browser.startup.page"; // 3: the tabs of the last time, 1: a new tab
@@ -735,6 +736,44 @@ Object.assign(velm, (() => {
 
   // The menu of a tab or of an extension, drawn by the engine like the menu of a page. Lines: [text, what to do, whether it can be done], null is a rule.
   let ownMenu = null;
+  // ---- a site as a window of its own: no tabs and no buttons, its own icon on the taskbar. The tab itself moves, so nothing on the page is lost.
+  function openApart(tab) {
+    if (isLeaving(tab) || tab.closing || tab.splitview) return;
+    const host = hostOf(urlOf(tab)), face = gBrowser.getIcon(tab), wide = Math.min(1180, Math.round(window.outerWidth * .85)), high = Math.min(860, Math.round(window.outerHeight * .9));
+    if (all().filter((t) => t != tab && !isLeaving(t)).length == 0) openTab();
+    const win = window.openDialog(AppConstants.BROWSER_CHROME_URL, "_blank", "chrome,dialog=no,titlebar,close,toolbar=no,location=yes,personalbar=no,status,menubar=no,resizable,minimizable,scrollbars," + (secret ? "private" : "non-private") + `,width=${wide},height=${high}`, tab);
+    win.addEventListener("load", () => ownFace(win, host, face).catch((e) => console.warn("velm: icon of a site window", e)), { once: true });
+    return win;
+  }
+  async function ownFace(win, host, face) {
+    Cc["@mozilla.org/windows-taskbar;1"].getService(Ci.nsIWinTaskbar).setGroupIdForWindow(win, "Velm.site." + host);
+    if (!/^data:|^chrome:/.test(face || "")) return;
+    const img = new Image(), canvas = document.createElementNS("http://www.w3.org/1999/xhtml", "canvas");
+    img.src = face;
+    await img.decode();
+    canvas.width = canvas.height = 64;
+    canvas.getContext("2d").drawImage(img, 0, 0, 64, 64);
+    const blob = await new Promise((done) => canvas.toBlob(done)), bytes = await blob.arrayBuffer();
+    const icon = Cc["@mozilla.org/image/tools;1"].getService(Ci.imgITools).decodeImageFromArrayBuffer(bytes, "image/png");
+    if (!win.closed) Cc["@mozilla.org/windows-ui-utils;1"].getService(Ci.nsIWindowsUIUtils).setWindowIcon(win, icon, icon);
+  }
+
+  // ---- the battery: below thirty per cent and not on the mains Velm asks for less.
+  let battery = null, thrifty = false;
+  function weighPower() {
+    const it = velm.battery || battery, is = !!it && get("saver") && !it.charging && it.level <= .3; // velm.battery: for the checks
+    VelmRest.low = is;
+    if (is == thrifty) return;
+    thrifty = is;
+    if (is) VelmRest.sleep().catch(console.error);
+    push();
+  }
+  velm.weighPower = weighPower;
+  async function watchPower() {
+    battery = await navigator.getBattery();
+    for (const name of ["chargingchange", "levelchange"]) battery.addEventListener(name, weighPower);
+    weighPower();
+  }
   function openMenu(lines, x, y, valid = () => true, fill = null) {
     if (!ownMenu) {
       ownMenu = document.createXULElement("menupopup");
@@ -774,6 +813,7 @@ Object.assign(velm, (() => {
       [say(tab.pinned ? "Открепить" : "Закрепить"), () => (tab.pinned ? gBrowser.unpinTab(tab) : gBrowser.pinTab(tab)), !tab.splitview && (tab.pinned || !start)],
       ...(canPut(tab) ? [[say("Отложить на потом"), () => commands.later(idOf(tab)), true]] : []),
       [say("Дублировать"), () => { gBrowser.selectedTab = gBrowser.duplicateTab(tab, true, { tabIndex: tab.index + 1 }); }, !start],
+      ...(!velm.single && /^https?:/.test(urlOf(tab)) ? [[say("Открыть отдельным окном"), () => openApart(tab), !tab.splitview && !isLeaving(tab)]] : []),
       ...(!secret && !velm.single && /^https?:/.test(urlOf(tab)) ? [[say("Открыть с другим входом"), loginLines(tab), true]] : []),
       [say(tab.muted ? "Включить звук" : "Выключить звук"), () => { tab.toggleMuteAudio(); push(); }, !start],
       null,
@@ -794,11 +834,21 @@ Object.assign(velm, (() => {
   const { OriginControls } = ChromeUtils.importESModule("resource://gre/modules/ExtensionPermissions.sys.mjs"), { ExtensionParent } = ChromeUtils.importESModule("resource://gre/modules/ExtensionParent.sys.mjs");
   const addons = () => window.gUnifiedExtensions?.getActivePolicies?.() ?? [];
   const addonOf = (id) => addons().find((p) => p.id == id);
-  function addonsNow() {
-    const tab = gBrowser.selectedTab;
-    return addons().map((policy) => {
+  // Up to three of them stand in the header, beside the button of the applications.
+  const pinIds = () => Services.prefs.getStringPref("velm.pins", "").split(",").filter(Boolean);
+  const pinsNow = () => { const ids = velm.single ? [] : pinIds(); return ids.length ? addonsNow(ids).sort((a, b) => ids.indexOf(a.id) - ids.indexOf(b.id)) : ids; };
+  function pinAddon(id) {
+    const ids = pinIds().filter((i) => i == id || addonOf(i)), had = ids.includes(id);
+    if (!had && (ids.length > 2 || !addonOf(id))) return;
+    Services.prefs.setStringPref("velm.pins", (had ? ids.filter((i) => i != id) : [...ids, id]).join(","));
+    push();
+  }
+  function addonsNow(only = null) {
+    const tab = gBrowser.selectedTab, pinned = pinIds();
+    return addons().filter((p) => !only || only.includes(p.id)).map((policy) => {
       const { extension } = policy, button = window.gUnifiedExtensions.browserActionFor(policy)?.action?.getContextData(tab), it = { id: policy.id, name: extension.name, icon: "", state: "none", badge: "", tone: "", able: button ? !!button.enabled : true };
       try { it.icon = ExtensionParent.IconDetails.getPreferredIcon(button?.icon && Object.keys(button.icon).length ? button.icon : extension.manifest.icons || {}, extension, 64).icon; if (it.icon.startsWith("chrome:")) it.icon = ""; /* that of the engine, for those without one */ } catch { /* it has none */ }
+      it.pinned = pinned.includes(it.id);
       const s = OriginControls.getState(policy, tab);
       it.state = s.quarantined ? "barred" : s.noAccess ? "none" : s.allDomains || (s.alwaysOn && s.hasAccess) ? "on" : s.temporaryAccess ? "once" : "click";
       it.asks = OriginControls.getAttentionState(policy, window).attention;
@@ -807,10 +857,11 @@ Object.assign(velm, (() => {
     }).sort((a, b) => a.name.localeCompare(b.name, VelmLang.current));
   }
   // Its own window, if it has one, or what it does when pressed.
-  function runAddon(id) {
+  function runAddon(id, right = 150) {
     const policy = addonOf(id), tab = gBrowser.selectedTab, it = policy && window.gUnifiedExtensions.browserActionFor(policy);
     if (!policy) return;
     closePopup();
+    document.documentElement.style.setProperty("--velm-addon", right + "px");
     if (it?.widget) return void showAddon(it);
     if (!OriginControls.getState(policy, tab).whenClicked) return void window.BrowserAddonUI.manageAddon(id);
     policy.extension.tabManager.addActiveTabPermission(tab);
@@ -836,7 +887,9 @@ Object.assign(velm, (() => {
     const policy = addonOf(id), uri = gBrowser.currentURI, s = policy && OriginControls.getState(policy, gBrowser.selectedTab), ui = window.BrowserAddonUI, it = policy && window.gUnifiedExtensions.browserActionFor(policy);
     if (!policy) return;
     const then = (run) => () => { closePopup(); run(); }, { extension } = policy, page = extension.optionsPageProperties?.page;
+    const held = pinIds().includes(id);
     openMenu([
+      [say(held ? "Открепить" : "Закрепить"), () => pinAddon(id), held || pinsNow().length < 3],
       ...(s.alwaysOn && s.whenClicked ? [[say(s.hasAccess ? "На этом сайте только по нажатию" : "Всегда разрешать на этом сайте"), () => Promise.resolve(OriginControls[s.hasAccess ? "setWhenClicked" : "setAlwaysOn"](policy, uri)).then(() => push()), true], null] : []),
       ...(page ? [[say("Настройки расширения"), then(() => (extension.optionsPageProperties.open_in_tab ? commands.visit({ url: page, fresh: true }) : ui.openAddonsMgr("addons://detail/" + encodeURIComponent(id) + "/preferences"))), true]] : []),
       [say("Подробнее о расширении"), then(() => ui.manageAddon(id)), true],
@@ -1142,7 +1195,7 @@ Object.assign(velm, (() => {
     news = is;
     const leave = () => { if (parts.island.win?.document.querySelector("[data-kind=update]:hover")) newsClock = setTimeout(leave, 1000); else hideNews(); };
     clearTimeout(newsClock);
-    newsClock = setTimeout(leave, is.state == "ready" ? 15000 : 6000);
+    newsClock = setTimeout(leave, 15000);
   }
 
   // The engine also changes the size by itself, when a site with a remembered one is opened. Only what the person does is shown.
@@ -1291,7 +1344,7 @@ Object.assign(velm, (() => {
       if (act == "folder" && shot?.path) new lazy.FileUtils.File(shot.path).reveal();
       if (act == "hide" && shot?.state != "busy") { clearTimeout(shotClock); shot = null; push(); }
     },
-    update: ({ act }) => { if (act == "install") commands.renew(); if (act == "hide") hideNews(); },
+    update: ({ act }) => { if (act == "install") commands.renew(); if (act == "open") { hideNews(); openPopup("news"); } if (act == "hide") hideNews(); },
     zoom: ({ act }) => { if (["enlarge", "reduce", "reset"].includes(act)) FullZoom[act](); },
     capture: ({ id, act }) => {
       const tab = tabOf(id);
@@ -1550,7 +1603,7 @@ Object.assign(velm, (() => {
   // ---- popups
   let popup = null, field = null, section = "", secret = false, showTimer = 0, hideTimer = 0, stopped = 0;
   const { parts } = velm;
-  const POPUPS = ["palette", "menu", "guard", "tabs", "library", "apps", "translate", "welcome", "feedback", "snap", "addons", "equal"];
+  const POPUPS = ["palette", "menu", "guard", "tabs", "library", "apps", "translate", "welcome", "feedback", "snap", "addons", "equal", "news"];
 
   function openPopup(kind, text = "", typed = "", at = null) {
     if (popup?.kind == kind) return closePopup();
@@ -2006,6 +2059,8 @@ Object.assign(velm, (() => {
     extensions: () => { if (addons().length) openPopup("addons"); else commands.addonsPage(); },
     addonsPage: () => { closePopup(); window.BrowserAddonUI.openAddonsMgr("addons://list/extension"); },
     addon: (id) => runAddon(id),
+    pinned: ({ id, right }) => runAddon(id, Math.round(right)),
+    pinAddon: (id) => pinAddon(id),
     addonMenu: (at) => openAddonMenu(at),
     moreAddons: () => { closePopup(); commands.visit({ url: "https://addons.mozilla.org/firefox/extensions/", fresh: true }); },
     bell: () => { bellNow()?.reshow(); push(); },
@@ -2676,9 +2731,9 @@ Object.assign(velm, (() => {
       private: secret, single: velm.single, video: !!more(tab).video, live, cramped, tight, finding: finding && { text: finding.text, at: finding.at, total: finding.total, n: finding.n, exact }, liveOn: get("live"), voice: voice.able || VelmVoice.own, ownVoice: VelmVoice.own, model: VelmVoice.state,
       language: get("language"), lang: VelmLang.current, version: named, home: popup && ["library", "welcome"].includes(popup.kind) ? VelmHome.main : null, update: VelmUpdate.state, renew: get("renew"), layout, maximized: window.windowState == window.STATE_MAXIMIZED,
       translate: translation(tab), phrase: phrase && { from: phrase.from, to: phrase.to, state: phrase.state, result: phrase.result },
-      shield: get("shield"), spared: spared(), shieldReady: true, feedback: fixedPref("url") ? aboutHere() : "", shieldFailed: false, bell: !!bellNow(), reading: isReading(tab) ? "on" : tab.linkedBrowser?.isArticle && !isStart(tab) ? "can" : "", stopped: popup?.kind == "guard" ? (stopped = countStopped()) : stopped, site: popup?.kind == "guard" ? siteNow() : null, extensions: !!addons().length, addons: popup?.kind == "addons" ? addonsNow() : null,
+      shield: get("shield"), spared: spared(), shieldReady: true, feedback: fixedPref("url") ? aboutHere() : "", shieldFailed: false, bell: !!bellNow(), reading: isReading(tab) ? "on" : tab.linkedBrowser?.isArticle && !isStart(tab) ? "can" : "", stopped: popup?.kind == "guard" ? (stopped = countStopped()) : stopped, site: popup?.kind == "guard" ? siteNow() : null, extensions: !!addons().length, addons: popup?.kind == "addons" ? addonsNow() : null, pins: pinsNow(),
       active: idOf(tab), panes: panesOf(tab).map(idOf), seam: seamNow(), choice: choosing() && all().filter((t) => canJoin(t) && !isStart(t)).sort((a, b) => b.lastAccessed - a.lastAccessed).map(idOf), canBack: gBrowser.canGoBack, canForward: gBrowser.canGoForward, popup: popup?.kind || null,
-      accentLight: secret ? "lavender" : get("accentLight"), accentDark: secret ? "lavender" : get("accentDark"), theme: theme(), engine: get("engine"), ownEngine: VelmAddress.own, ask: !Services.prefs.getBoolPref(PLACE, true), keep: Services.prefs.getIntPref(KEEP, 3) == 3, folder, ownFolder: ownFolder(), keys: keysNow(), usual: ACTS, mix: get("mix"), size: get("size"), themeFrom: hourOf("themeFrom"), themeTo: hourOf("themeTo"), hints: get("hints"), dark: get("dark"), motion: get("motion"), pass: get("pass"), pet: get("pet"), petWear: get("petWear"), petAt: Services.prefs.getIntPref("velm.pet.place", -1), shelfOn: get("shelfOn"), passing: !!more(tab).passing, google: get("google"), ai: get("ai"), favourites: favourites(), quick: quick(), equal: equal(), deaf: popup?.kind == "equal" && equal().some(Boolean) && !!tab.soundPlaying && more(tab).equal === false, sets: { on: setNow(), back: !!before() }, wall: !!Services.prefs.getStringPref(WALL, ""),
+      accentLight: secret ? "lavender" : get("accentLight"), accentDark: secret ? "lavender" : get("accentDark"), theme: theme(), engine: get("engine"), ownEngine: VelmAddress.own, ask: !Services.prefs.getBoolPref(PLACE, true), keep: Services.prefs.getIntPref(KEEP, 3) == 3, folder, ownFolder: ownFolder(), keys: keysNow(), usual: ACTS, mix: get("mix"), size: get("size"), themeFrom: hourOf("themeFrom"), themeTo: hourOf("themeTo"), hints: get("hints"), dark: get("dark"), motion: get("motion"), pass: get("pass"), pet: get("pet"), petWear: get("petWear"), petAt: Services.prefs.getIntPref("velm.pet.place", -1), shelfOn: get("shelfOn"), saver: get("saver"), thrifty, passing: !!more(tab).passing, google: get("google"), ai: get("ai"), favourites: favourites(), quick: quick(), equal: equal(), deaf: popup?.kind == "equal" && equal().some(Boolean) && !!tab.soundPlaying && more(tab).equal === false, sets: { on: setNow(), back: !!before() }, wall: !!Services.prefs.getStringPref(WALL, ""),
       isle: islandAt, corner: cornerOn, ownApps: ownApps().length, field: isStart(tab) ? field : null, compact: isCompact(), islandKey, starred: starred.has(url), trust: trust(tab), marks: marks.slice(0, 8).map((m) => ({ url: m.url, title: m.title, color: colors.get(hostOf(m.url)) || null })),
       downloads: { shown: loads.fresh, done: loads.done, progress: progress() }, tabs: all().map(describe), groups: groupsNow(), shelf: secret ? 0 : VelmLater.version,
     };
@@ -2810,6 +2865,7 @@ Object.assign(velm, (() => {
     setInterval(tidyOffer, 1800000);
     velm.tidyNow = tidyOffer; // for the checks
     window.gBrowser.tabContainer.addEventListener("TabClose", (event) => bunch.delete(event.target));
+    delayedStartupPromise.then(watchPower).catch((e) => console.warn("velm: battery", e));
     delayedStartupPromise.then(gatherExtensions).catch((e) => console.error("velm: extensions", e));
     window.addEventListener("mousedown", (event) => { if (popup && event.target.ownerDocument == document) closePopup(); }, true);
     const { tabContainer } = gBrowser;
@@ -2865,7 +2921,7 @@ Object.assign(velm, (() => {
       if (tab) translateItself(tab);
       push();
     }, true);
-    const prefs = { observe: (s, t, name) => { if (name == "velm.language") speak(); if (name == OWN_ENGINE) readOwn(); if (name == "velm.engine" || name == OWN_ENGINE) sameEngine().catch(console.error); if (name == WALL) showWall(); if (name == OWN_KEYS || name == SNAP) ownKeys = null; if (name == SETTINGS.size[0]) resize(); if (name.startsWith(BY_TIME.slice(0, -4))) themeByTime(); if (name == FOLDER || name == KIND) readFolder().catch(console.error); push(); } }, watched = [FOLDER, KIND, "velm.", THEME, PLACE, SETTINGS.shield[0]];
+    const prefs = { observe: (s, t, name) => { if (name == "velm.language") speak(); if (name == "velm.saver") weighPower(); if (name == OWN_ENGINE) readOwn(); if (name == "velm.engine" || name == OWN_ENGINE) sameEngine().catch(console.error); if (name == WALL) showWall(); if (name == OWN_KEYS || name == SNAP) ownKeys = null; if (name == SETTINGS.size[0]) resize(); if (name.startsWith(BY_TIME.slice(0, -4))) themeByTime(); if (name == FOLDER || name == KIND) readFolder().catch(console.error); push(); } }, watched = [FOLDER, KIND, "velm.", THEME, PLACE, SETTINGS.shield[0]];
     for (const name of watched) Services.prefs.addObserver(name, prefs);
     const renewed = () => { tellNews(); push(); };
     Services.obs.addObserver(renewed, VelmUpdate.TOPIC);

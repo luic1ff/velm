@@ -416,9 +416,9 @@ const DRIPS = {
     $('.sign use', el).setAttribute('href', ready ? '#down' : '#done');
     $('.text', el).textContent = say(ready ? 'Новая версия готова: {n}' : 'Velm обновлён: {n}', { n: item.title });
     $('.text', el).hidden = ready && item.brief; // a narrow window has room for the button only
-    $('.go', el).hidden = !ready;
-    $('.go', el).textContent = say('Установить сейчас');
-    label($('.go', el), say('Обновить и перезапустить'));
+    $('.go', el).dataset.act = ready ? 'install' : 'open';
+    $('.go', el).textContent = say(ready ? 'Установить сейчас' : 'Что нового');
+    label($('.go', el), say(ready ? 'Обновить и перезапустить' : 'Новое в Velm'));
     label($('[data-act=hide]', el), say('Скрыть'));
   } },
   shot: { html: '<i class="pic"></i><button class="text" data-act="save"></button>' + button('save', 'down') + button('folder', 'folder') + button('hide', 'x', true), draw: (el, item) => {
@@ -704,6 +704,7 @@ function drawChrome(current) {
   $('.max-icon').setAttribute('href', state.maximized ? '#unmax' : '#max');
   drawLoads();
   $('#extensions').hidden = !state.extensions;
+  drawPins();
   $('#translate').hidden = !state.translate?.foreign && !state.translate?.state;
   $('#translate').classList.toggle('on', state.translate?.state === 'done');
   document.body.classList.toggle('single', state.single);
@@ -1754,6 +1755,7 @@ function drawOverlay(current) {
     : model.state === 'asking' ? (model.size ? say('Нужно скачать {n} МБ. Нажмите ещё раз, чтобы начать.', { n: model.size }) : say('Узнаю размер модели…'))
     : model.state === 'failed' ? say('Не получилось скачать модель. Проверьте подключение к интернету.') : say('Сейчас слушает Windows. Для своего распознавания нужно скачать модель.');
   const { update } = state, step = update?.state;
+  $('.news p').textContent = state.version;
   $('#version').textContent = step === 'loading' ? say('Скачивается новая версия: {n}%', { n: Math.round(update.done * 100) }) : step === 'ready' ? say('Новая версия готова: {n}', { n: update.version })
     : step === 'latest' ? say('У вас последняя версия: {n}', { n: state.version }) : step === 'failed' ? say('Не получилось обновить. Velm попробует позже.') : say('Версия {n}', { n: state.version });
   $('#renew-button').hidden = step !== 'ready';
@@ -1772,6 +1774,34 @@ function drawOverlay(current) {
 
 // The extensions: a press opens the window of one, the dots and the right button its menu.
 const REACH = { on: 'Работает на этой странице', click: 'Включится по нажатию', once: 'Разрешено до закрытия страницы', none: 'На этой странице не нужно', barred: 'Запрещено на этом сайте' };
+// The extensions one keeps at hand.
+function drawPins() {
+  const box = $('.pins'), had = new Map([...box.children].map((el) => [el.dataset.id, el])), pins = state.pins || [];
+  const list = pins.map((a) => {
+    let el = had.get(a.id);
+    if (!el) {
+      el = document.createElement('button');
+      html(el, '<img alt=""><svg><use href="#puzzle"/></svg><em></em>');
+      el.className = 'ic pinned';
+      el.dataset.id = a.id;
+      $('img', el).onerror = () => el.classList.add('bare');
+      el.onclick = () => { const r = el.getBoundingClientRect(); send('pinned', { id: a.id, right: innerWidth - r.right + r.width / 2 - 10 }); };
+      el.oncontextmenu = (event) => { event.preventDefault(); send('addonMenu', { id: a.id, x: event.screenX, y: event.screenY }); };
+      if (box.drawn) move(el, [{ opacity: 0, scale: .5 }, { opacity: 1, scale: 1 }], { duration: 380, easing: spring() });
+    }
+    const face = $('img', el), badge = $('em', el);
+    if (face.getAttribute('src') !== a.icon) { el.classList.toggle('bare', !a.icon); if (a.icon) face.src = a.icon; }
+    el.disabled = !a.able;
+    badge.textContent = a.badge;
+    badge.hidden = !a.badge;
+    badge.style.background = a.tone;
+    label(el, a.name);
+    return el;
+  });
+  if (list.length !== box.childElementCount || list.some((el, i) => box.children[i] !== el)) box.replaceChildren(...list);
+  box.drawn = true;
+}
+
 function drawAddons() {
   if (!state.addons) return; // the card keeps what was on it while it goes
   const box = $('#addon-list'), had = new Map([...box.children].map((el) => [el.dataset.id, el]));
@@ -1780,21 +1810,25 @@ function drawAddons() {
     let el = had.get(a.id);
     if (!el) {
       el = document.createElement('div');
-      html(el, '<button class="run"><i class="face"><img alt=""><svg><use href="#puzzle"/></svg></i><span><b></b><small></small></span><em></em></button><button class="ic dots"><svg><use href="#more"/></svg></button>');
+      html(el, '<button class="run"><i class="face"><img alt=""><svg><use href="#puzzle"/></svg></i><span><b></b><small></small></span><em></em></button><button class="ic keep"><svg><use href="#pin"/></svg></button><button class="ic dots"><svg><use href="#more"/></svg></button>');
       el.className = 'addon';
       el.dataset.id = a.id;
-      const menu = (x, y) => send('addonMenu', { id: a.id, x, y }), [run, dots] = el.children, face = $('img', el);
+      const menu = (x, y) => send('addonMenu', { id: a.id, x, y }), [run, keep, dots] = el.children, face = $('img', el);
       face.onerror = () => el.classList.add('bare');
       run.onclick = () => send('addon', a.id);
+      keep.onclick = () => send('pinAddon', a.id);
       dots.onclick = () => { const r = dots.getBoundingClientRect(); menu(window.mozInnerScreenX + r.left, window.mozInnerScreenY + r.bottom + 4); };
       el.oncontextmenu = (event) => { event.preventDefault(); menu(event.screenX, event.screenY); };
     }
-    const [run, dots] = el.children, badge = $('em', el), face = $('img', el);
+    const [run, keep, dots] = el.children, badge = $('em', el), face = $('img', el);
     if (face.getAttribute('src') !== a.icon) { el.classList.toggle('bare', !a.icon); if (a.icon) face.src = a.icon; }
     $('b', el).textContent = a.name;
     $('small', el).textContent = say(a.able ? REACH[a.state] : 'Сейчас выключено');
     el.dataset.state = a.asks ? 'asks' : a.able ? a.state : 'none';
     run.disabled = !a.able;
+    keep.setAttribute('aria-pressed', String(a.pinned));
+    keep.disabled = !a.pinned && state.pins.length > 2;
+    label(keep, say(a.pinned ? 'Открепить' : keep.disabled ? 'Закрепить можно не больше трёх' : 'Закрепить рядом с «Приложениями»'));
     badge.textContent = a.badge;
     badge.hidden = !a.badge;
     badge.style.background = a.tone;
@@ -1978,7 +2012,7 @@ function play(el, ms, frame, done, delay = 0) {
 const looks = { scale: '', opacity: '', borderRadius: '' };
 // How it looks on its way: from `s` in size and `o` in opacity, k from 0 to 1.
 function posing(card, s, o) {
-  const small = card.matches('.library, .welcome, .feedback') ? 0.86 : card.classList.contains('palette') && fromBelow() ? 0.6 : 0.35, way = curve('--spring'), held = card.style.borderRadius;
+  const small = card.matches('.library, .welcome, .feedback, .flip, .news') ? 0.86 : card.classList.contains('palette') && fromBelow() ? 0.6 : 0.35, way = curve('--spring'), held = card.style.borderRadius;
   // The corners go on from where they are seen, to what the styles say: read in the middle of the way, they jumped to a bubble and stayed too round.
   card.style.borderRadius = '';
   const round = parseFloat(getComputedStyle(card).borderTopLeftRadius), bend = (s && parseFloat(held || round)) || 60;
@@ -1992,7 +2026,7 @@ function pour(card) {
 }
 function drain(card, done) {
   const s = Number(card.style.scale) || 1, o = card.style.opacity === '' ? 1 : Number(card.style.opacity);
-  const deep = card.matches('.library, .welcome, .feedback') ? 0.1 : 0.42, round = parseFloat(getComputedStyle(card).borderTopLeftRadius);
+  const deep = card.matches('.library, .welcome, .feedback, .flip, .news') ? 0.1 : 0.42, round = parseFloat(getComputedStyle(card).borderTopLeftRadius);
   play(card, 190, (k) => { const w = k * k * (1.6 - 0.6 * k); card.style.scale = s * (1 - deep * w); card.style.opacity = o * (1 - k ** 1.7); if (deep > 0.2) card.style.borderRadius = round + 14 * w + 'px'; }, () => { done(); Object.assign(card.style, looks); });
 }
 

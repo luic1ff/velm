@@ -492,7 +492,7 @@
       if (!seen()) return;
       const now = Date.now();
       if (mood !== 'music' && mood !== 'sleep') {
-        if (now - moved > (isNight() ? TIRED / 3 : TIRED)) return change('sleep');
+        if (state.thrifty || now - moved > (isNight() ? TIRED / 3 : TIRED)) return change('sleep');
         // The first one who comes in the morning finds him stretching, and then he has his tea.
         const day = today().toDateString(), month = today().getMonth();
         if (isNew() && (cheerDay !== day || now - cheered > 20 * 60e3)) return act(VISIT.cheer);
