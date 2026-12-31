@@ -45,6 +45,8 @@ file, You can obtain one at http://mozilla.org/MPL/2.0/. -->
   <symbol id="pen" viewBox="0 0 18 18"><path d="m3.500 14.500.7-3.200 7.600-7.600a1.400 1.400 0 0 1 2 0l.5.5a1.400 1.400 0 0 1 0 2l-7.600 7.600Z"/></symbol>
   <symbol id="copy" viewBox="0 0 18 18"><rect x="6.500" y="6.500" width="8" height="8" rx="2"/><path d="M11.500 4.500A1.500 1.500 0 0 0 10 3H5a2 2 0 0 0-2 2v5a1.500 1.500 0 0 0 1.500 1.500"/></symbol>
   <symbol id="eye" viewBox="0 0 18 18"><path d="M2 9c1.700-3 4.100-4.500 7-4.500S14.300 6 16 9c-1.700 3-4.100 4.500-7 4.500S3.700 12 2 9Z"/><circle cx="9" cy="9" r="2"/></symbol>
+  <symbol id="purse" viewBox="0 0 18 18"><rect x="2.500" y="4" width="13" height="10" rx="2"/><path d="M2.500 7.500h13M5 11.300h2.500"/></symbol>
+  <symbol id="house" viewBox="0 0 18 18"><path d="m3 8.500 6-5 6 5V15H3ZM7.300 15v-4h3.400v4"/></symbol>
   <symbol id="key" viewBox="0 0 18 18"><circle cx="6.500" cy="11.500" r="3"/><path d="m8.700 9.300 5.800-5.800M12 6l2 2"/></symbol>
   <symbol id="sum" viewBox="0 0 18 18"><path d="M4.500 6.750h9M4.500 11.250h9"/></symbol>
   <symbol id="done" viewBox="0 0 18 18"><path d="m4 9.500 3.500 3.500L14 5.500"/></symbol>
@@ -254,6 +256,7 @@ file, You can obtain one at http://mozilla.org/MPL/2.0/. -->
     </nav>
     <svg class="lens" aria-hidden="true"><use href="#lens"/></svg>
     <input id="find" spellcheck="false" autocomplete="off">
+    <div id="vault" class="seg" role="radiogroup" aria-label="Что Velm помнит" hidden><button role="radio" data-vault="passwords">Пароли</button><button role="radio" data-vault="addresses">Адреса</button><button role="radio" data-vault="cards">Карты</button></div>
     <div id="list"></div>
     <div id="settings">
       <div class="chapters"><button data-chapter="general"><svg><use href="#gear"/></svg><span>Общие</span></button><button data-chapter="look"><svg><use href="#side"/></svg><span>Вид</span></button><button data-chapter="tabs"><svg><use href="#top"/></svg><span>Вкладки</span></button><button data-chapter="isle"><svg><use href="#grid"/></svg><span>Кнопки</span></button><button data-chapter="find"><svg><use href="#lens"/></svg><span>Поиск</span></button><button data-chapter="guard"><svg><use href="#shield"/></svg><span>Защита и пароли</span></button><button data-chapter="files"><svg><use href="#down"/></svg><span>Файлы</span></button><button data-chapter="velm"><svg><use href="#info"/></svg><span>О Velm</span></button></div>
@@ -312,7 +315,7 @@ file, You can obtain one at http://mozilla.org/MPL/2.0/. -->
       </section>
       <section data-part="guard"><h3>Защита и пароли</h3>
         <button class="line" data-also="реклама баннеры трекеры adblock ads werbung anuncios pub reklamy" role="switch" data-set="shield"><span>Защита<small>Прячет рекламу и трекеры</small></span><span class="switch"><i></i></span></button>
-        <button class="line" data-also="логин вход password passwort contraseña hasło" data-section="passwords"><span>Пароли<small>Найти, скопировать, придумать надёжный</small></span></button>
+        <button class="line" data-also="логин вход password passwort contraseña hasło адрес карта card karte tarjeta carte address adresse адреса картка форма autofill" data-section="passwords"><span>Пароли, адреса и карты<small>Найти, изменить, придумать надёжный пароль</small></span></button>
         <button class="line" data-also="прокси proxy vpn камера сертификат" data-cmd="visit-settings"><span>Дополнительные настройки<small>Разрешения сайтов, прокси, сертификаты</small></span></button>
       </section>
       <section data-part="files"><h3>Файлы</h3>

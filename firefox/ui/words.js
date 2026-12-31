@@ -394,6 +394,42 @@ Velm добавит пароли в копию|Velm додасть паролі 
 Сайт хочет присылать уведомления|Сайт хоче надсилати сповіщення|The site wants to send notifications|Die Website möchte Mitteilungen senden|El sitio quiere enviar notificaciones|Le site veut envoyer des notifications|Strona chce wysyłać powiadomienia|Site-ul vrea să trimită notificări
 Убрать окно с этой страницы|Прибрати вікно з цієї сторінки|Remove a window from this page|Fenster von dieser Seite entfernen|Quitar una ventana de esta página|Retirer une fenêtre de cette page|Usuń okno z tej strony|Elimină o fereastră de pe pagină
 Вернуть убранное: {n}|Повернути прибране: {n}|Bring back what was removed: {n}|Entferntes zurückholen: {n}|Devolver lo quitado: {n}|Rétablir ce qui a été retiré : {n}|Przywróć usunięte: {n}|Adu înapoi ce a fost eliminat: {n}
+Адреса|Адреси|Addresses|Adressen|Direcciones|Adresses|Adresy|Adrese
+Карты|Картки|Cards|Karten|Tarjetas|Cartes|Karty|Carduri
+Что Velm помнит|Що Velm пам’ятає|What Velm remembers|Was Velm sich merkt|Lo que Velm recuerda|Ce que Velm retient|Co Velm pamięta|Ce ține minte Velm
+Пароли, адреса и карты|Паролі, адреси та картки|Passwords, addresses and cards|Passwörter, Adressen und Karten|Contraseñas, direcciones y tarjetas|Mots de passe, adresses et cartes|Hasła, adresy i karty|Parole, adrese și carduri
+Найти, изменить, придумать надёжный пароль|Знайти, змінити, придумати надійний пароль|Find, change, make a strong password|Finden, ändern, sicheres Passwort erstellen|Buscar, cambiar, crear una contraseña segura|Trouver, modifier, créer un mot de passe sûr|Znajdź, zmień, utwórz silne hasło|Găsire, modificare, creare de parole sigure
+Найти адрес|Знайти адресу|Find an address|Adresse suchen|Buscar una dirección|Trouver une adresse|Znajdź adres|Caută o adresă
+Найти карту|Знайти картку|Find a card|Karte suchen|Buscar una tarjeta|Trouver une carte|Znajdź kartę|Caută un card
+Добавить адрес|Додати адресу|Add an address|Adresse hinzufügen|Añadir dirección|Ajouter une adresse|Dodaj adres|Adaugă adresă
+Добавить карту|Додати картку|Add a card|Karte hinzufügen|Añadir tarjeta|Ajouter une carte|Dodaj kartę|Adaugă card
+Адресов пока нет. Velm предложит сохранить адрес, когда вы впишете его на сайте.|Адрес поки немає. Velm запропонує зберегти адресу, коли ви впишете її на сайті.|No addresses yet. Velm offers to save one when you type it on a site.|Noch keine Adressen. Velm bietet das Speichern an, wenn Sie eine auf einer Website eingeben.|Aún no hay direcciones. Velm ofrecerá guardar una cuando la escribas en un sitio.|Pas encore d’adresse. Velm proposera d’en enregistrer une quand vous la saisirez sur un site.|Nie ma jeszcze adresów. Velm zaproponuje zapisanie, gdy wpiszesz adres na stronie.|Încă nu există adrese. Velm vă va propune să salvați una când o scrieți pe un site.
+Карт пока нет. Velm предложит сохранить карту, когда вы заплатите ею на сайте.|Карток поки немає. Velm запропонує зберегти картку, коли ви заплатите нею на сайті.|No cards yet. Velm offers to save one when you pay with it on a site.|Noch keine Karten. Velm bietet das Speichern an, wenn Sie auf einer Website damit bezahlen.|Aún no hay tarjetas. Velm ofrecerá guardar una cuando pagues con ella en un sitio.|Pas encore de carte. Velm proposera d’en enregistrer une quand vous paierez avec sur un site.|Nie ma jeszcze kart. Velm zaproponuje zapisanie, gdy zapłacisz kartą na stronie.|Încă nu există carduri. Velm vă va propune să salvați unul când plătiți cu el pe un site.
+Срок вышел|Термін минув|Expired|Abgelaufen|Caducada|Expirée|Wygasła|Expirat
+Скопировать номер|Скопіювати номер|Copy the number|Nummer kopieren|Copiar el número|Copier le numéro|Kopiuj numer|Copiază numărul
+Показать номер|Показати номер|Show the number|Nummer anzeigen|Mostrar el número|Afficher le numéro|Pokaż numer|Arată numărul
+Velm покажет номер карты|Velm покаже номер картки|Velm will show the card number|Velm zeigt die Kartennummer|Velm mostrará el número de la tarjeta|Velm affichera le numéro de la carte|Velm pokaże numer karty|Velm va arăta numărul cardului
+Velm скопирует номер карты|Velm скопіює номер картки|Velm will copy the card number|Velm kopiert die Kartennummer|Velm copiará el número de la tarjeta|Velm copiera le numéro de la carte|Velm skopiuje numer karty|Velm va copia numărul cardului
+Имя и фамилия|Ім’я та прізвище|Full name|Vor- und Nachname|Nombre y apellidos|Prénom et nom|Imię i nazwisko|Nume și prenume
+Телефон|Телефон|Phone|Telefon|Teléfono|Téléphone|Telefon|Telefon
+Почта|Пошта|Email|E-Mail|Correo|E-mail|E-mail|E-mail
+Улица, дом, квартира|Вулиця, будинок, квартира|Street and house|Straße und Hausnummer|Calle y número|Rue et numéro|Ulica i numer|Stradă și număr
+Город|Місто|City|Ort|Ciudad|Ville|Miasto|Oraș
+Индекс|Індекс|Postcode|Postleitzahl|Código postal|Code postal|Kod pocztowy|Cod poștal
+Номер карты|Номер картки|Card number|Kartennummer|Número de tarjeta|Numéro de carte|Numer karty|Numărul cardului
+Имя на карте|Ім’я на картці|Name on the card|Name auf der Karte|Nombre en la tarjeta|Nom sur la carte|Imię na karcie|Numele de pe card
+Срок карты|Термін картки|Expiry date|Gültig bis|Caducidad|Expiration|Ważna do|Expirare
+Удалить эту карту?|Видалити цю картку?|Delete this card?|Diese Karte löschen?|¿Eliminar esta tarjeta?|Supprimer cette carte ?|Usunąć tę kartę?|Ștergeți acest card?
+Удалить этот адрес?|Видалити цю адресу?|Delete this address?|Diese Adresse löschen?|¿Eliminar esta dirección?|Supprimer cette adresse ?|Usunąć ten adres?|Ștergeți această adresă?
+Изменить карту|Змінити картку|Change the card|Karte ändern|Cambiar la tarjeta|Modifier la carte|Zmień kartę|Modifică cardul
+Новая карта|Нова картка|New card|Neue Karte|Nueva tarjeta|Nouvelle carte|Nowa karta|Card nou
+Изменить адрес|Змінити адресу|Change the address|Adresse ändern|Cambiar la dirección|Modifier l’adresse|Zmień adres|Modifică adresa
+Новый адрес|Нова адреса|New address|Neue Adresse|Nueva dirección|Nouvelle adresse|Nowy adres|Adresă nouă
+Код с обратной стороны Velm не хранит: его вводят каждый раз.|Код зі зворотного боку Velm не зберігає: його вводять щоразу.|Velm does not keep the code from the back: you type it each time.|Den Code auf der Rückseite speichert Velm nicht: Sie geben ihn jedes Mal ein.|Velm no guarda el código del reverso: se escribe cada vez.|Velm ne garde pas le code au dos : on le saisit à chaque fois.|Velm nie zapisuje kodu z odwrotu: wpisujesz go za każdym razem.|Velm nu păstrează codul de pe verso: îl introduceți de fiecare dată.
+Впишите хотя бы одно поле|Впишіть хоча б одне поле|Fill in at least one field|Füllen Sie mindestens ein Feld aus|Rellena al menos un campo|Remplissez au moins un champ|Wypełnij co najmniej jedno pole|Completați cel puțin un câmp
+В номере карты ошибка. Проверьте цифры.|У номері картки помилка. Перевірте цифри.|The card number has a mistake. Check the digits.|Die Kartennummer stimmt nicht. Prüfen Sie die Ziffern.|El número tiene un error. Revisa las cifras.|Le numéro contient une erreur. Vérifiez les chiffres.|Numer karty zawiera błąd. Sprawdź cyfry.|Numărul cardului conține o greșeală. Verificați cifrele.
+Впишите срок, например 09 / 28|Впишіть термін, наприклад 09 / 28|Type the expiry, for example 09 / 28|Geben Sie das Datum ein, zum Beispiel 09 / 28|Escribe la fecha, por ejemplo 09 / 28|Saisissez la date, par exemple 09 / 28|Wpisz datę, na przykład 09 / 28|Scrieți data, de exemplu 09 / 28
+Не получилось сохранить|Не вдалося зберегти|Could not save|Speichern fehlgeschlagen|No se pudo guardar|Échec de l’enregistrement|Nie udało się zapisać|Nu s-a putut salva
 `.trim().split("\n")) {
   const row = line.split("|");
   VelmLang.words.set(row[0], row);

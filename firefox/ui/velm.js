@@ -113,6 +113,7 @@ Object.assign(velm, (() => {
     VelmPasswords: velm.BASE + "VelmPasswords.sys.mjs",
     VelmCopy: velm.BASE + "VelmCopy.sys.mjs",
     VelmHide: velm.BASE + "VelmHide.sys.mjs",
+    VelmForms: velm.BASE + "VelmForms.sys.mjs",
     VelmLater: velm.BASE + "VelmLater.sys.mjs",
     SessionStore: "moz-src:///browser/components/sessionstore/SessionStore.sys.mjs",
     SearchService: "moz-src:///toolkit/components/search/SearchService.sys.mjs",
@@ -1380,10 +1381,14 @@ Object.assign(velm, (() => {
     section = name;
     q = String(q).trim().toLowerCase().slice(0, 200);
     if (name == "history") await readPast();
-    const items = name == "history" ? search(past, q, q ? 300 : 1000).map(colored) : name == "bookmarks" ? (q ? search(marks, q, 300).map(colored) : markTree()) : name == "later" ? (secret ? [] : search(VelmLater.list, q, 300).map(colored)) : name == "downloads" ? loads.list.slice(0, 200).map(entry) : name == "passwords" ? await passwords(q) : [];
+    const items = name == "history" ? search(past, q, q ? 300 : 1000).map(colored) : name == "bookmarks" ? (q ? search(marks, q, 300).map(colored) : markTree()) : name == "later" ? (secret ? [] : search(VelmLater.list, q, 300).map(colored)) : name == "downloads" ? loads.list.slice(0, 200).map(entry) : name == "passwords" ? await passwords(q) : name == "addresses" || name == "cards" ? await forms(name, q) : [];
     if (name == "downloads" && !going().length) { loads.fresh = false; push(); }
     if (items.some((i) => i.url)) await faces(items.filter((i) => i.url));
     velm.emit("overlay", "library", { section: name, q, items });
+  }
+  async function forms(kind, q) {
+    const list = await lazy.VelmForms.list(kind).catch((e) => { console.error("velm: forms", e?.message); return []; });
+    return list.filter((i) => !q || Object.values(i).concat(Object.values(i.fields || {})).join(" ").toLowerCase().includes(q));
   }
   // Without the passwords themselves: the card asks for each on its own.
   async function passwords(q) {
@@ -1592,6 +1597,15 @@ Object.assign(velm, (() => {
       lazy.VelmPasswords.copy(window, text);
       velm.emit("overlay", "passCopied", { id, what });
     },
+    cardShow: async (id) => { velm.emit("overlay", "pass", { id, password: await lazy.VelmForms.number(window, id, say("Velm покажет номер карты")).catch((e) => { console.error("velm: card", e?.message); return null; }) }); },
+    cardCopy: async (id) => {
+      const number = await lazy.VelmForms.number(window, id, say("Velm скопирует номер карты")).catch(() => null);
+      if (!number) return;
+      lazy.VelmPasswords.copy(window, number);
+      velm.emit("overlay", "passCopied", { id, what: "password" });
+    },
+    formSave: async ({ kind, ...it }) => { velm.emit("overlay", "passSaved", await lazy.VelmForms.save(kind, it).catch((e) => { console.error("velm: form", e?.message); return "lost"; })); },
+    formDrop: ({ kind, id }) => lazy.VelmForms.remove(kind, id).catch(console.error),
     passMake: () => velm.emit("overlay", "passMade", lazy.VelmPasswords.make()),
     passSave: async (it) => { velm.emit("overlay", "passSaved", await lazy.VelmPasswords.save(it).catch((e) => { console.error("velm: password", e?.message); return "site"; })); },
     copyState: async () => velm.emit("overlay", "copy", await lazy.VelmCopy.state()),
@@ -2547,6 +2561,12 @@ Object.assign(velm, (() => {
     Services.obs.addObserver(renewed, VelmVoice.TOPIC);
     const keysChanged = () => { if (popup?.kind == "library" && section == "passwords") velm.emit("overlay", "changed", "passwords"); };
     Services.obs.addObserver(keysChanged, "passwordmgr-storage-changed");
+    const formsChanged = () => { if (popup?.kind == "library" && ["addresses", "cards"].includes(section)) velm.emit("overlay", "changed", section); };
+    Services.obs.addObserver(formsChanged, "formautofill-storage-changed");
+    window.addEventListener("unload", () => Services.obs.removeObserver(formsChanged, "formautofill-storage-changed"), { once: true });
+    // "Manage cards" and "Manage addresses" of the engine lead to the card of Velm.
+    const { openPreferences } = window;
+    window.openPreferences = function (pane, ...rest) { const to = /address-autofill/.test(pane) ? "addresses" : /credit-card|payment-methods/.test(pane) ? "cards" : ""; return to ? commands.popup("library:" + to) : openPreferences.call(this, pane, ...rest); };
     setTimeout(() => { try { lazy.VelmPasswords.lead(); } catch (e) { console.error("velm: passwords", e); } }, 5000);
     const soon = () => { clearTimeout(soon.timer); soon.timer = setTimeout(() => readMarks().catch(console.error), 150); };
     const PLACES = ["bookmark-added", "bookmark-removed", "bookmark-moved", "bookmark-title-changed", "bookmark-url-changed", "history-cleared"];

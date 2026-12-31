@@ -827,7 +827,15 @@ body.layout-none:not(.at-field) #results button{border-radius:14px}
 /* What is longer than the card melts away at its lower edge. */
 :is(#list,.lines){mask-image:linear-gradient(#000 calc(100% - 22px),transparent)}
 [plain] :is(#list,.lines){mask-image:none}
-#find[hidden]+#list{margin-top:10px}
+#find[hidden]~#list{margin-top:10px}
+#vault{flex:none;margin:2px 0 8px}
+#vault[hidden]{display:none}
+#vault button{color:var(--quiet)}
+#vault [aria-checked=true]{color:var(--ink)}
+.key-form .two{display:grid;grid-template-columns:1fr 1fr;gap:12px;width:auto;height:auto}
+.key-form .hint{margin:0;font-size:13px;color:var(--quiet)}
+.pass .sign.drawn{display:grid;place-items:center;color:var(--quiet)}
+.pass .sign.drawn svg{width:18px;height:18px}
 #list h3{margin:14px 13px 6px}
 /* The rows of one day are one block, parted by hair lines, as in the settings. */
 #list>.row{border-radius:0;background:color-mix(in srgb,var(--raised) 60%,transparent);border-bottom:1px solid var(--rule)}

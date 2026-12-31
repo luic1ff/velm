@@ -2499,9 +2499,9 @@ if (part === 'overlay') {
   // ---- library: bookmarks, history, downloads, settings
 
   const list = $('#list'), find = $('#find'), wipe = $('#wipe');
-  const EMPTY = { bookmarks: 'Закладок пока нет. Откройте сайт и нажмите Ctrl + D.', later: 'Здесь будут сайты, которые вы отложите на потом.', history: 'История пуста.', downloads: 'Скачанные файлы появятся здесь.', passwords: 'Паролей пока нет. Velm предложит сохранить пароль, когда вы войдёте на сайт.' };
+  const EMPTY = { bookmarks: 'Закладок пока нет. Откройте сайт и нажмите Ctrl + D.', later: 'Здесь будут сайты, которые вы отложите на потом.', history: 'История пуста.', downloads: 'Скачанные файлы появятся здесь.', passwords: 'Паролей пока нет. Velm предложит сохранить пароль, когда вы войдёте на сайт.', addresses: 'Адресов пока нет. Velm предложит сохранить адрес, когда вы впишете его на сайте.', cards: 'Карт пока нет. Velm предложит сохранить карту, когда вы заплатите ею на сайте.' };
   let section = '';
-  const TITLES = { keys: 'Горячие клавиши', privacy: 'Приватность', licences: 'Лицензии', passwords: 'Пароли', import: 'Перенести из другого браузера', copy: 'Копия Velm' };
+  const TITLES = { keys: 'Горячие клавиши', privacy: 'Приватность', licences: 'Лицензии', passwords: 'Пароли', addresses: 'Адреса', cards: 'Карты', import: 'Перенести из другого браузера', copy: 'Копия Velm' };
   const keys = { shown: null, form: null, timer: 0, hide() {} };
 
   // Who gets what, and whose work Velm is made of.
@@ -2752,13 +2752,16 @@ if (part === 'overlay') {
     next.focus();
   };
 
-  const invite = () => { find.placeholder = section === 'history' ? say('Найти в истории') : section === 'settings' ? say('Найти настройку') : section === 'passwords' ? say('Найти сайт или логин') : section === 'later' ? say('Найти на полке') : say('Найти в закладках'); };
+  const invite = () => { find.placeholder = section === 'history' ? say('Найти в истории') : section === 'settings' ? say('Найти настройку') : section === 'passwords' ? say('Найти сайт или логин') : section === 'addresses' ? say('Найти адрес') : section === 'cards' ? say('Найти карту') : section === 'later' ? say('Найти на полке') : say('Найти в закладках'); };
+  // Passwords, addresses and cards are one place with three parts.
+  const VAULT = ['passwords', 'addresses', 'cards'], vault = $('#vault');
+  vault.querySelectorAll('button').forEach((b) => { b.onclick = () => section !== b.dataset.vault && openSection(b.dataset.vault, apart); });
   fixed.push(invite); // the language is changed right here, with the field in sight
   let apart = false;
   function openSection(name, inside = false) {
     const [, chapter] = name.split('/'); // "settings/tabs" opens that chapter
     // From a section to the next one the content goes the way the highlight goes.
-    const order = [...document.querySelectorAll('[data-section]')].map((b) => b.dataset.section), from = order.indexOf(section), known = $('.library').classList.contains('rested');
+    const order = [...document.querySelectorAll('[data-section]')].map((b) => b.dataset.section).concat(VAULT.slice(1)), from = order.indexOf(section), known = $('.library').classList.contains('rested');
     name = section = name.split('/')[0];
     const goes = order.indexOf(name), way = !known || from === goes ? 0 : goes < 0 || (from >= 0 && goes > from) ? 1 : -1;
     languages.hidden = true;
@@ -2768,21 +2771,25 @@ if (part === 'overlay') {
     card.classList.toggle('apart', apart);
     card.classList.toggle('sett', name === 'settings');
     if (TITLES[name]) $('nav h2', card).textContent = say(TITLES[name]);
-    document.querySelectorAll('[data-section]').forEach((b) => b.classList.toggle('on', b.dataset.section === (name === 'import' ? 'bookmarks' : ABOUT[name] ? 'settings' : name)));
+    document.querySelectorAll('[data-section]').forEach((b) => b.classList.toggle('on', b.dataset.section === (name === 'import' ? 'bookmarks' : ABOUT[name] ? 'settings' : VAULT.includes(name) ? 'passwords' : name)));
+    vault.hidden = !VAULT.includes(name);
+    vault.querySelectorAll('button').forEach((b) => b.setAttribute('aria-checked', String(b.dataset.vault === name)));
+    if (!vault.hidden) flow(vault, $('[aria-checked=true]', vault));
     flow($('.library nav'), $('.library nav .on'));
     if (other && known) move(find, [{ opacity: 0 }, { opacity: 1 }], { duration: 260, easing: 'ease-out' });
     move($(name === 'settings' ? '#settings .lines' : '#list'), [{ opacity: 0, translate: way ? way * 22 + 'px 0' : '0 10px' }, { opacity: 1, translate: '0 0' }], { duration: way ? 340 : 260, easing: way ? settling() : 'ease-out' });
     keys.shown = keys.form = null;
-    find.hidden = !['bookmarks', 'later', 'history', 'settings', 'passwords'].includes(name);
+    find.hidden = !['bookmarks', 'later', 'history', 'settings', ...VAULT].includes(name);
     find.value = '';
     invite();
     list.hidden = name === 'settings';
     $('#settings').hidden = name !== 'settings';
     if (name === 'settings') { window.VelmSettings.show(chapter || (inside ? undefined : 'general'), '', !inside); window.VelmSettings.draw(); }
-    $('.library footer').hidden = !['history', 'bookmarks', 'downloads', 'passwords'].includes(name);
+    $('.library footer').hidden = !['history', 'bookmarks', 'downloads', ...VAULT].includes(name);
     wipe.hidden = name !== 'history' && name !== 'downloads';
     $('#open-folder').hidden = name !== 'downloads';
-    $('#add-pass').hidden = name !== 'passwords';
+    $('#add-pass').hidden = !VAULT.includes(name);
+    $('#add-pass').lastChild.textContent = say(name === 'addresses' ? 'Добавить адрес' : name === 'cards' ? 'Добавить карту' : 'Добавить пароль');
     $('#new-folder').hidden = name !== 'bookmarks';
     $('#bring-marks').hidden = name !== 'bookmarks' && name !== 'passwords';
     calm();
@@ -2898,11 +2905,11 @@ if (part === 'overlay') {
       const p = document.createElement('p');
       p.className = 'empty';
       html(p, '<svg aria-hidden="true"><use/></svg><span></span>');
-      $('use', p).setAttribute('href', '#' + (next.q ? 'lens' : { bookmarks: 'ribbon', later: 'later', history: 'clock', downloads: 'down', passwords: 'key' }[section]));
+      $('use', p).setAttribute('href', '#' + (next.q ? 'lens' : { bookmarks: 'ribbon', later: 'later', history: 'clock', downloads: 'down', passwords: 'key', addresses: 'house', cards: 'purse' }[section]));
       p.lastChild.textContent = next.q ? say('Ничего не нашлось.') : say(EMPTY[section]);
       list.replaceChildren(p);
     } else if (section === 'downloads') drawDownloads(next.items);
-    else if (section === 'passwords') drawKeys(next.items);
+    else if (VAULT.includes(section)) drawKeys(next.items);
     else drawPages(next.items);
   });
 
@@ -2946,7 +2953,7 @@ if (part === 'overlay') {
   function hideKey() {
     clearTimeout(keys.timer);
     const el = keys.shown && list.querySelector('.pass.open .secret-word');
-    if (el) { el.textContent = MASK; el.classList.remove('seen'); }
+    if (el) { el.textContent = el.mask || MASK; el.classList.remove('seen'); }
     keys.shown = null;
   }
   keys.hide = hideKey;
@@ -2955,14 +2962,15 @@ if (part === 'overlay') {
     const opened = list.querySelector('.pass.open')?.dataset.key;
     closing = false;
     const out = items.map((item) => {
-      const el = row(item.host, item.user || say('Без логина')), go = $('.go', el);
+      const el = item.kind ? row(item.title, item.kind === 'cards' ? [until(item), item.name].filter(Boolean).join(' · ') : item.more) : row(item.host, item.user || say('Без логина')), go = $('.go', el);
       el.classList.add('pass');
       el.dataset.key = item.id;
-      go.prepend(signOf(item, face.get(item.site)));
+      if (item.kind) { const s = document.createElement('span'); s.className = 'sign drawn'; html(s, '<svg><use/></svg>'); $('use', s).setAttribute('href', item.kind === 'cards' ? '#purse' : '#house'); go.prepend(s); } else go.prepend(signOf(item, face.get(item.site)));
+      if (item.kind === 'cards' && old(item)) $('.meta', go).after(Object.assign(document.createElement('span'), { className: 'weak', textContent: say('Срок вышел') }));
       if (item.same > 1 || item.plain) $('.meta', go).after(Object.assign(document.createElement('span'), { className: 'weak', textContent: say(item.same > 1 ? 'Повтор' : 'Слабый') }));
       go.setAttribute('aria-expanded', 'false');
       go.onclick = () => openKey(el, item);
-      tool(el, 'copy', say('Скопировать пароль'), () => send('passCopy', { id: item.id, what: 'password' }));
+      if (item.kind === 'cards') tool(el, 'copy', say('Скопировать номер'), () => send('cardCopy', item.id)); else if (!item.kind) tool(el, 'copy', say('Скопировать пароль'), () => send('passCopy', { id: item.id, what: 'password' }));
       return el;
     });
     keys.shown = null;
@@ -2971,12 +2979,84 @@ if (part === 'overlay') {
     if (again >= 0 && opened) openKey(out[again], items[again], true);
     if (before) for (const el of out) { const by = before.get(el.dataset.key) - el.offsetTop; if (by) move(el, [{ translate: `0 ${by}px` }, { translate: '0 0' }], { duration: 380, easing: spring() }); }
   }
+  const until = (c) => (c.month && c.year ? String(c.month).padStart(2, '0') + ' / ' + String(c.year).slice(-2) : ''), old = (c) => c.month && c.year && new Date(c.year, c.month, 1) <= new Date();
+  const FIELDS = { name: 'Имя и фамилия', tel: 'Телефон', email: 'Почта', 'street-address': 'Улица, дом, квартира', 'address-level2': 'Город', 'postal-code': 'Индекс', 'cc-number': 'Номер карты', 'cc-name': 'Имя на карте', date: 'Срок карты' };
+  // What an address or a card shows when it is open.
+  function insideOf(item) {
+    const box = document.createElement('div'), acts = document.createElement('div');
+    box.className = 'inside';
+    acts.className = 'acts';
+    const line = (name, value, secret) => { const el = document.createElement('div'); el.className = 'field-of'; html(el, '<small></small><span></span>'); $('small', el).textContent = say(name); const v = $('span', el); v.textContent = value; v.className = secret ? 'secret-word' : 'user'; box.append(el); return el; };
+    if (item.kind === 'cards') {
+      const number = line('Номер карты', '•••• •••• •••• ' + item.tail, true);
+      $('.secret-word', number).mask = '•••• •••• •••• ' + item.tail;
+      tool(number, 'eye', say('Показать номер'), () => (keys.shown === item.id ? hideKey() : send('cardShow', item.id)));
+      tool(number, 'copy', say('Скопировать номер'), () => send('cardCopy', item.id));
+      if (until(item)) line('Срок карты', until(item));
+      if (item.name) line('Имя на карте', item.name);
+    } else for (const [k, v] of Object.entries(item.fields)) if (v) line(FIELDS[k], v);
+    const drop = act('Удалить', () => {
+      if (!drop.classList.contains('sure')) { drop.classList.add('sure'); drop.textContent = say(item.kind === 'cards' ? 'Удалить эту карту?' : 'Удалить этот адрес?'); return; }
+      closing = true;
+      send('formDrop', { kind: item.kind, id: item.id });
+    });
+    drop.onblur = () => { drop.classList.remove('sure'); drop.textContent = say('Удалить'); };
+    acts.append(act('Изменить', () => vaultForm(item.kind, item)), drop);
+    box.append(acts);
+    return box;
+  }
+  function vaultForm(kind, item) {
+    hideKey();
+    const form = keys.form = document.createElement('form'), wrong = Object.assign(document.createElement('p'), { className: 'wrong' }), acts = document.createElement('div'), cards = kind === 'cards', inputs = {};
+    form.className = 'key-form';
+    form.append(Object.assign(document.createElement('h3'), { textContent: say(cards ? (item ? 'Изменить карту' : 'Новая карта') : item ? 'Изменить адрес' : 'Новый адрес') }));
+    const field = (name, up) => { const el = document.createElement('label'), input = inputs[name] = document.createElement('input'); el.append(Object.assign(document.createElement('small'), { textContent: say(FIELDS[name]) }), input); input.name = name; input.maxLength = 300; input.autocomplete = 'off'; input.spellcheck = false; up.append(el); return input; };
+    const pair = (...names) => { const el = document.createElement('div'); el.className = 'two'; names.forEach((n) => field(n, el)); form.append(el); };
+    if (cards) {
+      field('cc-number', form); pair('date', 'cc-name');
+      const number = inputs['cc-number'], { date } = inputs;
+      number.inputMode = date.inputMode = 'numeric';
+      number.placeholder = item ? '•••• •••• •••• ' + item.tail : '0000 0000 0000 0000';
+      date.placeholder = '09 / 28';
+      // In fours, as on the card itself; the slash comes by itself.
+      const shape = (input, how) => input.addEventListener('input', (e) => { if (input.selectionStart !== input.value.length || e.inputType?.startsWith('delete')) return; input.value = how(input.value.replace(/\D/g, '')); });
+      shape(number, (d) => d.slice(0, 19).replace(/(\d{4})(?=\d)/g, '$1 '));
+      shape(date, (d) => (d.length > 1 ? d.slice(0, 2) + ' / ' + (d.length > 4 ? d.slice(2, 6) : d.slice(2, 4)) : d));
+      if (item) { date.value = until(item); inputs['cc-name'].value = item.name; }
+      form.append(Object.assign(document.createElement('p'), { className: 'hint', textContent: say('Код с обратной стороны Velm не хранит: его вводят каждый раз.') }));
+    } else {
+      field('name', form); pair('tel', 'email'); field('street-address', form); pair('address-level2', 'postal-code');
+      if (item) for (const k in inputs) inputs[k].value = item.fields[k].replace(/\n/g, ', ');
+    }
+    acts.className = 'acts';
+    const save = act('Сохранить'), back = act('Отмена', () => form.leave());
+    back.type = 'button';
+    save.classList.add('main');
+    acts.append(Object.assign(document.createElement('span'), { className: 'gap' }), back, save);
+    form.append(wrong, acts);
+    const first = Object.values(inputs)[0], WHERE = { empty: [first, 'Впишите хотя бы одно поле'], number: [inputs['cc-number'], 'В номере карты ошибка. Проверьте цифры.'], date: [inputs.date, 'Впишите срок, например 09 / 28'], lost: [first, 'Не получилось сохранить'] };
+    form.leave = () => { keys.form = null; vault.hidden = find.hidden = false; $('.library footer').hidden = false; list.look = ''; list.replaceChildren(); ask(); find.focus(); };
+    form.say = (what) => { const [input, words] = WHERE[what] || []; wrong.textContent = words ? say(words) : ''; if (input) { move(form, [0, -7, 6, -4, 2, 0].map((x) => ({ translate: x + 'px 0' })), { duration: 340 }); input.focus(); } };
+    form.oninput = () => { wrong.textContent = ''; };
+    form.onsubmit = (event) => { event.preventDefault(); send('formSave', { kind, id: item?.id, fields: Object.fromEntries(Object.entries(inputs).map(([k, i]) => [k, i.value])) }); };
+    vault.hidden = find.hidden = true;
+    $('.library footer').hidden = true;
+    list.replaceChildren(form);
+    move(form, [{ opacity: 0, translate: '0 12px' }, { opacity: 1, translate: '0 0' }], { duration: 300, easing: settling() });
+    first.focus();
+  }
   // One is open at a time: what is under it makes room.
   function openKey(el, item, quiet) {
     const was = list.querySelector('.pass.open'), rows = [...list.children], tops = rows.map((r) => r.offsetTop);
     hideKey();
     if (was) { was.classList.remove('open'); $('.go', was).setAttribute('aria-expanded', 'false'); $('.inside', was)?.remove(); }
-    if (was !== el) {
+    if (was !== el && item.kind) {
+      const box = insideOf(item);
+      el.append(box);
+      el.classList.add('open');
+      $('.go', el).setAttribute('aria-expanded', 'true');
+      if (!quiet) { move(box, [{ opacity: 0, translate: '0 -10px' }, { opacity: 1, translate: '0 0' }], { duration: 300, easing: settling() }); el.scrollIntoView({ block: 'nearest' }); }
+    } else if (was !== el) {
       const box = document.createElement('div');
       box.className = 'inside';
       html(box, '<div class="field-of"><small></small><span class="user"></span></div><div class="field-of"><small></small><span class="secret-word"></span></div><div class="acts"></div>');
@@ -3024,18 +3104,18 @@ if (part === 'overlay') {
     save.classList.add('main');
     see.className = 'gap';
     $('.acts', form).append(make, see, back, save);
-    const leave = () => { keys.form = null; find.hidden = false; $('.library footer').hidden = false; list.look = ''; list.replaceChildren(); ask(); find.focus(); };
+    const leave = () => { keys.form = null; vault.hidden = find.hidden = false; $('.library footer').hidden = false; list.look = ''; list.replaceChildren(); ask(); find.focus(); };
     form.leave = leave;
     form.say = (what) => { wrong.textContent = what ? say(WRONG[what]) : ''; if (what) { move(form, [0, -7, 6, -4, 2, 0].map((x) => ({ translate: x + 'px 0' })), { duration: 340 }); (what === 'site' ? site : what === 'twin' ? user : word).focus(); } };
     form.oninput = () => { wrong.textContent = ''; };
     form.onsubmit = (event) => { event.preventDefault(); send('passSave', { id: item?.id, site: site.value, user: user.value, password: word.value }); };
-    find.hidden = true;
+    vault.hidden = find.hidden = true;
     $('.library footer').hidden = true;
     list.replaceChildren(form);
     move(form, [{ opacity: 0, translate: '0 12px' }, { opacity: 1, translate: '0 0' }], { duration: 300, easing: settling() });
     (item ? user : site).focus();
   }
-  $('#add-pass').onclick = () => keyForm();
+  $('#add-pass').onclick = () => (section === 'passwords' ? keyForm() : vaultForm(section));
   window.velm.on('pass', ({ id, password }) => {
     const el = list.querySelector('.pass.open');
     if (password == null || el?.dataset.key !== id || popup?.kind !== 'library') return;
