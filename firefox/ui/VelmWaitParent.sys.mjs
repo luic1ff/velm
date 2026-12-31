@@ -15,12 +15,13 @@ export class VelmWaitParent extends JSWindowActorParent {
   receiveMessage({ name, data }) {
     const { browser } = this, velm = browser?.documentGlobal.velm;
     if (!velm?.waiting) return null;
-    const url = this.manager.documentURI?.spec.startsWith("about:neterror") && browser.currentURI.spec;
+    const url = /^about:(neterror|httpsonlyerror)/.test(this.manager.documentURI?.spec) && browser.currentURI.spec;
     if (!url) return null;
     if (name == "about") {
       const it = tries.get(browser), count = it?.url == url && Date.now() - it.at < LONG ? it.count : 0;
       return { ...velm.waiting(), left: this.sends ? 0 : (WAITS[data] || WAITS.other)[count] || 0, sends: this.sends };
     }
+    if (name == "leave") { if (browser.canGoBack) browser.goBack(); else velm.commands.leaveOpen(browser); return null; }
     if (name == "again" || name == "now") {
       const it = tries.get(browser);
       // By hand it starts from the beginning.

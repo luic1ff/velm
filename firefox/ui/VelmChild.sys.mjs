@@ -126,7 +126,73 @@ export class VelmChild extends JSWindowActorChild {
     this.darkened = on;
   }
   darkened = false;
-  receiveMessage({ name, data }) { if (name == "dark") this.darken(); else if (name == "equal") { if (this.rig) this.tune(data); for (const el of this.document.querySelectorAll("video,audio")) if (!el.paused) this.equalize(el).catch(() => {}); } else if (name == "laid") return this.laid(data); else if (name == "sheet") return this.sheet(); else if (name == "bars") return this.bars(data); }
+  receiveMessage({ name, data }) { if (name == "dark") this.darken(); else if (name == "choose") { if (data) this.choose(data); else this.unchoose?.(); } else if (name == "equal") { if (this.rig) this.tune(data); for (const el of this.document.querySelectorAll("video,audio")) if (!el.paused) this.equalize(el).catch(() => {}); } else if (name == "laid") return this.laid(data); else if (name == "sheet") return this.sheet(); else if (name == "bars") return this.bars(data); }
+  // What a person has taken off the pages of this site.
+  async hideOwn() {
+    const { document } = this;
+    if (this.browsingContext.parent || !document?.documentURI?.startsWith("http")) return;
+    const css = await this.sendQuery("hidden");
+    if (css && document == this.document) this.cover(css);
+  }
+  cover(css) { this.contentWindow.windowUtils.loadSheetUsingURIString("data:text/css;charset=utf-8," + encodeURIComponent(css), this.contentWindow.windowUtils.USER_SHEET); }
+  // One moves over the page and presses what has to go. The layer above it belongs to Velm: the page neither sees it nor gets the presses.
+  choose(words) {
+    this.unchoose?.();
+    const { document: d, contentWindow: w } = this, layer = d.insertAnonymousContent(), { root } = layer;
+    if (!root) return;
+    const make = (name, css) => { const el = d.createElement(name); el.setAttribute("style", css); root.append(el); return el; };
+    const net = make("div", "position:fixed;inset:0;pointer-events:auto;cursor:crosshair"), frame = make("div", "position:fixed;display:none;pointer-events:none;box-sizing:border-box;border:2px solid #2f8fa8;border-radius:10px;background:rgba(47,143,168,.22)");
+    const hint = make("div", "position:fixed;left:50%;top:18px;translate:-50% 0;pointer-events:none;padding:10px 16px;border-radius:14px;background:#16262d;color:#fff;font:500 14px/1.3 'Segoe UI',sans-serif;box-shadow:0 6px 24px rgba(0,0,0,.35)");
+    hint.textContent = words;
+    let el = null, x = -1, y = -1, waits = 0;
+    const own = (at) => {
+      net.style.pointerEvents = "none";
+      let found = d.elementFromPoint(...at);
+      net.style.pointerEvents = "auto";
+      if (!found || found == d.documentElement || found == d.body) return null;
+      // A window is held above the page; else what is pressed, with the wraps of the same size around it.
+      for (let up = found; up && up != d.body; up = up.parentElement) if (/fixed|sticky/.test(w.getComputedStyle(up).position)) return up;
+      for (let up = found.parentElement; up && up != d.body && up != d.documentElement; up = up.parentElement) { const a = found.getBoundingClientRect(), b = up.getBoundingClientRect(); if (b.width * b.height > a.width * a.height * 1.15) break; found = up; }
+      const r = found.getBoundingClientRect();
+      return r.width * r.height > w.innerWidth * w.innerHeight * 0.9 ? null : found; // the whole page is not a window
+    };
+    const show = () => {
+      waits = 0;
+      el = x < 0 ? null : own([x, y]);
+      const r = el?.getBoundingClientRect();
+      frame.style.display = r ? "block" : "none";
+      if (r) Object.assign(frame.style, { left: r.x + "px", top: r.y + "px", width: r.width + "px", height: r.height + "px" });
+    };
+    const end = () => { if (!this.unchoose) return; this.unchoose = null; for (const t of ["mousemove", "mousedown", "mouseup", "click", "keydown", "contextmenu"]) w.removeEventListener(t, on, true); w.removeEventListener("pagehide", end); try { d.removeAnonymousContent(layer); } catch { /* it went with the page */ } };
+    const on = (event) => {
+      if (event.type == "keydown" && event.key != "Escape") return;
+      event.preventDefault();
+      event.stopImmediatePropagation();
+      if (event.type == "keydown" || event.type == "contextmenu") { end(); return void this.sendAsyncMessage("picked", null); }
+      if (event.type == "mousemove") { x = event.clientX; y = event.clientY; waits ||= w.requestAnimationFrame(show); return; }
+      if (event.type != "click") return;
+      x = event.clientX; y = event.clientY;
+      show();
+      if (!el) return;
+      const locked = [d.documentElement, d.body].some((e) => e && /hidden|clip/.test(w.getComputedStyle(e).overflowY)), it = { css: this.wayTo(el), free: locked && /fixed/.test(w.getComputedStyle(el).position) };
+      end();
+      this.sendQuery("picked", it).then((ok) => { if (ok && this.document == d) this.cover(it.css + "{display:none!important}" + (it.free ? "html,body{overflow:auto!important}" : "")); }).catch(() => {});
+    };
+    for (const t of ["mousemove", "mousedown", "mouseup", "click", "keydown", "contextmenu"]) w.addEventListener(t, on, true);
+    w.addEventListener("pagehide", end);
+    this.unchoose = end;
+  }
+  // A name which finds the same thing on the next visit: an id or classes made by people, else its place among the neighbours.
+  wayTo(el) {
+    const { document: d } = this, { CSS } = this.contentWindow, human = (n) => n.length < 40 && !/\d{3}|[A-Z]{2}.*\d|^[a-z]{1,2}\d/.test(n), one = (s) => { try { return d.querySelectorAll(s).length == 1; } catch { return false; } };
+    const parts = [];
+    for (let e = el; e && e != d.documentElement; e = e.parentElement) {
+      const tag = CSS.escape(e.localName), names = [...e.classList].filter(human).slice(0, 3).map((c) => "." + CSS.escape(c)).join("");
+      for (const s of [e.id && human(e.id) && "#" + CSS.escape(e.id), names && tag + names]) if (s && one([s, ...parts].join(">"))) return [s, ...parts].join(">");
+      parts.unshift(e == d.body ? "body" : tag + names + ":nth-child(" + (1 + [...(e.parentNode?.children || [])].indexOf(e)) + ")");
+    }
+    return parts.join(">");
+  }
   // How large the whole page is and which part of it is seen, for a picture of it.
   sheet() {
     const { document: d, contentWindow: w } = this, e = d.scrollingElement || d.documentElement;
@@ -199,7 +265,7 @@ export class VelmChild extends JSWindowActorChild {
 
   handleEvent({ type, target }) {
     if (type == "DOMWindowCreated") return this.beforeScripts();
-    if (type == "DOMDocElementInserted") this.tellPainted();
+    if (type == "DOMDocElementInserted") { this.tellPainted(); this.hideOwn().catch(() => {}); }
     if (type == "DOMDocElementInserted") return void this.hideAds().catch(() => {}); // the page went away meanwhile
     if (type == "DOMContentLoaded") { this.tellTheme(); return this.darken(); }
     if (type == "play") {

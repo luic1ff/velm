@@ -655,6 +655,8 @@ function drawChrome(current) {
   // The lock says what the words said, and they are on its card. The shield stands by the site it is about; with the tabs at the top there is no field, and it is among the buttons.
   if (state.layout === 'top' ? url.contains(guard) : !url.contains(guard)) { if (state.layout === 'top') $('#extensions').before(guard); else star.before(guard); }
   url.classList.toggle('none', !host);
+  const bell = $('.bell', url);
+  if (bell.hidden === !!state.bell) { bell.hidden = !state.bell; if (state.bell) move($('svg', bell), [0, 16, -13, 9, -5, 0].map((r) => ({ rotate: r + 'deg' })), { duration: 720, easing: 'ease-out' }); }
   document.body.classList.toggle('open-lock', state.trust === 'open');
   const sign = state.trust === 'open' ? '#unlock' : state.trust ? '#lock' : '#info', use = $('.lock use'), another = use.getAttribute('href') !== sign;
   if (another) { use.setAttribute('href', sign); if (address.textContent && host) move($('.lock svg'), [{ opacity: 0, scale: .6 }, { opacity: 1, scale: 1 }], { duration: 380, easing: spring() }); }
@@ -1721,7 +1723,7 @@ function drawOverlay(current) {
   $('#switch-here').setAttribute('aria-checked', String(safe));
   $('#switch-here').onclick = () => send(state.shield ? 'shieldHere' : 'shield'); // switched off everywhere, it has to come back everywhere
   $('#guard-text').textContent = !state.shield || state.spared ? say('Реклама и трекеры разрешены.')
-    : state.stopped ? say('Остановлено на этой странице: {n}', { n: state.stopped }) : say('Реклама и трекеры блокируются.');
+    : state.stopped ? say('На этой странице убрано: {n}', { n: state.stopped }) : say('Реклама и трекеры блокируются.');
 }
 
 // The extensions: a press opens the window of one, the dots and the right button its menu.
@@ -1890,6 +1892,9 @@ function drawSite() {
     return el;
   }));
   const forget = $('#forget-site');
+  $('#pick').hidden = site.hidden < 0;
+  $('#unpick').hidden = !(site.hidden > 0);
+  $('#unpick').textContent = say('Вернуть убранное: {n}', { n: site.hidden });
   forget.classList.toggle('sure', sure);
   forget.textContent = sure ? say('Это завершит вход на сайте. Удалить?') : say('Удалить данные этого сайта');
   forget.onclick = () => { if (!sure) { sure = true; return drawSite(); } sure = false; send('forgetSite'); };

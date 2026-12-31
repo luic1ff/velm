@@ -16,6 +16,7 @@ file, You can obtain one at http://mozilla.org/MPL/2.0/. -->
   <symbol id="side" viewBox="0 0 18 18"><rect x="2" y="3" width="14" height="12" rx="3"/><path d="M7 3v12"/></symbol>
   <symbol id="top" viewBox="0 0 18 18"><rect x="2" y="3" width="14" height="12" rx="3"/><path d="M2 7h14"/></symbol>
   <symbol id="none" viewBox="0 0 18 18"><rect x="2" y="3" width="14" height="12" rx="3"/></symbol>
+  <symbol id="bell" viewBox="0 0 18 18"><path d="M4.500 12.500V8a4.500 4.500 0 0 1 9 0v4.500l1 1h-11ZM7.500 15.500h3"/></symbol>
   <symbol id="shield" viewBox="0 0 18 18"><path d="M9 2 3 4v5c0 4 3 6 6 7 3-1 6-3 6-7V4Z"/></symbol>
   <symbol id="split" viewBox="0 0 18 18"><rect x="2" y="3" width="5.5" height="12" rx="2"/><rect x="10.5" y="3" width="5.5" height="12" rx="2"/></symbol>
   <symbol id="forward" viewBox="0 0 18 18"><path d="m7 4 5 5-5 5"/></symbol>
@@ -90,6 +91,7 @@ file, You can obtain one at http://mozilla.org/MPL/2.0/. -->
         <div class="url none">
           <button class="ic lock" data-cmd="popup" data-value="guard"><svg><use href="#lock"/></svg></button>
           <button class="address" id="address" data-cmd="address" title="Адрес, поиск и команды (Ctrl + K)"></button>
+          <button class="ic bell" data-cmd="bell" aria-label="Сайт хочет присылать уведомления" title="Сайт хочет присылать уведомления" hidden><svg><use href="#bell"/></svg></button>
           <button class="ic" id="guard" data-cmd="popup" data-value="guard" aria-label="Защита" title="Защита"><svg><use href="#shield"/></svg></button>
           <button class="ic mark" data-cmd="star"><svg><use href="#star"/></svg></button>
         </div>
@@ -396,7 +398,7 @@ file, You can obtain one at http://mozilla.org/MPL/2.0/. -->
 
   <div class="card guard" role="dialog" aria-label="Защита" hidden>
     <div class="state"><svg><use href="#shield"/></svg><span><b></b><small></small></span></div>
-    <div id="site"><div class="block"><button role="switch" id="switch-here"><span>Защита на этом сайте<small id="guard-text"></small></span><span class="switch"><i></i></span></button><div id="safe"><span></span><svg><use/></svg></div><div id="rights"></div></div><button id="forget-site"></button></div>
+    <div id="site"><div class="block"><button role="switch" id="switch-here"><span>Защита на этом сайте<small id="guard-text"></small></span><span class="switch"><i></i></span></button><div id="safe"><span></span><svg><use/></svg></div><div id="rights"></div></div><button id="pick" data-cmd="takeOff">Убрать окно с этой страницы</button><button id="unpick" data-cmd="putBack" hidden></button><button id="forget-site"></button></div>
     <button id="guard-all" class="on" data-cmd="popup" data-value="library:settings/guard">Защита на всех сайтах</button>
   </div>
 </template>

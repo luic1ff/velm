@@ -16,6 +16,8 @@ const PREFS = {
   // The tabs and panels are Velm's own (ui/velm.js); glass, sleeping tabs.
   'sidebar.revamp': false, 'sidebar.verticalTabs': false, 'browser.tabs.splitView.enabled': true, 'browser.tabs.closeWindowWithLastTab': false, 'browser.newtab.preload': false, 'browser.download.alwaysOpenPanel': false, 'browser.download.panel.shown': true, // otherwise the first download of a profile brings out the panel of Firefox
   'velm.quick': 'bookmarks,history,downloads,settings,equal', 'velm.background': '',
+  // A site without https is asked about first (VelmWaitChild); links lose the marks by which people are followed, while the shield is on (VelmAds).
+  'dom.security.https_only_mode': true, 'dom.security.https_only_mode_ever_enabled': true, 'privacy.query_stripping.strip_list': 'utm_source utm_medium utm_campaign utm_term utm_content utm_id fbclid gclid gbraid wbraid dclid yclid ysclid _openstat msclkid igshid mc_eid twclid ttclid vero_id oly_enc_id oly_anon_id _hsenc _hsmi mkt_tok',
   'browser.tabs.hoverPreview.enabled': false, 'browser.toolbars.bookmarks.visibility': 'never', 'privacy.trackingprotection.enabled': true,
   'velm.layout': 'side', 'velm.side.width': 216, 'velm.side.narrow': false, 'velm.tabs.mark': 'icons', 'velm.language': 'auto', 'velm.engine': 'google', 'velm.motion': true, 'velm.pass': true, 'velm.pet': true, 'velm.pet.wear': 'season', 'velm.pet.place': -1, 'velm.shelf': true, 'velm.live': true, 'velm.google': true, 'velm.ai': true, 'velm.hints': true, 'velm.dark': false,
   // The page is translated by the engine, the card for it is Velm's own.

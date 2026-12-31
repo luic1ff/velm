@@ -100,6 +100,8 @@ function turn() {
   base.setStringPref("engines", FEATURE);
   base.setStringPref("engines.pbmode", FEATURE);
   base.setBoolPref("enabled", on);
+  const all = Services.prefs.getDefaultBranch("privacy.");
+  for (const name of ["query_stripping.enabled", "query_stripping.enabled.pbmode", "globalprivacycontrol.enabled"]) all.setBoolPref(name, on);
 }
 
 export const VelmAds = {

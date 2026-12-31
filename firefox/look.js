@@ -16,6 +16,7 @@ function wav() {
   return b;
 }
 const site = http.createServer((ask, reply) => {
+  ask.url = ask.url.replace(/^http:\/\/[^/]+/, ''); // asked as a proxy
   const page = (title, body) => { reply.setHeader('content-type', 'text/html; charset=utf-8'); reply.end(`<!doctype html><title>${title}</title><style>body{font:18px sans-serif;margin:40px}</style>${body}`); };
   if (ask.url === '/file.bin') { reply.setHeader('content-disposition', `attachment; filename*=UTF-8''%D0%BF%D1%80%D0%BE%D0%B1%D0%B0.bin`); reply.setHeader('content-type', 'application/octet-stream'); reply.end(Buffer.alloc(200000)); }
   else if (ask.url === '/sound.wav') { reply.setHeader('content-type', 'audio/wav'); reply.end(wav()); }
@@ -355,6 +356,33 @@ const site = http.createServer((ask, reply) => {
     await step('в низком окне меню и отзыв прокручиваются, а не обрезаются', async () => {
       const r = await run(`const w = innerWidth, h = innerHeight, out = {}; window.resizeTo(900, 400); await wait(500); for (const k of ['menu', 'feedback']) { cmd('popup', k); await wait(700); const c = $('overlay', '.' + k), b = c.getBoundingClientRect(); out[k] = [b.top >= 0, b.bottom <= innerHeight, c.scrollHeight > c.clientHeight]; cmd('closePopup'); await wait(400); } window.resizeTo(1280, 740); await wait(600); return out`);
       assert.deepEqual(r, { menu: [true, true, true], feedback: [true, true, true] }, JSON.stringify(r));
+    });
+    await step('сайт без https спрашивает, ссылки без меток, тихий колокольчик, окно убирается со страницы', async () => {
+      const net = { 'network.proxy.type': 1, 'network.proxy.http': '127.0.0.1', 'network.proxy.http_port': site.address().port, 'network.proxy.ssl': '127.0.0.1', 'network.proxy.ssl_port': site.address().port, 'network.proxy.allow_hijacking_localhost': true };
+      await run(`for (const [k, v] of Object.entries(args[0])) Services.prefs[typeof v === 'number' ? 'setIntPref' : typeof v === 'boolean' ? 'setBoolPref' : 'setStringPref'](k, v)`, [net]);
+      try {
+        const warned = () => run(`await until(() => gBrowser.selectedBrowser.documentURI?.spec.startsWith('about:httpsonlyerror'), 'вопрос о сайте без https'); await wait(1300)`);
+        await run(`cmd('visit', { url: 'http://old.example/plain', fresh: true })`); await warned(); shot('shell-nohttps');
+        const said = await page('const b = document.querySelector(".velm-box"); return [b.querySelector("h1").textContent, [...b.querySelectorAll("button")].map((x) => x.textContent), [...document.body.children].filter((e) => e !== b && getComputedStyle(e).display !== "none").length]');
+        assert.deepEqual(said, ['Сайт old.example без защиты', ['Назад', 'Всё равно открыть'], 0]);
+        await run(`gBrowser.selectedBrowser.focus(); await wait(200); for (const k of ['Tab', 'Enter']) { const tip = Cc['@mozilla.org/text-input-processor;1'].createInstance(Ci.nsITextInputProcessor), e = new KeyboardEvent('', { key: k, code: k }); tip.beginInputTransactionForTests(window, () => {}); tip.keydown(e); tip.keyup(e); await wait(300); } await until(() => gBrowser.selectedBrowser.documentURI?.spec === 'http://old.example/plain', 'сайт не открылся: ' + gBrowser.selectedBrowser.documentURI.spec.slice(0, 60) + ' ' + gBrowser.selectedBrowser.contentTitle)`);
+        // The marks of followers go from the address, what the site needs stays.
+        await open(home + '/menu'); await page(`const a = document.getElementById('l'); a.href = '${home.replace('127.0.0.1', 'localhost')}/one?utm_source=a&id=7&gclid=b'; a.click()`); await run(`await until(() => url().includes('/one'), 'ссылка')`);
+        assert.match(await run('return url()'), /\/one\?id=7$/);
+        assert.equal(await page('return navigator.globalPrivacyControl'), true);
+        // A request to send notifications waits under the bell.
+        await open(home + '/two');
+        const bell = await run(`const b = gBrowser.selectedBrowser; PopupNotifications.show(b, 'web-notifications', 'x', 'default-notification-icon', { label: 'a', accessKey: 'a', callback() {} }, [], { persistent: true }); await until(() => !$('main', '.url .bell').hidden, 'колокольчик'); const quiet = PopupNotifications.panel.state; $('main', '.url .bell').click(); await until(() => PopupNotifications.panel.state === 'open', 'вопрос по нажатию'); PopupNotifications.getNotification('web-notifications', b).remove(); await until(() => $('main', '.url .bell').hidden, 'колокольчик ушёл'); return quiet`);
+        assert.equal(bell, 'closed');
+        // Taken off by a press, still off after a reload, back when asked.
+        const put = 'document.body.insertAdjacentHTML("beforeend", "<div id=nag style=\\"position:fixed;inset:20% 20% auto;height:200px;background:#fc8\\">Подпишитесь</div>"); document.body.style.overflow = "hidden"';
+        const looks = 'return [getComputedStyle(document.getElementById("nag")).display, getComputedStyle(document.body).overflowY]';
+        await page(put);
+        await run(`cmd('popup', 'guard'); await wait(600); $('overlay', '#pick').click(); await wait(500); const b = gBrowser.selectedBrowser, r = b.getBoundingClientRect(); for (const t of ['mousemove', 'mousedown', 'mouseup']) { window.synthesizeMouseEvent(t, r.x + r.width / 2, r.y + r.height * .3, { button: 0, buttons: t === 'mousedown' ? 1 : 0, clickCount: t === 'mousemove' ? 0 : 1, pressure: 0, inputSource: 1 }, { ignoreRootScrollFrame: true }); await wait(200); } await wait(500)`);
+        assert.equal((await page(looks))[0], 'none');
+        await run(`gBrowser.selectedBrowser.reload(); await wait(1200)`); await page(put); assert.deepEqual(await page(looks), ['none', 'auto']);
+        await run(`cmd('popup', 'guard'); await until(() => !$('overlay', '#unpick').hidden, 'вернуть убранное'); $('overlay', '#unpick').click(); await wait(1200)`); await page(put); assert.equal((await page(looks))[0], 'block');
+      } finally { await run(`for (const k of Object.keys(args[0])) Services.prefs.clearUserPref(k); PopupNotifications.panel.hidePopup(); cmd('closePopup'); await wait(300)`, [net]); }
     });
     await step('страница ошибки', async () => {
       await run(`cmd('visit', { url: 'http://127.0.0.1:9191/' }); await until(() => gBrowser.selectedBrowser.documentURI?.spec.startsWith('about:neterror'), 'страница ошибки'); await wait(900);`); shot('shell-error');

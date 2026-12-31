@@ -27,6 +27,7 @@
 .velm-box .main:hover{background:color-mix(in srgb,var(--accent) 88%,light-dark(#000,#fff))}
 .velm-box button:disabled{opacity:.55}
 .velm-box .velm-more{margin-top:10px;height:32px;padding:0 12px;background:none;color:var(--quiet);font-weight:400;font-size:13px}
+.velm-open-lock{width:52px;height:52px;margin-bottom:8px;fill:none;stroke:var(--accent);stroke-width:1.2;stroke-linejoin:round;stroke-linecap:round}
 /* Rostok sits on the button and mends the wire. His colours are those of the window (pet.js). */
 .velm-seat{position:relative}
 .velm-seat.taken{margin-top:58px}

@@ -83,7 +83,7 @@ if (document.documentElement.getAttribute("windowtype") == "navigator:browser") 
     ChromeUtils.registerWindowActor("VelmWait", {
       parent: { esModuleURI: velm.BASE + "VelmWaitParent.sys.mjs" },
       child: { esModuleURI: velm.BASE + "VelmWaitChild.sys.mjs", events: { DOMContentLoaded: {} } },
-      matches: ["about:neterror?*"], messageManagerGroups: ["browsers"],
+      matches: ["about:neterror?*", "about:httpsonlyerror?*"], messageManagerGroups: ["browsers"],
       safeForUntrustedWebProcess: true, // the page stands in the process of the site; the parent believes only what it sees itself
     });
   } catch (e) { /* another window has done it */ }
@@ -112,6 +112,7 @@ Object.assign(velm, (() => {
     VelmImport: velm.BASE + "VelmImport.sys.mjs",
     VelmPasswords: velm.BASE + "VelmPasswords.sys.mjs",
     VelmCopy: velm.BASE + "VelmCopy.sys.mjs",
+    VelmHide: velm.BASE + "VelmHide.sys.mjs",
     VelmLater: velm.BASE + "VelmLater.sys.mjs",
     SessionStore: "moz-src:///browser/components/sessionstore/SessionStore.sys.mjs",
     SearchService: "moz-src:///toolkit/components/search/SearchService.sys.mjs",
@@ -1180,8 +1181,16 @@ Object.assign(velm, (() => {
     push();
   }
 
+  const BELL = ["PopupNotifications-updateNotShowing", "PopupNotifications-backgroundShow"];
+  const bellNow = () => { const n = window.PopupNotifications?.getNotification("web-notifications", gBrowser.selectedBrowser); return n?.dismissed ? n : null; };
   // The engine's own windows in the clothes of Velm: the questions of sites, and a sheet for both themes of the developer tools.
   function dress() {
+    // A site which wants to send notifications does not stand in the way: a small bell in the field of the address waits until it is pressed.
+    const { PopupNotifications: asks } = window, show = asks.show;
+    asks.show = function (browser, id, text, anchor, main, others, options) { return show.call(this, browser, id, text, anchor, main, others, id == "web-notifications" && get("layout") == "side" && !velm.single ? { ...options, dismissed: true, persistent: false } : options); }; // a persistent one would open by itself after a change of tabs
+    const rung = () => push();
+    for (const topic of BELL) Services.obs.addObserver(rung, topic);
+    window.addEventListener("unload", () => { for (const topic of BELL) Services.obs.removeObserver(rung, topic); }, { once: true });
     // "Not now (T)": a letter that is not in the word is only noise on a button.
     document.getElementById("notification-popup").addEventListener("popupshowing", (event) => {
       if (event.target.id != "notification-popup") return;
@@ -1363,7 +1372,7 @@ Object.assign(velm, (() => {
     const { state: how = 0, secInfo } = browser.securityUI ?? {}, W = Ci.nsIWebProgressListener;
     const secure = !!(how & W.STATE_IS_SECURE) && !(how & (W.STATE_CERT_USER_OVERRIDDEN | W.STATE_LOADED_MIXED_ACTIVE_CONTENT));
     const rights = P.getAllPermissionDetailsForBrowser(browser).filter((p) => p.label && [P.ALLOW, P.BLOCK].includes(p.state)).map((p) => ({ id: p.id, label: p.label, allowed: p.state == P.ALLOW }));
-    return { host: showHost(uri.spec), secure, by: secure ? secInfo?.serverCert?.issuerOrganization || "" : "", rights };
+    return { host: showHost(uri.spec), hidden: secret ? -1 : lazy.VelmHide.count(uri.host), secure, by: secure ? secInfo?.serverCert?.issuerOrganization || "" : "", rights };
   }
 
   function showSoon() { showTimer ||= setTimeout(() => { showTimer = 0; if (popup?.kind == "library" && section == "downloads") showLibrary({ section }); }, 100); }
@@ -1709,6 +1718,11 @@ Object.assign(velm, (() => {
     addon: (id) => runAddon(id),
     addonMenu: (at) => openAddonMenu(at),
     moreAddons: () => { closePopup(); commands.visit({ url: "https://addons.mozilla.org/firefox/extensions/", fresh: true }); },
+    bell: () => { bellNow()?.reshow(); push(); },
+    leaveOpen: (browser) => { const tab = gBrowser.getTabForBrowser(browser); if (!tab) return; if (gBrowser.tabs.length > 1) gBrowser.removeTab(tab); else browser.fixupAndLoadURIString(velm.START, { triggeringPrincipal: Services.scriptSecurityManager.getSystemPrincipal() }); },
+    // Takes a window or a banner off the page, and remembers it for this site.
+    takeOff: () => { closePopup(); gBrowser.selectedBrowser.focus(); try { gBrowser.selectedBrowser.browsingContext.currentWindowGlobal.getActor("Velm").sendAsyncMessage("choose", say("Нажмите на то, что убрать. Esc — отмена")); } catch (e) { console.error("velm: pick", String(e)); } },
+    putBack: async () => { const { selectedBrowser: b } = gBrowser; let host = ""; try { host = b.contentPrincipal.host; } catch { return; } await lazy.VelmHide.drop(host); closePopup(); b.reload(); },
     unallow: (id) => {
       const browser = gBrowser.selectedBrowser;
       if (["camera", "microphone", "screen"].includes(id.split("^")[0])) lazy.webrtcUI.clearPermissionsAndStopSharing([id.split("^")[0]], browser);
@@ -2352,7 +2366,7 @@ Object.assign(velm, (() => {
       private: secret, single: velm.single, video: !!more(tab).video, live, cramped, tight, finding: finding && { text: finding.text, at: finding.at, total: finding.total, n: finding.n }, liveOn: get("live"), voice: voice.able || VelmVoice.own, ownVoice: VelmVoice.own, model: VelmVoice.state,
       language: get("language"), lang: VelmLang.current, version: named, home: popup && ["library", "welcome"].includes(popup.kind) ? VelmHome.main : null, update: VelmUpdate.state, renew: get("renew"), layout, maximized: window.windowState == window.STATE_MAXIMIZED,
       translate: translation(tab), phrase: phrase && { from: phrase.from, to: phrase.to, state: phrase.state, result: phrase.result },
-      shield: get("shield"), spared: spared(), shieldReady: true, feedback: fixedPref("url") ? aboutHere() : "", shieldFailed: false, stopped: popup?.kind == "guard" ? (stopped = countStopped()) : stopped, site: popup?.kind == "guard" ? siteNow() : null, extensions: !!addons().length, addons: popup?.kind == "addons" ? addonsNow() : null,
+      shield: get("shield"), spared: spared(), shieldReady: true, feedback: fixedPref("url") ? aboutHere() : "", shieldFailed: false, bell: !!bellNow(), stopped: popup?.kind == "guard" ? (stopped = countStopped()) : stopped, site: popup?.kind == "guard" ? siteNow() : null, extensions: !!addons().length, addons: popup?.kind == "addons" ? addonsNow() : null,
       active: idOf(tab), panes: panesOf(tab).map(idOf), seam: seamNow(), choice: choosing() && all().filter((t) => canJoin(t) && !isStart(t)).sort((a, b) => b.lastAccessed - a.lastAccessed).map(idOf), canBack: gBrowser.canGoBack, canForward: gBrowser.canGoForward, popup: popup?.kind || null,
       accentLight: secret ? "lavender" : get("accentLight"), accentDark: secret ? "lavender" : get("accentDark"), theme: theme(), engine: get("engine"), ownEngine: VelmAddress.own, ask: !Services.prefs.getBoolPref(PLACE, true), keep: Services.prefs.getIntPref(KEEP, 3) == 3, folder, ownFolder: ownFolder(), keys: keysNow(), usual: ACTS, mix: get("mix"), size: get("size"), themeFrom: hourOf("themeFrom"), themeTo: hourOf("themeTo"), hints: get("hints"), dark: get("dark"), motion: get("motion"), pass: get("pass"), pet: get("pet"), petWear: get("petWear"), petAt: Services.prefs.getIntPref("velm.pet.place", -1), shelfOn: get("shelfOn"), passing: !!more(tab).passing, google: get("google"), ai: get("ai"), favourites: favourites(), quick: quick(), equal: equal(), deaf: popup?.kind == "equal" && equal().some(Boolean) && !!tab.soundPlaying && more(tab).equal === false, sets: { on: setNow(), back: !!before() }, wall: !!Services.prefs.getStringPref(WALL, ""),
       isle: islandAt, corner: cornerOn, ownApps: ownApps().length, field: isStart(tab) ? field : null, compact: isCompact(), islandKey, starred: starred.has(url), trust: trust(tab), marks: marks.slice(0, 8).map((m) => ({ url: m.url, title: m.title, color: colors.get(hostOf(m.url)) || null })),
@@ -2588,6 +2602,12 @@ Object.assign(velm, (() => {
   }
 
   // From the pages (VelmChild).
+  async function picked(browser, host, it) {
+    if (!it || secret) return false;
+    const done = await lazy.VelmHide.add(host, it);
+    if (done && browser == gBrowser.selectedBrowser) tellSaid("Убрано с этого сайта", showHost("https://" + host));
+    return done;
+  }
   function heard(browser, name, value) {
     const tab = gBrowser.getTabForBrowser(browser);
     if (!tab) return;
@@ -2607,10 +2627,10 @@ Object.assign(velm, (() => {
   Object.defineProperty(velm, "popup", { get: () => popup });
   // The words for the page of a site which did not open: it stands in another process and has none of its own.
   const WAIT = ["Ждём ответа от {name}", "Velm попробует ещё раз через {n} с и откроет сайт сам", "Пробуем ещё раз…", "Нет интернета", "Velm откроет сайт сам, как только связь появится", "Сайт {name} не отвечает", "Возможно, он сейчас не работает. Попробуйте позже.",
-    "Сайт {name} не нашёлся", "Проверьте, нет ли в адресе ошибки", "Страница не открылась", "Попробовать сейчас", "Найти в {name}", "Подробности"];
+    "Сайт {name} не нашёлся", "Проверьте, нет ли в адресе ошибки", "Страница не открылась", "Попробовать сейчас", "Найти в {name}", "Подробности", "Сайт {name} без защиты", "Всё, что вы на нём прочитаете и введёте, могут увидеть другие. Не вводите там пароли и номера карт.", "Назад", "Всё равно открыть"];
   const waiting = () => ({ words: Object.fromEntries(WAIT.map((w) => [w, say(w)])), engine: VelmAddress.ENGINES[get("engine")].name, search: VelmAddress.ENGINES[get("engine")].search, pet: get("pet") ? { ...parts.main.win?.VelmPet?.tone, moves: get("motion"), secret } : null });
 
-  return { start, speak, commands, waiting, placeAt, listen, arrived, heard, dragFile, push };
+  return { start, speak, commands, waiting, placeAt, listen, arrived, heard, picked, dragFile, push };
 })());
 
 // As early as possible, so that nothing of the engine starts in another language.
