@@ -1214,7 +1214,7 @@ Object.assign(velm, (() => {
     const el = [...(parts.island.win?.document.querySelectorAll(`[data-cmd=popup][data-value="${kind}"]`) || [])].find((b) => b.offsetWidth && b.checkVisibility({ opacityProperty: true, visibilityProperty: true }));
     if (!el) return null;
     const r = el.getBoundingClientRect(), i = parts.island.el.getBoundingClientRect(), o = parts.overlay.el.getBoundingClientRect();
-    return { x: i.x + r.x + r.width / 2 - o.x - o.width / 2, y: i.y + r.y + r.height / 2 - o.bottom };
+    return { x: i.x + r.x + r.width / 2 - o.x, y: i.y + r.y + r.height / 2 - o.y };
   }
   function closePopup() {
     if (!popup) return;
@@ -1438,12 +1438,13 @@ Object.assign(velm, (() => {
     // The list is read again only when they are really gone, otherwise the old ones would come back into it.
     forget: async ({ url }) => { await lazy.PlacesUtils.history.remove(url); pastGone(); },
     clearLoads: () => { for (const d of loads.list.filter((x) => x.stopped && !(x.canceled && x.hasPartialData))) commands.download({ id: entry(d).id, act: "remove" }); },
-    clearHistory: async () => { await lazy.PlacesUtils.history.clear(); pastGone(); },
+    clearHistory: async () => { await lazy.PlacesUtils.history.clear(); forgetPlaces(); pastGone(); },
     clearSites: () => {
       const P = Services.prompt, sure = P.confirmEx(window, "Velm", say("Удалить cookie и данные всех сайтов?") + "\n" + say("Вы выйдете из аккаунтов на сайтах. История и закладки останутся."),
         P.BUTTON_POS_0 * P.BUTTON_TITLE_IS_STRING + P.BUTTON_POS_1 * P.BUTTON_TITLE_IS_STRING + P.BUTTON_POS_1_DEFAULT, say("Удалить"), say("Отмена"), null, null, {});
       if (sure != 0) return;
       const C = Ci.nsIClearDataService;
+      forgetPlaces();
       Services.clearData.deleteData(C.CLEAR_COOKIES_AND_SITE_DATA | C.CLEAR_ALL_CACHES | C.CLEAR_AUTH_TOKENS | C.CLEAR_AUTH_CACHE, () => { closePopup(); gBrowser.selectedBrowser.reload(); });
     },
     passShow: async (id) => { velm.emit("overlay", "pass", { id, password: await lazy.VelmPasswords.password(window, id, say("Velm покажет сохранённый пароль")) }); },
@@ -1527,6 +1528,8 @@ Object.assign(velm, (() => {
       Services.prefs.setIntPref(KIND, 2);
     },
     openFolder: () => { if (folder) try { new lazy.FileUtils.File(folder).launch(); } catch (e) { console.error("velm: folder", e?.message); } },
+    listenKey: (on) => heardKey(on ? "on" : "off"),
+    snapKey: () => { Services.prefs.clearUserPref(SNAP); heardKey("off"); push(); },
     folderOff: () => { Services.prefs.clearUserPref(KIND); Services.prefs.clearUserPref(FOLDER); },
     wallpaperOff: () => { Services.prefs.clearUserPref(WALL); for (const soft of [false, true]) IOUtils.remove(wallFile(soft), { ignoreAbsent: true }).catch(console.error); },
     preset,
@@ -1553,6 +1556,7 @@ Object.assign(velm, (() => {
     },
     forgetSite: async () => {
       const browser = gBrowser.selectedBrowser, { host } = browser.currentURI;
+      keepPlace(hostOf(urlOf(gBrowser.selectedTab)), "");
       closePopup();
       let base = host;
       try { base = Services.eTLD.getBaseDomainFromHost(host); } catch { /* an address made of numbers */ }
@@ -1562,6 +1566,7 @@ Object.assign(velm, (() => {
     licence: (name) => commands.visit({ url: name == "engine" ? "about:license" : velm.BASE + "licenses.txt", fresh: true }),
     download: ({ id, act }) => actOnLoad(Number(id), act),
     step: (by) => gBrowser.tabContainer.advanceSelectedTab(by > 0 ? 1 : -1, true),
+    carry, drop,
     expand: () => { islandUntil = Date.now() + 2500; watch(); },
     island: ({ key, width, height }) => {
       if (key != islandKey || !(width > 0 && height > 0)) return;
@@ -1757,6 +1762,34 @@ Object.assign(velm, (() => {
     if (layout != "none") panels = layout;
     commands.layout(layout == "none" ? panels : "none");
   }
+  // The key of the snapshot is one's own to choose: "F8", "Ctrl+Alt+KeyS".
+  const SNAP = "velm.snap.key", snapKey = () => Services.prefs.getStringPref(SNAP, "") || "F8";
+  const chordOf = (e) => [e.ctrlKey && "Ctrl", e.altKey && "Alt", e.shiftKey && "Shift", e.code].filter(Boolean).join("+");
+  const setOf = ({ ctrlKey: ctrl, altKey: alt, shiftKey: shift }) => KEYS[ctrl && !alt ? (shift ? "ctrlShift" : "ctrl") : alt && !ctrl && !shift ? "alt" : !ctrl && !alt ? (shift ? "shift" : "plain") : ""];
+  // Taken by Velm, by the engine (its own list of keys, extensions are there too), by every text field or by Windows.
+  function takenKey(e) {
+    if (setOf(e)?.[e.code] || /^(Ctrl\+(Key[ACVXYZ]|Insert|Digit\d)|Ctrl\+Shift\+Key[VZ]|Shift\+Insert|Alt\+F4)$/.test(chordOf(e))) return true;
+    return [...document.querySelectorAll("key")].some((k) => {
+      const how = k.getAttribute("modifiers") || "", code = k.getAttribute("keycode"), key = k.getAttribute("key")?.toLowerCase();
+      if (k.id == "key_screenshot" || k.getAttribute("disabled") == "true" || /accel|control/.test(how) != e.ctrlKey || how.includes("alt") != e.altKey || how.includes("shift") != e.shiftKey) return false;
+      return code ? code == "VK_" + e.code.toUpperCase() : !!key && (key == e.key.toLowerCase() || "key" + key == e.code.toLowerCase());
+    });
+  }
+  let listening = false;
+  const heardKey = (how, name = "") => { listening = how != "done" && how != "off"; velm.emit("overlay", "heardKey", { how, name }); };
+  function hearKey(e) {
+    if (e.code == "Tab") return heardKey("off"); // on to the next button, as always
+    e.preventDefault();
+    e.stopImmediatePropagation();
+    if (e.repeat || /^(Control|Shift|Alt|Meta|OS)/.test(e.code)) return;
+    if (e.code == "Escape") return heardKey("off");
+    const name = chordOf(e), plain = !e.ctrlKey && !e.altKey && !/^F\d+$/.test(e.code);
+    if (plain || e.getModifierState("AltGraph")) return heardKey("plain");
+    if (e.metaKey || !/^(Key[A-Z]|Digit\d|F\d+|Backquote|Minus|Equal|Bracket(Left|Right)|Backslash|Semicolon|Quote|Comma|Period|Slash|Insert|Pause|ScrollLock)$/.test(e.code) || takenKey(e)) return heardKey("taken", name);
+    Services.prefs.setStringPref(SNAP, name);
+    heardKey("done", name);
+    push();
+  }
   const KEYS = {
     ctrl: {
       F10: () => commands.fold(),
@@ -1771,7 +1804,7 @@ Object.assign(velm, (() => {
   // Shortcuts of the engine which lead to its hidden sidebar or its own windows. A site still gets them first: Ctrl+B and Ctrl+I are bold and italic in editors.
   const ENGINE_KEYS = {
     viewBookmarksSidebarKb: () => openPopup("library", "bookmarks"), viewBookmarksToolbarKb: () => openPopup("library", "bookmarks"), showAllHistoryKb: () => openPopup("library", "history"),
-    key_screenshot: () => openPopup("snap"), key_viewInfo: () => openPopup("guard"), key_search: () => openPopup("palette"), key_search2: () => openPopup("palette"), key_searchTabs: () => openPopup("tabs"),
+    key_screenshot: () => {}, key_viewInfo: () => openPopup("guard"), key_search: () => openPopup("palette"), key_search2: () => openPopup("palette"), key_searchTabs: () => openPopup("tabs"),
     viewGenaiChatSidebarKb: () => {}, viewOpenTabsSidebarKb: () => {}, toggleSidebarKb: () => {},
   };
   function engineKeys() {
@@ -1815,9 +1848,14 @@ Object.assign(velm, (() => {
     } catch { return ""; } // empty, or a picture
   };
   function onKey(event) {
+    if (carrying && event.code == "Escape") { event.preventDefault(); event.stopImmediatePropagation(); velm.emit("island", "dropped"); return drop(false); }
+    if (listening && popup?.kind == "library") return hearKey(event);
+    listening = false;
     if (event.defaultPrevented || event.isReplyEventFromRemoteContent || event.getModifierState("AltGraph") || event.metaKey || document.fullscreenElement) return;
     const { ctrlKey: ctrl, shiftKey: shift, altKey: alt, code } = event;
-    let run = KEYS[ctrl && !alt ? (shift ? "ctrlShift" : "ctrl") : alt && !ctrl && !shift ? "alt" : !ctrl && !alt ? (shift ? "shift" : "plain") : ""]?.[code];
+    let run = setOf(event)?.[code];
+    // In the tools for developers F8 goes on from a stop.
+    if (chordOf(event) == snapKey() && !isStart(gBrowser.selectedTab) && !document.activeElement?.className.includes?.("devtools")) run = () => openPopup("snap");
     if (code == "Escape" && !ctrl && !alt) run = popup ? () => parts.overlay.win.velmEscape?.() || closePopup() : finding ? () => closeFind() : isChoosing(gBrowser.selectedTab) ? commands.unchoose : null;
     // On a new tab one can just start typing.
     if (!run && !popup && !naming && !finding && !ctrl && !alt && event.key.length == 1 && event.key != " " && isStart(gBrowser.selectedTab) && !panelOpen()) run = () => openPopup("palette", "", event.key);
@@ -1836,14 +1874,130 @@ Object.assign(velm, (() => {
   // ---- the island and the window buttons
   let islandBox = null, lastBox = null, roomy = { w: 0, h: 0 }, islandKey = "", islandUntil = 0, cornerUntil = 0, near = false, cornerOn = false, watching = 0, placed = "", cursor = null, dwell = 0;
   // The island is small and grows only under the cursor: not from scrolling, a new page or an opened card.
-  const isCompact = () => !near && !finding;
+  // ---- the place of the island. By itself it stands over the bar at the bottom of a site; carried to another place with the mouse, it is remembered for that site.
+  const PLACES = "velm.island.places", KNOWN = /^(-1|0|1)(up|down)$/;
+  let places = null, moved = null, islandAt = { x: 0, up: false, lift: 0 }, barClock = 0, barSoon = 0;
+  const readPlaces = () => { if (!places) { let kept = {}; try { kept = JSON.parse(Services.prefs.getStringPref(PLACES, "{}")); } catch { /* spoiled: as if nothing was moved */ } places = new Map(Object.entries(kept).filter(([, p]) => KNOWN.test(p))); } return places; };
+  function keepPlace(host, place) {
+    readPlaces().delete(host);
+    if (place) places.set(host, place);
+    if (!secret) Services.prefs.setStringPref(PLACES, JSON.stringify(Object.fromEntries([...places].slice(-300))));
+  }
+  const forgetPlaces = () => { places = null; Services.prefs.clearUserPref(PLACES); push(); }; // it is a list of visited sites too: it goes with the history
+  if (!window.velmPlacesSeen) { window.velmPlacesSeen = true; const seen = { observe: () => { if (!secret) places = null; } }; Services.prefs.addObserver(PLACES, seen); window.addEventListener("unload", () => Services.prefs.removeObserver(PLACES, seen), { once: true }); } // another window has moved it
+  const ground = (tab) => more(panesOf(tab)[0]); // two screens have one island, so also one memory of bars
+  function islandPlace() {
+    const tab = gBrowser.selectedTab, none = get("layout") == "none", host = hostOf(urlOf(tab)), own = none && host && KNOWN.exec(readPlaces().get(host) || "");
+    const x = own ? Number(own[1]) : 0, up = own?.[2] == "up", bar = panesOf(tab).every(isStart) ? 0 : ground(tab).bars?.[x] || 0;
+    return { x, up, lift: up ? 0 : Math.max(0, bar - 10) };
+  }
+  // Where the middle of the island is in the window for each of the three places in a row.
+  const middleOf = (x, up) => (x < 0 ? 91 : x > 0 ? window.innerWidth - 91 - (up ? 118 : 0) : window.innerWidth / 2);
+  async function measureBars(tab, spots) {
+    const found = {};
+    for (const x of spots) found[x] = 0;
+    await Promise.all(panesOf(tab).map(async (pane) => {
+      const browser = pane.linkedBrowser, actor = /^https?:/.test(urlOf(pane)) && browser?.browsingContext?.currentWindowGlobal?.getActor("Velm");
+      if (!actor) return;
+      const r = browser.getBoundingClientRect(), zoom = browser.fullZoom || 1, here = spots.filter((x) => middleOf(x) > r.left - 70 && middleOf(x) < r.right + 70); // on two screens it stands over both
+      const heights = here.length ? await actor.sendQuery("bars", here.map((x) => (middleOf(x) - r.left) / zoom)) : [];
+      here.forEach((x, i) => { if (heights[i] > 0) found[x] = Math.max(found[x], window.innerHeight - r.bottom + heights[i] * zoom); });
+    }));
+    return found;
+  }
+  // A few points of the page are asked, and only while the island is over it and somebody is here.
+  async function checkBars(why = "") {
+    clearTimeout(barClock);
+    const tab = gBrowser.selectedTab;
+    if (window.closed || !velm.started || !islandWanted() || carrying) return;
+    barClock = setTimeout(checkBars, 3000, "clock");
+    if (panesOf(tab).every(isStart) || popup || document.hidden || why == "clock" && (Services.focus.activeWindow != window || idleFor() > 60000)) return;
+    const found = await measureBars(tab, [islandPlace().x]).catch(() => null), it = ground(tab);
+    if (!found || window.closed || tab != gBrowser.selectedTab || carrying) return;
+    const [[x, high]] = Object.entries(found), was = it.bars?.[x] || 0;
+    if (Math.abs(high - was) < 2) { it.bars ||= found; return; }
+    // Up at once; down only when it is still so a moment later: some sites draw their bar anew.
+    if (high < was && why != "sure") { clearTimeout(barClock); barClock = setTimeout(checkBars, 450, "sure"); return; }
+    it.bars = { ...it.bars, ...found };
+    push();
+  }
+  const idleFor = () => { try { return Cc["@mozilla.org/widget/useridleservice;1"].getService(Ci.nsIUserIdleService).idleTime; } catch { return 0; } };
+  function barsSoon(after = 300) { clearTimeout(barSoon); barSoon = setTimeout(checkBars, after); }
+  // The capsule as it is seen in the window.
+  function capsule() {
+    const el = parts.island.win?.document.querySelector(".island"), f = parts.island.el.getBoundingClientRect(), r = el && !el.hidden && el.getBoundingClientRect();
+    return r?.width ? { x: f.x + r.x + r.width / 2, y: f.y + r.y + r.height / 2, w: r.width, h: r.height } : { x: f.x + f.width / 2, y: f.bottom - 34, w: 0, h: 0 };
+  }
+  let hopping = null, carrying = null, restUntil = 0;
+  // From where it was seen to its new place.
+  function hop(was) {
+    const { el } = parts.island;
+    hopping?.cancel();
+    hopping = null;
+    el.style.transform = "";
+    if (!get("motion") || quiet.matches) return;
+    const now = capsule(), dx = was.x - now.x, dy = was.y - now.y;
+    if (Math.hypot(dx, dy) < 2) return;
+    hopping = velm.steady(window, el.animate([{ transform: `translate(${dx}px,${dy}px)` }, { transform: "none" }], { duration: 520, easing: getComputedStyle(document.documentElement).getPropertyValue("--velm-spring") }));
+    hopping.onfinish = () => { hopping = null; };
+  }
+  // Carried by the mouse: the frame follows the cursor, six places are shown, the nearest one takes it.
+  const slotBox = (slot) => ({ x: middleOf(slot.x, slot.up), y: slot.up ? 34 : window.innerHeight - 34 - Math.max(0, (carrying.bars[slot.x] || 0) - 10) });
+  function placeSlots() {
+    for (const slot of carrying.slots) { const { x, y } = slotBox(slot); slot.el.style.translate = `${x - 75}px ${y - 17}px`; }
+  }
+  function carry({ x, y }) {
+    const host = hostOf(urlOf(gBrowser.selectedTab));
+    if (get("layout") != "none" || !host || isStart(gBrowser.selectedTab) || finding) return;
+    if (!carrying) {
+      const box = document.createElementNS(HTML, "div"), was = capsule();
+      box.id = "velm-slots";
+      carrying = { host, tab: gBrowser.selectedTab, from: { x, y }, was, bars: { ...ground(gBrowser.selectedTab).bars }, box, slots: [] };
+      hopping?.cancel();
+      hopping = null;
+      for (const up of [true, false]) for (const at of [-1, 0, 1]) { const el = document.createElementNS(HTML, "i"); box.append(el); carrying.slots.push({ x: at, up, el }); }
+      placeSlots();
+      document.body.append(box);
+      box.getBoundingClientRect();
+      box.toggleAttribute("shown", true);
+      const mine = carrying;
+      measureBars(mine.tab, [-1, 0, 1]).then((bars) => { if (carrying == mine) { mine.bars = bars; ground(mine.tab).bars = bars; placeSlots(); } }).catch(() => {});
+      // In the hand it is small and grows from its own middle, wherever it was taken from.
+      islandAt = { x: 0, up: false, lift: 0 };
+      pushNow();
+      const now = capsule();
+      carrying.shift = { x: was.x - now.x, y: was.y - now.y };
+      carrying.hold = { x: x - window.mozInnerScreenX - was.x, y: y - window.mozInnerScreenY - was.y };
+    }
+    // It was large and is small now: over the first steps its middle comes under the cursor.
+    const { from, was, shift, hold } = carrying, k = Math.min(1, Math.hypot(x - from.x, y - from.y) / 60), dx = x - from.x + hold.x * k, dy = y - from.y + hold.y * k, cx = was.x + dx, cy = was.y + dy;
+    parts.island.el.style.transform = `translate(${dx + shift.x}px,${dy + shift.y}px)`;
+    let best = null, least = 1 / 0;
+    for (const slot of carrying.slots) { const b = slotBox(slot), d = Math.hypot(b.x - cx, b.y - cy); if (d < least) { least = d; best = slot; } }
+    if (carrying.at != best) { carrying.at?.el.removeAttribute("at"); best.el.setAttribute("at", ""); carrying.at = best; }
+  }
+  function drop(kept) {
+    if (!carrying) return;
+    const { box, at, host, tab } = carrying, was = capsule();
+    carrying = null;
+    box.removeAttribute("shown");
+    setTimeout(() => box.remove(), 220);
+    if (kept && at && tab == gBrowser.selectedTab) keepPlace(host, at.x || at.up ? at.x + (at.up ? "up" : "down") : ""); // in the middle below it finds its height by itself, as before
+    moved = was;
+    near = false; // it flies small, and opens again when the cursor moves over it later
+    islandUntil = 0;
+    restUntil = Date.now() + 700;
+    pushNow();
+    barsSoon(700);
+  }
+  const isCompact = () => !!carrying || (!near && !finding);
   // The capsule itself, not the clear frame around it and not the drops beside it; below it down to the edge of the window.
   function overIsland() {
-    if (!cursor || cursor.y < window.innerHeight - 120) return false;
+    if (!cursor || (!islandAt.up && cursor.y < window.innerHeight - 120 - islandAt.lift)) return false;
     const el = parts.island.win?.document.querySelector(".island");
     if (!el || el.hidden) return false;
     const f = parts.island.el.getBoundingClientRect(), r = el.getBoundingClientRect();
-    return cursor.x >= f.x + r.x - 6 && cursor.x <= f.x + r.right + 6 && cursor.y >= f.y + r.y - 6;
+    return cursor.x >= f.x + r.x - 6 && cursor.x <= f.x + r.right + 6 && cursor.y >= f.y + r.y - 6 && (!islandAt.up && !islandAt.lift || cursor.y <= f.y + r.bottom + 6);
   }
   const islandWanted = () => get("layout") == "none" || !!finding || live.length > 0;
   // No longer needed: its place is kept until it has gone down, whoever notices it first.
@@ -1866,14 +2020,16 @@ Object.assign(velm, (() => {
     // While it is seen the view itself never gets smaller, only the part of it which is not cut off: with a new size it was drawn for one frame in its old place, and the island jumped.
     const wide = was && shown ? Math.min(Math.max(w, roomy.w), width - 16 - ((width - 16 - w) % 2)) : w, tall = Math.max(h, 74, was && shown ? roomy.h : 0);
     roomy = { w: wide, h: tall };
-    const next = [w, h, wide, tall, shown].join();
+    const { x, up, lift } = islandAt, next = [w, h, wide, tall, shown, x, up, lift].join();
     if (next == placed) return;
     placed = next;
     el.style.width = wide + "px";
     el.style.height = tall + "px";
-    el.style.clipPath = wide == w && tall == h ? "" : `inset(${tall - h}px ${(wide - w) / 2}px 0)`;
+    const spare = wide - w, rest = tall - h;
+    el.style.clipPath = !spare && !rest || carrying ? "" : `inset(${up ? 0 : rest}px ${x < 0 ? spare : x > 0 ? 0 : spare / 2}px ${up ? rest : 0}px ${x < 0 ? 0 : x > 0 ? spare : spare / 2}px)`;
+    Object.assign(el.style, { top: up ? "0" : "", bottom: up ? "auto" : lift + "px", marginLeft: x < 0 ? "0" : "", marginRight: x > 0 ? (up ? "118px" : "0") : "" });
     el.toggleAttribute("shown", shown);
-    if (shown && !was) velm.emit("island", "shown");
+    if (shown && !was) { velm.emit("island", "shown"); barsSoon(50); }
   }
   // ---- the panel of tabs at the side
   const WIDTH = 216, sideWidth = () => Math.max(180, Math.min(360, Services.prefs.getIntPref("velm.side.width", WIDTH)));
@@ -1884,7 +2040,7 @@ Object.assign(velm, (() => {
     const now = Date.now();
     cursor = { x, y };
     // Passing over it on the way elsewhere, or with a button held, does not open it.
-    if (overIsland()) { if (near) islandUntil = Math.max(islandUntil, now + 350); else if (!buttons) dwell ||= setTimeout(() => { dwell = 0; if (overIsland()) { islandUntil = Math.max(islandUntil, Date.now() + 350); watch(); } }, 60); }
+    if (now > restUntil && !carrying && overIsland()) { if (near) islandUntil = Math.max(islandUntil, now + 350); else if (!buttons) dwell ||= setTimeout(() => { dwell = 0; if (overIsland()) { islandUntil = Math.max(islandUntil, Date.now() + 350); watch(); } }, 60); }
     if (y <= STRIP || (y < 38 && x > window.innerWidth - 64) || (cornerOn && y < 50 && x > window.innerWidth - 160)) cornerUntil = now + 400;
     watch();
   }
@@ -1894,7 +2050,7 @@ Object.assign(velm, (() => {
     clearTimeout(watching);
     if (near || cornerOn) watching = setTimeout(() => {
       // Resting on the island keeps it open: no new movement comes then.
-      if (overIsland()) islandUntil = Math.max(islandUntil, Date.now() + 300);
+      if (!carrying && Date.now() > restUntil && overIsland()) islandUntil = Math.max(islandUntil, Date.now() + 300);
       if (parts.corner.el.matches(":hover")) cornerUntil = Date.now() + 300;
       watch();
     }, 120);
@@ -1963,6 +2119,10 @@ Object.assign(velm, (() => {
     const tight = window.innerWidth < 396 + quick().length * 36 + live.length * 60; // no room for the quick buttons
     const key = [idOf(tab), hostOf(urlOf(tab)), trust(tab), isCompact(), cramped, tight, quick().join("+"), gBrowser.canGoForward, finding?.n, layout, ...live.map((i) => [i.kind, i.id, i.title, i.state, i.paused, i.ringing, i.brief])].join();
     if (key != islandKey) { islandKey = key; islandBox = null; }
+    // Another place: it flies there from where it is seen, when everything has been told of it (below).
+    const at = carrying ? islandAt : islandPlace(), seen = parts.island.ready && parts.island.el.hasAttribute("shown") && !carrying && (moved || at.x != islandAt.x || at.up != islandAt.up || at.lift != islandAt.lift) ? moved || capsule() : null;
+    moved = null;
+    islandAt = at;
     placeIsland();
     const root = document.documentElement;
     if (root.getAttribute("velm-layout") != layout) root.setAttribute("velm-layout", layout);
@@ -1979,8 +2139,8 @@ Object.assign(velm, (() => {
       translate: translation(tab), phrase: phrase && { from: phrase.from, to: phrase.to, state: phrase.state, result: phrase.result },
       shield: get("shield"), spared: spared(), shieldReady: true, feedback: fixedPref("url") ? aboutHere() : "", shieldFailed: false, stopped: popup?.kind == "guard" ? (stopped = countStopped()) : stopped, site: popup?.kind == "guard" ? siteNow() : null, extensions: !!addons().length, addons: popup?.kind == "addons" ? addonsNow() : null,
       active: idOf(tab), panes: panesOf(tab).map(idOf), seam: seamNow(), choice: choosing() && all().filter((t) => canJoin(t) && !isStart(t)).sort((a, b) => b.lastAccessed - a.lastAccessed).map(idOf), canBack: gBrowser.canGoBack, canForward: gBrowser.canGoForward, popup: popup?.kind || null,
-      accentLight: secret ? "lavender" : get("accentLight"), accentDark: secret ? "lavender" : get("accentDark"), theme: theme(), engine: get("engine"), ask: !Services.prefs.getBoolPref(PLACE, true), keep: Services.prefs.getIntPref(KEEP, 3) == 3, folder, ownFolder: ownFolder(), hints: get("hints"), dark: get("dark"), motion: get("motion"), pass: get("pass"), pet: get("pet"), petWear: get("petWear"), petAt: Services.prefs.getIntPref("velm.pet.place", -1), shelfOn: get("shelfOn"), passing: !!more(tab).passing, google: get("google"), ai: get("ai"), favourites: favourites(), quick: quick(), equal: equal(), deaf: popup?.kind == "equal" && equal().some(Boolean) && !!tab.soundPlaying && more(tab).equal === false, sets: { on: setNow(), back: !!before() }, wall: !!Services.prefs.getStringPref(WALL, ""),
-      corner: cornerOn, ownApps: ownApps().length, field: isStart(tab) ? field : null, compact: isCompact(), islandKey, starred: starred.has(url), trust: trust(tab), marks: marks.slice(0, 8).map((m) => ({ url: m.url, title: m.title, color: colors.get(hostOf(m.url)) || null })),
+      accentLight: secret ? "lavender" : get("accentLight"), accentDark: secret ? "lavender" : get("accentDark"), theme: theme(), engine: get("engine"), ask: !Services.prefs.getBoolPref(PLACE, true), keep: Services.prefs.getIntPref(KEEP, 3) == 3, folder, ownFolder: ownFolder(), snapKey: snapKey(), hints: get("hints"), dark: get("dark"), motion: get("motion"), pass: get("pass"), pet: get("pet"), petWear: get("petWear"), petAt: Services.prefs.getIntPref("velm.pet.place", -1), shelfOn: get("shelfOn"), passing: !!more(tab).passing, google: get("google"), ai: get("ai"), favourites: favourites(), quick: quick(), equal: equal(), deaf: popup?.kind == "equal" && equal().some(Boolean) && !!tab.soundPlaying && more(tab).equal === false, sets: { on: setNow(), back: !!before() }, wall: !!Services.prefs.getStringPref(WALL, ""),
+      isle: islandAt, corner: cornerOn, ownApps: ownApps().length, field: isStart(tab) ? field : null, compact: isCompact(), islandKey, starred: starred.has(url), trust: trust(tab), marks: marks.slice(0, 8).map((m) => ({ url: m.url, title: m.title, color: colors.get(hostOf(m.url)) || null })),
       downloads: { shown: loads.fresh, done: loads.done, progress: progress() }, tabs: all().map(describe), groups: groupsNow(), shelf: secret ? 0 : VelmLater.version,
     };
     const text = JSON.stringify(state);
@@ -1992,6 +2152,7 @@ Object.assign(velm, (() => {
       it.sent = text;
       velm.emit(name, "state", state);
     }
+    if (seen) hop(seen);
   }
 
   // Windows draws its own three buttons under the glass, and they show through beside ours. Without a system menu a window has none of them.
@@ -2106,7 +2267,7 @@ Object.assign(velm, (() => {
       setTimeout(() => { for (const tab of gBrowser.tabs) if (more(tab).choosing && tab.splitview && !tab.splitview.hasActiveTab && !tab.closing && isStart(tab)) gBrowser.removeTab(tab, { animate: false }); });
        if (finding && finding.tab != gBrowser.selectedTab) closeFind(false);
       if (["palette", "guard", "translate", "snap", "addons"].includes(popup?.kind)) closePopup(); // they are about the page which was in front
-      translateItself(gBrowser.selectedTab); push(); });
+      translateItself(gBrowser.selectedTab); drop(false); push(); barsSoon(120); });
     tabContainer.addEventListener("TabAttrModified", ({ target, detail }) => {
       if (detail.changed.includes("image") && !(more(target).renames > 5)) favicon(target);
       if (detail.changed.some((c) => c == "soundplaying" || c == "muted")) listenTo(target);
@@ -2124,7 +2285,7 @@ Object.assign(velm, (() => {
         const W = Ci.nsIWebProgressListener, tab = progress_.isTopLevel && flags & W.STATE_IS_NETWORK && gBrowser.getTabForBrowser(browser);
         if (!tab) return;
         if (flags & W.STATE_START) leaving(tab, progress_);
-        else if (flags & W.STATE_STOP) ended(tab);
+        else if (flags & W.STATE_STOP) { ended(tab); if (tab == gBrowser.selectedTab) barsSoon(400); }
       },
       onLocationChange(browser, progress_, request, location, flags) {
         if (!progress_.isTopLevel) return;
@@ -2187,6 +2348,8 @@ Object.assign(velm, (() => {
     });
     Object.defineProperty(window, "SelectTranslationsPanel", { value: forPhrase, configurable: true });
     if (!secret) { Services.obs.addObserver(laterChanged, VelmLater.TOPIC); VelmLater.load(); }
+    // Bars come and go with scrolling, a click or a key (a player opens with the first song).
+    for (const name of ["wheel", "mouseup", "keyup", "resize"]) window.addEventListener(name, () => { if (islandWanted()) barsSoon(name == "wheel" ? 200 : 350); }, { passive: true, capture: true });
     window.addEventListener("activate", () => { if (popup) push(); }); // back from the settings of Windows
     window.openLocation = editAddress; // other code of the browser asks for the address too
     soon();

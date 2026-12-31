@@ -21,6 +21,10 @@ const site = http.createServer((ask, reply) => {
   else if (ask.url === '/sound.wav') { reply.setHeader('content-type', 'audio/wav'); reply.end(wav()); }
   else if (ask.url === '/music') page('Песня', '<audio id=a src=/sound.wav loop></audio>');
   else if (ask.url === '/long') page('Длинная', '<h1>Длинная страница</h1>' + '<p>слово и ещё слово</p>'.repeat(200));
+  // Bars at the bottom: a player which is held there, a chat which does not scroll itself, a long page with links at its end, a held picture behind everything.
+  else if (ask.url === '/player') page('Плеер', '<h1>Музыка</h1>' + '<p>слово и ещё слово</p>'.repeat(200) + '<div style="position:fixed;left:0;right:0;bottom:0;height:70px;background:#222;color:#fff"><button>Играть</button> Моя песня</div>');
+  else if (ask.url === '/chat') page('Чат', '<style>body{margin:0;height:100vh;display:flex;flex-direction:column}main{flex:1;overflow:auto}</style><main>' + '<p>привет</p>'.repeat(100) + '</main><footer style="flex:none;height:56px;background:#ddd"><textarea style="width:90%;height:30px"></textarea></footer>');
+  else if (ask.url === '/plain') page('Обычная', '<div style="position:fixed;inset:0;z-index:-1;background:#eef"></div>' + '<p><a href=/one>слово и ещё слово</a></p>'.repeat(200));
   else if (ask.url === '/english') page('Bread', '<p>' + 'Bread is a baked food made from water, flour and often yeast. People all over the world have eaten it for thousands of years. '.repeat(6) + '</p>');
   else if (ask.url.startsWith('/slow')) setTimeout(() => page('Медленная', '<h1>Наконец-то</h1>'), 900);
   else if (ask.url === '/restless') page('n 0', '<link rel=icon href=data:,><canvas width=32 height=32></canvas><script>let n=0;const c=document.querySelector("canvas"),g=c.getContext("2d"),l=document.querySelector("link");setInterval(()=>{document.title="n "+ ++n;g.fillStyle="hsl("+n*7+" 80% 50%)";g.fillRect(0,0,32,32);g.fillText(n,2,20);l.remove();l.href=c.toDataURL();document.head.append(l)},60)</script>');
@@ -899,18 +903,57 @@ const site = http.createServer((ask, reply) => {
       for (const name of ['x-velm-ru', 'x-velm-uk', 'x-velm-en']) assert.ok(r.had.includes(name) && r.used.includes(name), name + ': ' + r.had + ' / ' + r.used);
       assert.equal(r.bad.join(), 'false,true,false,true,false,true');
     });
+    await step('островок встаёт над панелью сайта, переносится мышью и помнит место сайта', async () => {
+      const other = home.replace('127.0.0.1', 'localhost');
+      const TOOLS = `const el = velm.parts.island.el, f = () => el.getBoundingClientRect(), cap = () => { const r = $('island', '.island').getBoundingClientRect(), b = f(); return { x: Math.round(b.x + r.x + r.width / 2), low: Math.round(innerHeight - b.y - r.bottom), top: Math.round(b.y + r.y), w: Math.round(r.width) }; };
+        const m = (t, x, y, on = 0) => window.synthesizeMouseEvent(t, x, y, { button: 0, buttons: on, clickCount: t === 'mousemove' ? 0 : 1, inputSource: 1 }, { ignoreRootScrollFrame: true });
+        const mid = () => { const c = cap(), b = f(), r = $('island', '.island').getBoundingClientRect(); return [c.x, Math.round(b.y + r.y + r.height / 2)]; };
+        const take = async (x, y, up = true) => { const [a, b] = mid(); m('mousemove', a, b); await wait(500); const [c, d] = mid(); m('mousedown', c, d, 1); for (let i = 1; i <= 12; i++) { m('mousemove', c + (x - c) * i / 12, d + (y - d) * i / 12, 1); await wait(16); } await wait(250); if (up) { m('mouseup', x, y); await wait(60); m('mousemove', innerWidth / 2, innerHeight / 2); await wait(1300); } };
+        const calm = async () => { m('mousemove', innerWidth / 2, innerHeight / 2); await wait(900); }, W = innerWidth, H = innerHeight, saved = () => Services.prefs.getStringPref('velm.island.places', '');`;
+      await run(`Services.prefs.clearUserPref('velm.island.places'); cmd('layout', 'none'); await wait(500)`);
+      const lows = {};
+      for (const name of ['plain', 'player', 'chat', 'plain']) { await open(home + '/' + name); lows[name] = await run(TOOLS + 'await calm(); await wait(1200); return cap().low'); }
+      assert.deepEqual(lows, { plain: 20, player: 88, chat: 74 }, JSON.stringify(lows));
+      await open(home + '/player');
+      const r = await run(TOOLS + `const out = {}; await calm(); await wait(1200); shotReady = true;
+        cmd('popup', 'menu'); await wait(700); const over = (sel) => { const r = $('overlay', sel).getBoundingClientRect(), c = cap(); return [Math.round(innerHeight - r.bottom - c.low - c.top * 0) , r.top >= 0]; }; out.menu = Math.round(innerHeight - $('overlay', '.menu').getBoundingClientRect().bottom); cmd('closePopup'); await wait(500);
+        await take(100, 60); out.left = cap(); out.pref = saved(); out.opened = velm.popup?.kind || ''; out.slots = !!document.getElementById('velm-slots');
+        cmd('popup', 'menu'); await wait(700); { const r = $('overlay', '.menu').getBoundingClientRect(); out.menuUp = [Math.round(r.x), Math.round(r.y)]; } cmd('closePopup'); await wait(500);
+        cmd('popup', 'palette'); await wait(800); { const r = $('overlay', '.palette').getBoundingClientRect(); out.search = [Math.round(r.x), Math.round(r.y)]; } cmd('closePopup'); await wait(500);
+        await take(W - 100, H - 60, false); key('', 'Escape', {}, 'Escape'); await wait(700); m('mouseup', W - 100, H - 60); await calm(); out.esc = [cap().x === out.left.x, saved() === out.pref, el.style.transform]; return out;`.replace('shotReady = true;', ''));
+      const there = await (async () => { await open(other + '/player'); return run(TOOLS + 'await calm(); await wait(1200); return cap()'); })();
+      await open(home + '/player');
+      const back = await run(TOOLS + `const out = {}; await calm(); await wait(1200); out.kept = cap(); await take(W - 100, H - 100); out.right = cap(); out.gap = Math.round(W - f().x - $('island', '.island').getBoundingClientRect().right); await take(W / 2, H - 100); out.home = cap(); out.pref = saved(); m('mousemove', ...mid()); await wait(500); const b = $('island', '.island [data-value=menu]').getBoundingClientRect(), p = f(); m('mousemove', p.x + b.x + b.width / 2, p.y + b.y + b.height / 2); m('mousedown', p.x + b.x + b.width / 2, p.y + b.y + b.height / 2, 1); m('mousemove', p.x + b.x + b.width / 2 + 3, p.y + b.y + b.height / 2, 1); m('mouseup', p.x + b.x + b.width / 2 + 3, p.y + b.y + b.height / 2); await wait(600); out.pressed = velm.popup?.kind || ''; cmd('closePopup'); await wait(400); await calm(); cmd('layout', 'side'); await wait(500); out.W = W; return out`);
+      const all = JSON.stringify({ r, there, back });
+      assert.equal(r.menu, 146, all); assert.deepEqual([r.left.top, r.pref, r.opened, r.slots], [14, JSON.stringify({ [new URL(home).host]: '-1up' }), '', false], all); assert.ok(r.left.x < 120, all);
+      assert.deepEqual([r.menuUp, r.search, r.esc], [[16, 70], [16, 14], [true, true, '']], all);
+      assert.equal(there.low, 88, all); assert.ok(Math.abs(there.x - back.W / 2) < 2, all);
+      assert.deepEqual([back.kept.top, back.kept.x], [r.left.top, r.left.x], all); assert.deepEqual([back.right.low, back.gap], [88, 16], all);
+      assert.deepEqual([back.home.low, back.pref, back.pressed], [88, '{}', 'menu'], all); assert.ok(Math.abs(back.home.x - back.W / 2) < 2, all);
+    });
+    await step('своя клавиша для снимка: занятую и простую не берёт, новая работает, обычная возвращается', async () => {
+      await open(home + '/long');
+      const r = await run(`const out = {}, said = () => $('overlay', '#snap-key small').textContent, snap = () => part('overlay').body.classList.contains('show-snap'), pref = () => Services.prefs.getStringPref('velm.snap.key', '');
+        cmd('popup', 'library:settings/velm'); await wait(700); const own = $('overlay', '#snap-own'), press = async (...k) => { key('overlay', ...k); await wait(120); }; own.focus(); own.click(); await wait(100); out.asks = said();
+        await press('KeyA', {}, 'a'); out.plain = said(); await press('KeyT', { ctrlKey: true }, 't'); out.velm = said(); await press('KeyU', { ctrlKey: true }, 'u'); out.engine = said(); await press('F12', {}, 'F12'); out.f12 = said(); out.still = pref();
+        await press('Escape', {}, 'Escape'); out.cancel = [said(), pref(), !!velm.popup]; own.click(); await wait(100); await press('KeyY', { altKey: true, ctrlKey: true }, 'y'); await wait(100); out.done = [said(), pref(), $('overlay', '#snap-key kbd').textContent, $('overlay', '#snap-usual').hidden];
+        cmd('closePopup'); await wait(400); key('', 'F8', {}, 'F8'); await wait(400); out.f8 = snap(); key('', 'KeyY', { altKey: true, ctrlKey: true }, 'y'); await until(snap, 'своя клавиша'); await wait(300); key('', 'KeyY', { altKey: true, ctrlKey: true }, 'y'); await wait(400); out.again = snap();
+        cmd('popup', 'library:settings/velm'); await wait(600); $('overlay', '#snap-usual').click(); await wait(200); out.usual = [pref(), $('overlay', '#snap-key kbd').textContent, $('overlay', '#snap-usual').hidden]; cmd('closePopup'); await wait(400); return out`);
+      assert.deepEqual(r, { asks: 'Нажмите новое сочетание. Esc отменяет.', plain: 'Этим печатают текст. Добавьте Ctrl или Alt.', velm: 'Ctrl + T уже занято. Попробуйте другое.', engine: 'Ctrl + U уже занято. Попробуйте другое.', f12: 'F12 уже занято. Попробуйте другое.', still: '', cancel: ['Часть, видимое или вся страница', '', true], done: ['Готово', 'Ctrl+Alt+KeyY', 'Ctrl + Alt + Y', false], f8: false, again: false, usual: ['', 'F8', true] }, JSON.stringify(r));
+    });
     await step('снимок страницы: часть, видимое, вся', async () => {
       await open(home + '/long');
       const TAKE = `const pics = async () => (await IOUtils.getChildren(args[0])).filter((f) => f.endsWith('.png')), drip = () => $$('island', '.drip[data-kind=shot]').find((d) => !d.sinking), said = () => drop = drip()?.querySelector('.text').textContent; let drop;
         const save = async () => { await until(() => said() === 'Снимок скопирован', 'скопирован'); const had = await pics(); drip().querySelector('.ic[data-act=save]').click(); await until(() => said() === 'Снимок сохранён', 'сохранён'); const file = (await pics()).find((f) => !had.includes(f)), b = await createImageBitmap(new Blob([await IOUtils.read(file)])); drip().querySelector('[data-act=hide]').click(); await until(() => !drip(), 'капля ушла'); return [b.width, b.height]; };`;
       const r = await run(`${TAKE} const { BrowserUtils: B } = ChromeUtils.importESModule('resource://gre/modules/BrowserUtils.sys.mjs'), real = B.copyImageToClipboard; let copied = 0; B.copyImageToClipboard = (b) => { copied += b.byteLength > 100; }; // the clipboard of the person stays as it is
         try { const out = {}, D = devicePixelRatio, o = velm.parts.overlay.win, box = gBrowser.selectedBrowser.getBoundingClientRect(); out.box = [box.width * D, box.height * D].map(Math.round);
-        key('', 'KeyS', { ctrlKey: true, shiftKey: true }, 'S'); document.getElementById('key_screenshot').doCommand(); await until(() => part('overlay').body.classList.contains('show-snap'), 'открылось'); await wait(500);
+        key('', 'KeyS', { ctrlKey: true, shiftKey: true }, 'S'); document.getElementById('key_screenshot').doCommand(); await wait(500); out.old = part('overlay').body.classList.contains('show-snap'); key('', 'F8', {}, 'F8'); await until(() => part('overlay').body.classList.contains('show-snap'), 'открылось'); await wait(500);
         const cut = $('overlay', '#cut'); cut.setPointerCapture = () => {}; const go = (t, x, y) => cut.dispatchEvent(new o.PointerEvent(t, { clientX: x, clientY: y, bubbles: true, button: 0, pointerId: 1 })); const x = box.x + 40, y = box.y + 40;
         go('pointerdown', x, y); go('pointermove', x + 200, y + 100); go('pointerup', x + 200, y + 100); out.area = await save(); out.want = [200 * D, 100 * D].map(Math.round);
         cmd('snap', { kind: 'seen' }); out.seen = await save(); cmd('snap', { kind: 'whole' }); out.whole = await save();
         cmd('popup', 'snap'); await wait(400); key('overlay', 'Escape', {}, 'Escape'); await wait(400); out.closed = !part('overlay').body.classList.contains('show-snap'); out.clip = copied; return out; } finally { B.copyImageToClipboard = real; }`, [loads]);
       const near = (a, b, d, what) => assert.ok(Math.abs(a[0] - b[0]) <= d && Math.abs(a[1] - b[1]) <= 3, what + ': ' + a + ' и ' + b);
+      assert.equal(r.old, false, 'Ctrl+Shift+S ещё занято');
       near(r.area, r.want, 2, 'часть'); near(r.seen, r.box, 24, 'видимое'); assert.ok(r.whole[1] > r.seen[1] * 3, 'вся: ' + r.whole); assert.deepEqual([r.closed, r.clip], [true, 3]);
     });
     await step('видео на весь экран и обратно', async () => {

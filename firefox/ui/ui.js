@@ -120,6 +120,9 @@ window.velm.on('state', (next) => {
   }
   document.body.classList.remove('layout-side', 'layout-top', 'layout-none');
   document.body.classList.add('layout-' + state.layout);
+  const { isle: at } = state;
+  for (const [name, on] of [['isle-up', at.up], ['isle-left', at.x < 0], ['isle-right', at.x > 0], ['isle-lift', at.lift > 0]]) document.body.classList.toggle(name, state.layout === 'none' && on);
+  if (part === 'overlay') document.body.style.setProperty('--lift', at.lift + 'px');
   document.body.classList.toggle('private', state.private);
   document.body.classList.toggle('renew', state.update?.state === 'ready');
   for (const group of ['google', 'ai', 'voice']) document.body.classList.toggle('no-' + group, !state[group]);
@@ -155,9 +158,13 @@ function drawReload(current) {
   icon(el, going ? 'x' : 'reload-sign', going ? say('Остановить загрузку') : say('Обновить страницу (Ctrl + R)'));
 }
 
+// A shortcut as it is kept ("Ctrl+Shift+KeyS") in the words on the keys.
+const SIGNS = { Backquote: '`', Minus: '−', Equal: '=', BracketLeft: '[', BracketRight: ']', Backslash: '\\', Semicolon: ';', Quote: "'", Comma: ',', Period: '.', Slash: '/', Insert: 'Ins', Pause: 'Pause', ScrollLock: 'ScrLk' };
+const keysOf = (chord) => chord.split('+').map((k) => SIGNS[k] || k.replace(/^(Key|Digit)/, ''));
+
 // Buttons of one's own choice under the tabs.
 const QUICK = {
-  bookmarks: ['star', 'Закладки', 'popup', 'library:bookmarks'], history: ['clock', 'История', 'popup', 'library:history'], downloads: ['down', 'Загрузки', 'popup', 'library:downloads'], settings: ['gear', 'Настройки', 'popup', 'library:settings'], equal: ['waves', 'Эквалайзер', 'popup', 'equal'],
+  bookmarks: ['ribbon', 'Закладки', 'popup', 'library:bookmarks'], history: ['clock', 'История', 'popup', 'library:history'], downloads: ['down', 'Загрузки', 'popup', 'library:downloads'], settings: ['gear', 'Настройки', 'popup', 'library:settings'], equal: ['waves', 'Эквалайзер', 'popup', 'equal'],
   private: ['veil', 'Приватное окно', 'private'], extensions: ['puzzle', 'Расширения', 'extensions'], reopen: ['bring', 'Вернуть закрытую вкладку', 'reopen'], dark: ['moon', 'Затемнять сайты', 'dark']
 };
 function quickButton(name) {
@@ -318,7 +325,7 @@ function stretch(change) {
 let rising = null;
 function rise() {
   rising?.cancel();
-  rising = move($('.island'), [{ opacity: 0, translate: '0 24px', scale: '.8 .7' }, { opacity: 1, translate: '0 0', scale: '1 1' }], { duration: 460, easing: spring() });
+  rising = move($('.island'), [{ opacity: 0, translate: state?.isle.up ? '0 -24px' : '0 24px', scale: '.8 .7' }, { opacity: 1, translate: '0 0', scale: '1 1' }], { duration: 460, easing: spring() });
   follow(900);
 }
 
@@ -330,7 +337,7 @@ function sink(el, frames, after) {
   if (still.matches) { away(); return follow(100); }
   const end = { duration: 420, easing: 'linear', fill: 'forwards' };
   const body = move(el, frames || [
-    { ...seenNow(el), easing: 'cubic-bezier(.3,0,.4,1)' }, { offset: 0.28, translate: '0 -5px', scale: '1.03 .96', easing: 'cubic-bezier(.5,0,.8,.45)' }, { translate: '0 78px', scale: '.72 .92' }], end);
+    { ...seenNow(el), easing: 'cubic-bezier(.3,0,.4,1)' }, { offset: 0.28, translate: state.isle.up ? '0 5px' : '0 -5px', scale: '1.03 .96', easing: 'cubic-bezier(.5,0,.8,.45)' }, { translate: state.isle.up ? '0 -78px' : '0 78px', scale: '.72 .92' }], end);
   const all = [body, ...[...el.children].map((c) => move(c, { opacity: 0 }, { duration: frames ? 130 : 330, easing: 'ease-in', fill: 'forwards' }))];
   el.inert = true;
   el.sinking = all;
@@ -586,6 +593,26 @@ if (part === 'island') {
     if (state?.compact && event.pointerType !== 'mouse') send('expand'); // a finger has no hover: its first touch opens the island
     else if (event.target.closest('#address')) send('address');
   };
+  // Taken by the mouse it goes along; a press without a way stays a press on its button.
+  let held = null, justCarried = false;
+  const let_go = (kept) => { if (held?.on) { send('drop', kept); justCarried = true; setTimeout(() => { justCarried = false; }, 60); } held = null; document.body.classList.remove('carried'); };
+  $('.island').addEventListener('pointerdown', (event) => { if (event.button === 0 && state?.layout === 'none') held = { x: event.screenX, y: event.screenY, id: event.pointerId }; });
+  addEventListener('pointermove', (event) => {
+    if (!held || event.pointerId !== held.id) return;
+    if (!event.buttons) return let_go(true);
+    if (!held.on) {
+      if (Math.hypot(event.screenX - held.x, event.screenY - held.y) < 6) return;
+      held.on = true;
+      $('.island').setPointerCapture(held.id); // only now: earlier it would take the press from the buttons
+      document.body.classList.add('carried');
+      send('carry', { x: held.x, y: held.y });
+    }
+    send('carry', { x: event.screenX, y: event.screenY });
+  });
+  addEventListener('pointerup', () => let_go(true));
+  addEventListener('pointercancel', () => let_go(false));
+  window.velm.on('dropped', () => { held = null; document.body.classList.remove('carried'); });
+  $('.island').addEventListener('click', (event) => { if (justCarried) { event.stopImmediatePropagation(); event.preventDefault(); } }, true);
   let turned = 0, last = 0;
   $('.island').onwheel = (event) => {
     const now = Date.now();
@@ -1396,6 +1423,27 @@ function drawPanes() {
 
 // ---- the shelf "Later" on the new tab: what is on it comes from velm.js, with the icons, only when it has changed
 let shelf = { items: [], total: 0 }, shelfAt = 0;
+let drawSnapKey = () => {};
+// The key of the snapshot: the window itself listens, it knows which ones are taken (velm.js).
+if (part === 'overlay') {
+  const own = $('#snap-own'), said = $('#snap-key small'), usual = 'Часть, видимое или вся страница';
+  const HEARD = { on: 'Нажмите новое сочетание. Esc отменяет.', plain: 'Этим печатают текст. Добавьте Ctrl или Alt.', taken: '{name} уже занято. Попробуйте другое.', done: 'Готово', off: usual };
+  let on = false, back = 0;
+  const draw = (how, name = '') => {
+    clearTimeout(back);
+    back = 0;
+    on = how !== 'done' && how !== 'off';
+    own.setAttribute('aria-pressed', on);
+    own.textContent = say(on ? 'Отмена' : 'Изменить');
+    said.textContent = say(HEARD[how], { name: keysOf(name).join(' + ') });
+    if (how === 'done') back = setTimeout(draw, 2500, 'off');
+  };
+  own.onclick = () => send('listenKey', !on);
+  own.onblur = () => { if (on) send('listenKey', false); };
+  $('#snap-usual').onclick = () => { send('snapKey'); own.focus(); };
+  window.velm.on('heardKey', ({ how, name }) => draw(how, name));
+  drawSnapKey = () => { if (!on && !back) draw('off'); };
+}
 window.velm.on('shelf', (next) => { shelf = next; if (state) drawShelf(); });
 const ago = (time) => {
   const min = Math.round((Date.now() - time) / 60000), as = (n, unit) => new Intl.RelativeTimeFormat(state.lang, { numeric: 'auto' }).format(-n, unit);
@@ -1619,6 +1667,10 @@ function drawOverlay(current) {
   $('#folder small').textContent = '\u2068' + state.folder + '\u2069';
   $('#folder small').title = state.folder;
   $('#folder-off').hidden = !state.ownFolder;
+  $('#snap-button kbd').textContent = keysOf(state.snapKey).join(' ').replace('Shift', '⇧');
+  $('#snap-key kbd').textContent = keysOf(state.snapKey).join(' + ');
+  $('#snap-usual').hidden = state.snapKey === 'F8';
+  drawSnapKey();
   $('.only-side').hidden = state.layout !== 'side';
   $('#language span').textContent = state.language === 'auto' ? say('Как в системе') : window.VelmLang.LANGUAGES[state.language];
   window.VelmSettings.draw();
@@ -1841,7 +1893,7 @@ function placePalette() {
   document.body.classList.toggle('at-field', !!field);
   for (const [name, value] of [['--x', field?.x], ['--y', field?.y], ['--w', field?.width]]) card.style.setProperty(name, (value || 0) + 'px');
 }
-const fromBelow = () => state.layout === 'none' && !state.field;
+const fromBelow = () => state.layout === 'none' && !state.isle.up && !state.field;
 
 // ---- How a card moves
 // Frame by frame from here: when the engine moves scale and opacity by itself, every second popup came up without any movement (seen on film; it did so before the glass too).
@@ -2221,8 +2273,9 @@ if (part === 'overlay') {
         const comes = card.hidden || was || card === warming, inField = card.classList.contains('palette') && state.field;
         card.hidden = false;
         if (!comes) continue;
-        // From its button, see buttonOf in velm.js; the card stands 78 px above the bottom. One called back keeps the point it was leaving to.
-        if (!was) card.style.transformOrigin = popup.from && card.matches('.menu, .guard, .addons, .translate:not(.beside), .tabs, .apps, .equal') ? `calc(50% + ${popup.from.x}px) calc(100% + ${popup.from.y + 78}px)` : (card.classList.contains('guard') && popup.origin) || '';
+        // From its button, see buttonOf in velm.js, wherever the island is. One called back keeps the point it was leaving to.
+        const stands = !was && popup.from && card.matches('.menu, .guard, .addons, .translate:not(.beside), .tabs, .apps, .equal') && card.getBoundingClientRect();
+        if (!was) card.style.transformOrigin = stands ? `calc(50% + ${popup.from.x - stands.x - stands.width / 2}px) ${state.isle.up ? popup.from.y - stands.y + 'px' : `calc(100% + ${popup.from.y - stands.bottom}px)`}` : (card.classList.contains('guard') && popup.origin) || '';
         card.classList.remove('rested');
         if (inField) { $('#results', card).style.opacity = ''; openField(card); }
         else { if (card.classList.contains('palette')) { cancelAnimationFrame(tall.run); Object.assign(tall, { run: 0, now: 0, speed: 0, goal: 0, done: null }); card.style.height = ''; } pour(card); }
@@ -2434,7 +2487,7 @@ if (part === 'overlay') {
   const KEYS = [
     ['Поиск', ['Поиск и команды', 'Ctrl', 'K'], ['Адрес страницы', 'Ctrl', 'L'], ['Голосовой ввод', 'Ctrl', 'Shift', 'Пробел'], ['Найти на странице', 'Ctrl', 'F'], ['Следующее', 'F3'], ['Предыдущее', 'Shift', 'F3']],
     ['Вкладки', ['Новая вкладка', 'Ctrl', 'T'], ['Закрыть вкладку', 'Ctrl', 'W'], ['Вернуть закрытую вкладку', 'Ctrl', 'Shift', 'T'], ['Следующая вкладка', 'Ctrl', 'Tab'], ['Предыдущая вкладка', 'Ctrl', 'Shift', 'Tab'], ['Вкладка по номеру', 'Ctrl', '1–9'], ['Приватное окно', 'Ctrl', 'Shift', 'N']],
-    ['Страница', ['Назад', 'Alt', '←'], ['Вперёд', 'Alt', '→'], ['Обновить', 'Ctrl', 'R'], ['Добавить в закладки', 'Ctrl', 'D'], ['Крупнее', 'Ctrl', '+'], ['Мельче', 'Ctrl', '−'], ['Обычный размер', 'Ctrl', '0'], ['Снимок страницы', 'Ctrl', 'Shift', 'S'], ['Видео поверх окон', 'Ctrl', 'Shift', 'P']],
+    ['Страница', ['Назад', 'Alt', '←'], ['Вперёд', 'Alt', '→'], ['Обновить', 'Ctrl', 'R'], ['Добавить в закладки', 'Ctrl', 'D'], ['Крупнее', 'Ctrl', '+'], ['Мельче', 'Ctrl', '−'], ['Обычный размер', 'Ctrl', '0'], ['Снимок страницы', 'F8'], ['Видео поверх окон', 'Ctrl', 'Shift', 'P']],
     ['Окно', ['Без панелей', 'F10'], ['Свернуть или развернуть вкладки сбоку', 'Ctrl', 'F10'], ['Во весь экран', 'F11'], ['Два экрана', 'Ctrl', '\\'], ['Закладки', 'Ctrl', 'Shift', 'O'], ['История', 'Ctrl', 'H'], ['Загрузки', 'Ctrl', 'J'], ['Настройки', 'Ctrl', ','], ['Горячие клавиши', 'F1'], ['Инструменты разработчика', 'F12']]
   ];
   const ABOUT = {
@@ -2446,6 +2499,7 @@ if (part === 'overlay') {
         box.append(Object.assign(document.createElement('h3'), { textContent: say(title) }));
         for (const [name, ...keys] of rows) {
           if (keys.includes('Пробел') && !state.voice) continue;
+          if (name === 'Снимок страницы') keys.splice(0, 1, ...keysOf(state.snapKey));
           const line = document.createElement('div');
           line.append(Object.assign(document.createElement('span'), { textContent: say(name) }), ...keys.map((k) => Object.assign(document.createElement('kbd'), { textContent: say(k) })));
           box.append(line);

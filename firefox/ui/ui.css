@@ -1189,6 +1189,8 @@ body.layout-none:not(.at-field) #results .drop{border-radius:14px}
 .single aside,.single .tabs-top,.single .new-top,.single header>.ic{display:none!important}
 .single .url :is(#guard,.mark){display:none}
 .plain{height:36px;padding:0 14px;background:var(--press)}
+#snap-key .links{align-items:center}
+#snap-key kbd{margin:0 6px;color:var(--ink);font-size:13.5px}
 #folder>span:first-child{min-width:0}
 #folder small{overflow:hidden;white-space:nowrap;text-overflow:ellipsis;direction:rtl;text-align:left} /* the end of a long path tells more than its beginning */
 .links{display:flex;gap:6px;flex:none}
@@ -1204,3 +1206,18 @@ body.layout-none:not(.at-field) #results .drop{border-radius:14px}
 .still,.still *{transition:none!important;animation:none!important}
 .still .eq i{scale:1 .6}
 .still .tab.loading .pic.has img,.still .tab.loading .dot,.still .island.loading .dot{opacity:.5}
+
+/* The island may stand over a bar of the site or in another place of the window: it and its cards say where. */
+.isle-up .isle{bottom:auto;top:14px}
+.isle-left .isle{margin-left:16px}
+.isle-right .isle{margin-right:16px}
+.carried,.carried *{cursor:grabbing!important}
+.isle-lift :is(.menu,.guard,.addons,.translate:not(.beside),.tabs,.equal,.apps){bottom:calc(78px + var(--lift));max-height:calc(100% - 94px - var(--lift))}
+.isle-up :is(.menu,.guard,.addons,.translate:not(.beside),.tabs,.equal,.apps){top:70px;bottom:auto;max-height:calc(100% - 86px)}
+.isle-left :is(.menu,.guard,.addons,.translate:not(.beside),.tabs,.equal,.apps,.palette){left:16px;right:auto;translate:none}
+.isle-right :is(.menu,.guard,.addons,.translate:not(.beside),.tabs,.equal,.apps,.palette){left:auto;right:16px;translate:none}
+body.isle-lift:not(.at-field) .palette{bottom:calc(20px + var(--lift))}
+body.layout-none.isle-up:not(.at-field) .palette{top:14px;bottom:auto;flex-direction:column;transform-origin:50% 0}
+body.layout-none.isle-up:not(.at-field) #results{flex-direction:column}
+/* The three dots of the window are in that corner. */
+.layout-none .unchoose{top:52px}

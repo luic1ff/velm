@@ -55,6 +55,7 @@ file, You can obtain one at http://mozilla.org/MPL/2.0/. -->
   <symbol id="lock" viewBox="0 0 18 18"><rect x="4" y="8" width="10" height="7" rx="2.200"/><path d="M6 8V6a3 3 0 0 1 6 0v2"/></symbol>
   <symbol id="unlock" viewBox="0 0 18 18"><rect x="4" y="8" width="10" height="7" rx="2.200"/><path d="M6 8V6a3 3 0 0 1 5.700-1.300"/></symbol>
   <symbol id="grid" viewBox="0 0 18 18"><rect x="3" y="3" width="5" height="5" rx="1.500"/><rect x="10" y="3" width="5" height="5" rx="1.500"/><rect x="3" y="10" width="5" height="5" rx="1.500"/><rect x="10" y="10" width="5" height="5" rx="1.500"/></symbol>
+  <symbol id="ribbon" viewBox="0 0 18 18"><path d="M5 3.500h8V15l-4-3-4 3Z"/></symbol>
   <symbol id="books" viewBox="0 0 18 18"><path d="M4 3.500v11M7.500 3.500v11M11 4l3 10.500"/></symbol>
   <symbol id="info" viewBox="0 0 18 18"><circle cx="9" cy="9" r="6.500"/><path d="M9 8.500v3.500M9 6h.01"/></symbol>
   <symbol id="words" viewBox="0 0 18 18"><path d="M2.500 4.500h8M6.500 2.500v2M9 4.500c-.7 3.200-3 5.800-6 7M4.500 7c.9 1.900 2.500 3.300 4.500 4.200M8.500 15.500l3.500-8 3.500 8M9.700 13h4.600"/></symbol>
@@ -217,7 +218,7 @@ file, You can obtain one at http://mozilla.org/MPL/2.0/. -->
     <button class="only-none" data-cmd="split"><svg><use href="#split"/></svg><span id="split-text"></span></button>
     <button id="pip-button" data-cmd="pip"><svg><use href="#pip"/></svg><span>Видео поверх окон</span></button>
     <button id="find-button" data-cmd="openFind"><svg><use href="#lens"/></svg><span>Найти на странице</span><kbd>Ctrl F</kbd></button>
-    <button id="snap-button" data-cmd="popup" data-value="snap"><svg><use href="#crop"/></svg><span>Снимок страницы</span><kbd>Ctrl ⇧ S</kbd></button>
+    <button id="snap-button" data-cmd="popup" data-value="snap"><svg><use href="#crop"/></svg><span>Снимок страницы</span><kbd></kbd></button>
     <button id="translate-button" data-cmd="popup" data-value="translate"><svg><use href="#words"/></svg><span>Перевести страницу</span></button>
     <button class="only-none" data-cmd="popup" data-value="guard"><svg><use href="#shield"/></svg><span>Защита</span></button>
     <h3>Velm</h3>
@@ -309,6 +310,7 @@ file, You can obtain one at http://mozilla.org/MPL/2.0/. -->
         <div class="line" data-also="версия обновление version update приватность лицензии"><span>О Velm<small id="version"></small></span><span class="links"><button class="plain" id="renew-now" data-cmd="renew" hidden></button><button class="plain" data-section="privacy">Приватность</button><button class="plain" data-section="licences">Лицензии</button></span></div>
         <div class="line" data-also="language sprache idioma langue język мова"><span>Язык</span><button id="language" aria-label="Язык" aria-haspopup="listbox" aria-expanded="false"><span></span><svg><use href="#dn"/></svg></button></div>
         <button class="line" data-also="клавиатура shortcuts hotkeys" data-section="keys"><span>Горячие клавиши</span><kbd>F1</kbd></button>
+        <div class="line" data-also="скриншот screenshot клавиша bildschirmfoto captura zrzut" id="snap-key"><span>Снимок страницы<small role="status"></small></span><span class="links"><button class="plain" id="snap-usual">Обычная</button><kbd></kbd><button class="plain" id="snap-own">Изменить</button></span></div>
         <button class="line" data-also="начало welcome" data-cmd="popup" data-value="welcome"><span>Экран приветствия<small>Быстрая настройка и перенос из других браузеров</small></span></button>
         <button class="line talk" data-also="ошибка идея поддержка bug support" data-cmd="popup" data-value="feedback"><span>Оставить отзыв<small>Что понравилось, что сломалось, чего не хватает</small></span></button>
       </section>

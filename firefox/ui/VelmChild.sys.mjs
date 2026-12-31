@@ -126,11 +126,32 @@ export class VelmChild extends JSWindowActorChild {
     this.darkened = on;
   }
   darkened = false;
-  receiveMessage({ name, data }) { if (name == "dark") this.darken(); else if (name == "equal") { if (this.rig) this.tune(data); for (const el of this.document.querySelectorAll("video,audio")) if (!el.paused) this.equalize(el).catch(() => {}); } else if (name == "laid") return this.laid(data); else if (name == "sheet") return this.sheet(); }
+  receiveMessage({ name, data }) { if (name == "dark") this.darken(); else if (name == "equal") { if (this.rig) this.tune(data); for (const el of this.document.querySelectorAll("video,audio")) if (!el.paused) this.equalize(el).catch(() => {}); } else if (name == "laid") return this.laid(data); else if (name == "sheet") return this.sheet(); else if (name == "bars") return this.bars(data); }
   // How large the whole page is and which part of it is seen, for a picture of it.
   sheet() {
     const { document: d, contentWindow: w } = this, e = d.scrollingElement || d.documentElement;
     return { x: w.scrollX, y: w.scrollY, w: Math.min(w.innerWidth, d.documentElement.clientWidth || w.innerWidth), h: w.innerHeight, width: Math.max(e.scrollWidth, e.clientWidth), height: Math.max(e.scrollHeight, w.innerHeight), dpr: w.devicePixelRatio };
+  }
+  // How high the bar at the bottom of the page is (a player, the field of a chat, "Order"), where the island would stand: `spots` are the x of its middle.
+  // What scrolls away by itself is no bar, and neither is what cannot be used.
+  bars(spots) {
+    const { document: d, contentWindow: w } = this, root = d.scrollingElement || d.documentElement, H = w.innerHeight, most = Math.min(H * 0.35, 260), scrolls = root.scrollHeight > H + 4;
+    const USED = "a[href],button,input,textarea,select,video,audio,iframe,[role=button],[role=textbox],[role=slider],[contenteditable]";
+    const under = (x, y) => {
+      let el = d.elementFromPoint(x, y), best = null, top = H, held = false;
+      for (let inner; (inner = el?.openOrClosedShadowRoot?.elementFromPoint(x, y)) && inner != el; ) el = inner;
+      for (; el && el != d.documentElement; el = el.flattenedTreeParentNode) {
+        if (el.nodeType != 1) continue;
+        const how = w.getComputedStyle(el), r = el.getBoundingClientRect();
+        if (/auto|scroll/.test(how.overflowY) && el.scrollHeight > el.clientHeight + 4 && !(el == d.body && scrolls) && el.localName != "textarea") break;
+        if (how.position == "fixed" || how.position == "sticky") held = true;
+        if (r.height && H - r.top <= most && r.top < top) { best = el; top = r.top; }
+        if (held && how.position == "fixed") { el = null; break; }
+      }
+      // Broken off at something that scrolls, or the whole page does: only what is held in its place counts.
+      return best && (held || (!el || el == d.documentElement) && !scrolls) && (best.matches(USED) || best.querySelector(USED)) ? H - top : 0;
+    };
+    return spots.map((x) => Math.round(Math.max(0, ...[-70, 0, 70].flatMap((dx) => [14, 34, 56].map((dy) => (x + dx > 0 && x + dx < w.innerWidth ? under(x + dx, H - dy) : 0))))));
   }
   // Answers when the page has its new width and has been drawn with it.
   async laid(width) {
