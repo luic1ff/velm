@@ -9,8 +9,8 @@
   const NS = 'http://www.w3.org/2000/svg', CHANGE = 60e3, TIRED = 4 * 60e3, DEEP = 12 * 60e3, PEEK = .32, STOP = {};
   let root = null, parts = {}, bits = null;
   let mood = 'sit', before = 'sit', sound = false, secret = false, ducked = false, covered = false, waiting = false, calm = null, swift = false;
-  let wear = '', place = null, held = null, dropped = 0, playing = false, greeted = 0, flew = 0, caught = -1, woke = '', clock = null; // what he wears, where he sits, who holds him, and what he has done already
-  const moth = { x: 0, y: 0, r: 0, beat: 48 }, hour = () => clock ?? new Date().getHours(), isNight = () => hour() >= 22 || hour() < 6;
+  let wear = '', place = null, held = null, dropped = 0, playing = false, greeted = 0, flew = 0, caught = -1, woke = '', clock = null, below = false, hid = 0, threw = 0, cheered = 0, cheerDay = '', bell = 0, date = null; // what he wears, where he sits, who holds him, and what he has done already
+  const moth = { x: 0, y: 0, r: 0, beat: 48 }, snow = { x: 0, y: 0, s: 1 }, cord = { x: 52, y: 50, tx: 52, ty: 60, bend: 0 }, today = () => (date ? new Date(date) : new Date()), hour = () => clock ?? today().getHours(), isNight = () => hour() >= 22 || hour() < 6;
   let festive = false, forced = null, fresh = false; // New Year: see dress()
   let pull = 0, turn = 0, pace = 16, beat = 0, odd = false; // how fast the body goes, softened: a push must not throw the petals over in one frame
   let scene = 0, timer = 0, frame = 0, last = 0, drive = null, since = 0, moved = Date.now(), was = false, did = '';
@@ -18,12 +18,13 @@
 
   // ---- springs
   const P = {};
-  const spring = (k, c, ...names) => names.forEach((n) => { P[n] = { x: 0, v: 0, to: 0, k, c, fine: /^(sq|lid|joy|oh|duck|book|mug|phones|rod|spark|sip|warm|page|fish|pad|file|wing|wear|night)$/.test(n) ? .002 : .02 }; });
+  const spring = (k, c, ...names) => names.forEach((n) => { P[n] = { x: 0, v: 0, to: 0, k, c, fine: /^(sq|lid|joy|oh|duck|book|mug|phones|rod|spark|sip|warm|page|fish|pad|file|wing|wear|night|leaf|rope|dizzy|ball|splat)$/.test(n) ? .002 : .02 }; });
   spring(190, 17, 'y', 'rot', 'sq'); spring(150, 9, 'la', 'lb'); spring(230, 26, 'ex', 'ey');
   spring(1500, 72, 'lid'); spring(420, 38, 'joy', 'oh'); spring(210, 21, 'ax', 'ay', 'bx', 'by'); spring(170, 20, 'duck');
   spring(240, 22, 'book', 'mug', 'phones', 'rod', 'spark'); spring(110, 17, 'sip', 'warm', 'page'); spring(130, 12, 'cast'); spring(120, 9, 'bob', 'swing'); spring(200, 24, 'fish');
   spring(220, 22, 'pad'); spring(150, 19, 'file', 'fall'); spring(130, 23, 'wing'); spring(240, 13, 'wear'); spring(210, 17, 'night'); spring(190, 21, 'px');
-  const HOME = { y: 0, rot: 0, sq: 0, la: 0, lb: 0, ex: 0, ey: 0, lid: 1, joy: 0, oh: 0, ax: 17, ay: 42, bx: 55, by: 42, book: 0, mug: 0, phones: 0, rod: 0, spark: 0, sip: 0, warm: 0, page: 0, cast: 0, bob: 0, swing: 0, fish: 0, pad: 0, file: 0, fall: 0, wing: 0, night: 0 };
+  spring(240, 17, 'leaf'); spring(200, 26, 'rope', 'dizzy', 'ball', 'splat');
+  const HOME = { y: 0, rot: 0, sq: 0, la: 0, lb: 0, ex: 0, ey: 0, lid: 1, joy: 0, oh: 0, ax: 17, ay: 42, bx: 55, by: 42, book: 0, mug: 0, phones: 0, rod: 0, spark: 0, sip: 0, warm: 0, page: 0, cast: 0, bob: 0, swing: 0, fish: 0, pad: 0, file: 0, fall: 0, wing: 0, night: 0, leaf: 0, rope: 0, dizzy: 0, ball: 0, splat: 0 };
   const POSE = {
     sit: {}, read: { ax: 21.5, ay: 49, bx: 50.5, by: 49, book: 1, ey: 1.8 }, tea: { mug: 1, bx: 58, by: 43.5 },
     fish: { rod: 1, ax: 19, ay: 42, ex: -1.8, ey: 1 }, music: { phones: 1 }, play: { pad: 1, ax: 24, ay: 46, bx: 48, by: 46, ey: 1.8 }, sleep: { lid: 0, la: -30, lb: 32, rot: 4, sq: -.05, ay: 44, by: 44 },
@@ -52,8 +53,9 @@
     put('things', 'transform', all);
     style('face', 'transform', `translateY(${(up * 1.5).toFixed(3)}px) rotate(${lying}deg) scale(${wide},${tall})`);
     const lag = cap(pull * .11, 24), lean = cap(-turn * .16, 16); // the petals come after the body
-    around('la', 34, 25, v('la') - lag + lean);
-    around('lb', 36.7, 24.4, v('lb') + lag + lean);
+    const leaf = 1 + .95 * v('leaf'), hinge = `translate(0 ${f(-1.9 * v('leaf'))}) `; // in the air they open wide and carry him
+    around('la', 34, 25, v('la') - lag + lean, leaf, hinge);
+    around('lb', 36.7, 24.4, v('lb') + lag + lean, leaf, hinge);
 
     const lid = Math.max(.1, v('lid')), shut = mood === 'sleep' && v('lid') < .25, joy = v('joy') > .5, o = Math.max(0, v('oh'));
     style('open', 'opacity', secret || shut || joy ? 0 : 1);
@@ -62,7 +64,8 @@
     put('shades', 'opacity', secret ? 1 : 0);
     // He has no mouth: what surprises him is seen in his eyes. Over a book or a mug they look out a little higher.
     const open = 1 + .22 * o, high = 37 + v('ey') - Math.max(v('book'), v('pad')) * .8;
-    for (const [name, x] of [['e1', 44.25], ['e2', 63.75]]) style(name, 'transform', `translate(${(x + v('ex') * 1.5).toFixed(3)}px,${(high * 1.5).toFixed(3)}px) scale(${f(open)},${f(lid * open)})`);
+    const apart = -2 * v('ey') * v('dizzy'); // dizzy, his eyes go round each its own way
+    for (const [name, x, off] of [['e1', 44.25, 0], ['e2', 63.75, apart]]) style(name, 'transform', `translate(${(x + v('ex') * 1.5).toFixed(3)}px,${((high + off) * 1.5).toFixed(3)}px) scale(${f(open)},${f(lid * open)})`);
     const sip = v('sip'), page = unit(v('page')), grown = (n) => Math.max(.01, .4 + .6 * n);
     at('a1', v('ax'), v('ay'));
     const busy = Math.max(v('book'), v('mug'), v('rod'), v('spark'), v('pad')), paw = (x, y, at) => f(unit(Math.max(busy, (Math.hypot(v(x) - REST[at], v(y) - REST[at + 1]) - 3) / 3)));
@@ -111,6 +114,19 @@
     if (v('pad') > .01) at('pad', (v('ax') + v('bx')) / 2, (v('ay') + v('by')) / 2 + 3.5 + up, (v('by') - v('ay')) * 1.6, Math.max(.01, .4 + .48 * v('pad')));
     put('file', 'opacity', f(unit(v('file') * 1.5)));
     if (v('file') > .01) at('file', (v('ax') + v('bx')) / 2, (v('ay') + v('by')) / 2 + v('fall') + .5, (v('by') - v('ay')) * 1.5, .7 + .3 * v('file'));
+    // Below the field he is before it, not behind: nothing is cut off him there.
+    if (parts.self.below !== below) root.classList.toggle('fallen', parts.self.below = below);
+    put('rope', 'opacity', f(unit(v('rope'))));
+    if (v('rope') > .01) {
+      put('cord', 'd', `M${f(cord.x + 3)} ${f(cord.y - 1)}Q${f(cord.x + 3 + cord.bend)} ${f((cord.y + cord.ty) / 2)} ${f(cord.tx)} ${f(cord.ty)}`);
+      at('hook', cord.x, cord.y);
+    }
+    put('stars', 'opacity', f(unit(v('dizzy'))));
+    if (v('dizzy') > .01) ['s1', 's2', 's3'].forEach((name, i) => { const a = performance.now() / 200 + i * Math.PI * 2 / 3; at(name, 36 + Math.cos(a) * 21, 10 + up + Math.sin(a) * 5, 0, .8 + .3 * Math.sin(a)); });
+    put('ball', 'opacity', f(unit(v('ball'))));
+    if (v('ball') > .01) at('ball', snow.x, snow.y, 0, snow.s);
+    put('splat', 'opacity', f(unit(v('splat'))));
+    if (v('splat') > .01) at('splat', snow.x, snow.y, 0, snow.s);
     put('moth', 'opacity', f(unit(v('wing'))));
     if (v('wing') > .01) {
       at('moth', moth.x, moth.y, moth.r);
@@ -135,7 +151,8 @@
       for (let i = 0; i < n; i++) { p.v += ((p.to - p.x) * p.k - p.v * p.c) * step; p.x += p.v * step; }
       if (Math.abs(p.to - p.x) > p.fine || Math.abs(p.v) > p.fine * 12) live = true; else { p.x = p.to; p.v = 0; }
     }
-    if (P.y.x < 0) P.y.x = P.y.v = 0; // he lands on the field and stays there, no sinking and floating up
+    if (P.y.x >= 0 && !held) below = false;
+    if (P.y.x < 0 && !below) P.y.x = P.y.v = 0; // he lands on the field and stays there, no sinking and floating up
     const soft = 1 - Math.exp(-dt / .05);
     pull += (P.y.v - pull) * soft;
     turn += (P.rot.v - turn) * soft;
@@ -175,6 +192,17 @@
     el.animate([{ opacity: 0, transform: 'scale(.5)' }, { opacity: .95, offset: .3, transform: `translate(${dx * .4}px,${mid}px)` }, { opacity: 0, transform: `translate(${dx}px,${dy}px) scale(${drop ? .7 : 1.15})` }],
       { duration: ms, easing: 'ease-out', fill: 'both' }).onfinish = () => g.remove();
   }
+  const SPARKS = ['#f2604c', '#f0a92c', '#3d9fe6', '#4fb85f'];
+  function burst(x, y) {
+    const sky = root.querySelector('.pet-sky svg'), n = weak ? 9 : 16;
+    for (let i = 0; i < n * 1.5; i++) {
+      const el = document.createElementNS(NS, 'circle'), inner = i >= n, a = (i % n + (inner ? .5 : 0)) * Math.PI * (inner ? 4 : 2) / n, r = inner ? 38 : 72, dx = Math.cos(a) * r, dy = Math.sin(a) * r;
+      el.setAttribute('r', inner ? 2.6 : 3.8);
+      el.setAttribute('fill', SPARKS[(i + (x > 0)) % 4]);
+      sky.append(el);
+      el.animate([{ transform: `translate(${x}px,${y}px)`, opacity: 1 }, { transform: `translate(${x + dx * .9}px,${y + dy * .9}px)`, opacity: 1, offset: .45, easing: 'ease-in' }, { transform: `translate(${x + dx}px,${y + dy + 16}px) scale(.4)`, opacity: 0 }], { duration: 1700, easing: 'cubic-bezier(.1,.7,.3,1)', fill: 'both' }).onfinish = () => el.remove();
+    }
+  }
   const splash = (n) => { for (let i = 0; i < n; i++) bit('drop', P.swing.x - 14 + (i - n / 2) * 1.5, 64, (i - (n - 1) / 2) * 5, 2, 520); };
 
   // ---- scenes. A new one breaks off the one before; the springs carry over, so nothing jumps.
@@ -184,7 +212,7 @@
     swift = fast;
     clearTimeout(timer);
     drive = null;
-    if (P.wing.to || P.file.to) go({ wing: 0, file: 0 }); // these belong to the scene before
+    for (const k of ['wing', 'file', 'leaf', 'rope', 'dizzy', 'ball', 'splat']) if (P[k].to) go({ [k]: 0 }); // these belong to the scene before
     const wait = (ms) => new Promise((ok, no) => setTimeout(() => (me === scene && root.isConnected ? ok() : no(STOP)), ms));
     try { await run(wait); } catch (e) { if (e !== STOP) throw e; return; }
     if (me !== scene) return;
@@ -194,7 +222,7 @@
   // Without animations he simply is where he should be.
   function settle() {
     scene++;
-    playing = false;
+    playing = below = false;
     clearTimeout(timer);
     drive = null;
     set({ ...HOME, ...POSE[mood], night: +(mood === 'sleep' && isNight()), duck: ducked ? PEEK : 0 });
@@ -283,7 +311,113 @@
   };
   // The rare ones. A butterfly comes on a warm day, lands on his petal and goes; he waves after it.
   const mix = (a, b, k) => { k = unit(k); return a + (b - a) * k * k * (3 - 2 * k); };
+  const ease = (t, a, b) => mix(0, 1, (t - a) / (b - a)), glide = (u) => .45 * u + .55 * mix(0, 1, u);
+  const path = (s, run) => wave(s * 1000, (k) => run(k * s));
   const VISIT = {
+    // Thrown, he flies on as fast as the hand was and bounces off the edges of the page. vx in pixels, vy in his own units, a second.
+    fly: async (wait, vx, vy) => {
+      const { left, right, top, bottom } = space();
+      let last = performance.now(), done = null;
+      const over = new Promise((ok) => { done = ok; });
+      go({ ...HOME, y: P.y.x, phones: POSE[mood].phones || 0, oh: 1 });
+      drive = (now) => {
+        const dt = Math.min(.034, (now - last) / 1000);
+        last = now;
+        const under = P.y.x < 0 && vy <= 0, thick = Math.exp(-(under ? 7 : .9) * dt); // below the field the air holds him
+        vx *= thick; vy = under ? vy * thick : vy - 1100 * dt;
+        let px = P.px.x + vx * dt, y = P.y.x + vy * dt;
+        if (px < left || px > right) { px = Math.max(left, Math.min(right, px)); vx *= -.62; kick({ sq: 2.2, rot: vx * .25 }); }
+        if (y > top) { y = top; vy *= -.35; kick({ sq: -2 }); }
+        if (y < bottom) { y = bottom; vy *= -.3; kick({ sq: -2 }); }
+        if (P.y.x >= 0 && y < 0) { y = 0; vy *= -.36; vx *= .6; kick({ sq: Math.max(-3, -vy / 60) }); if (vy < 90) { vy = 0; } } // down onto the field
+        below = y < 0;
+        set({ px, y });
+        const lean = cap(vx * .012, 20);
+        go({ rot: lean, la: -lean * 1.3, lb: -lean * 1.3 });
+        if (y > 0 ? vy > -110 || y < 24 : y < 0 && (vy > 0 || Math.hypot(vx, vy) > 110)) return true;
+        done();
+        return false;
+      };
+      wake();
+      await Promise.race([over, wait(3500)]); await wait(0);
+      drive = null;
+      return vx;
+    },
+    // Let go high up, he opens his petals and floats down like a seed.
+    float: async (wait, vx = 0) => {
+      const x0 = P.px.x, y0 = P.y.x, x1 = spot(), edges = space(), D = Math.max(1, Math.min(4.6, y0 / 42)), T = .35 + D;
+      swift = !weak;
+      go({ ...HOME, y: y0, phones: POSE[mood].phones || 0, oh: .9, leaf: 1 });
+      path(T, (t) => {
+        const u = unit((t - .35) / D), left = 1 - ease(u, .7, 1), w = Math.sin(t * 2.9), o = ease(t, .1, .5);
+        set({ y: y0 * (1 - .94 * glide(u) - .06 * ease(t, 0, .35)), px: mix(Math.max(edges.left, Math.min(edges.right, x0 + vx * .22 * (1 - Math.exp(-t / .22)))), x1, u / .9) + Math.cos(t * 2.9) * 13 * left * ease(t, .2, .9) });
+        go({ rot: w * 9 * left, la: -30 * o + w * 6 * left, lb: 30 * o + w * 6 * left, ex: -w * 2 * left, ey: 1.5 * left, oh: t < .55 ? .9 : 0 });
+      });
+      await wait(T * 1000); swift = true; set({ y: 0, px: x1 }); go({ leaf: 0, la: 0, lb: 0, rot: 0, ex: 0, ey: 0 }); kick({ sq: -1.7 });
+    },
+    // Let go below the field, he throws a rope over its edge and climbs, one paw after the other.
+    climb: async (wait) => {
+      const x0 = P.px.x, y0 = P.y.x, x1 = spot(), n = Math.max(3, Math.min(12, Math.round(-y0 / 16))), T = .7 + n * .34;
+      swift = !weak;
+      go({ ...HOME, y: y0, phones: POSE[mood].phones || 0, ex: 1.5, ey: -2.5 });
+      const edge = () => { cord.x = 49 + (x1 - P.px.x) / 1.5; };
+      edge(); Object.assign(cord, { y: 40 - y0, tx: 51, ty: 58 - y0, bend: 0 }); set({ rope: 1 });
+      path(T, (t) => {
+        const k = Math.max(0, (t - .7) / .34), i = Math.min(n - 1, Math.floor(k)), part = k - i, right = i % 2, thrown = ease(t, .1, .5);
+        const y = y0 * (1 - (i + ease(part, .1, .7)) / n);
+        set({ y, px: mix(x0, x1, k / n) }); edge();
+        const rope = cord.x + 3;
+        cord.y = 50 - (1 - thrown) * (y0 + 10); cord.bend = 1 + Math.sin(t * 5) * 5 * (1 - ease(t, .4, .8));
+        cord.tx = 51 + (rope - 51) * .3; cord.ty = Math.max(54, 58 - y);
+        if (t > .5) go({ ax: 45 + (rope - 45) * .5, ay: 26 - (right ? 0 : 9) * (1 - ease(part, 0, .5)), bx: rope, by: 30 - (right ? 9 : 0) * (1 - ease(part, 0, .5)), rot: k ? (right ? 5 : -5) * Math.sin(unit(part) * Math.PI) : 0, ex: 1.5, ey: -2.5 });
+        else go({ bx: 57, by: 26 });
+      });
+      await wait(T * 1000); swift = true; set({ y: 0, px: x1 }); go({ rope: 0, rot: 0, ax: 17, ay: 42, bx: 55, by: 42, ex: 0, ey: 0 }); kick({ y: 110 }); await wait(260); kick({ sq: -1.4 });
+    },
+    // Shaken, he sees stars.
+    dizzy: async (wait) => {
+      go({ dizzy: 1, ax: 17, ay: 42, bx: 55, by: 42, joy: 0, oh: 0 });
+      wave(2500, (k) => { const d = 1 - ease(k, .72, 1), a = k * 10.5; go({ rot: Math.sin(a) * 9 * d, la: Math.cos(a) * 12 * d, lb: Math.cos(a) * 12 * d, ex: Math.cos(k * 22) * 2.5 * d, ey: Math.sin(k * 22) * 2.2 * d }); });
+      await wait(1850); go({ dizzy: 0 }); await wait(650); go({ rot: 0, la: 0, lb: 0, ex: 0, ey: 0 }); blink(); await wait(420); pose();
+    },
+    // In winter he makes a snowball and throws it into the glass of the screen. It slides down and melts.
+    snowball: async (wait) => {
+      threw = Date.now();
+      const to = P.px.x < -room() / 2 ? 1 : -1;
+      Object.assign(snow, { x: 36, y: 44, s: .3 }); go({ ball: 1, ey: 3, ax: 30, ay: 46, bx: 42, by: 46 });
+      path(1.4, (t) => { const r = Math.sin(t * 17) * 3; snow.s = .3 + .75 * ease(t, .1, 1.3); go({ ax: 28 + r, bx: 44 - r }); }); await wait(1420);
+      const hand = to > 0 ? { bx: 62, by: 24, ax: 24, ay: 40 } : { ax: 10, ay: 24, bx: 48, by: 40 }, hx = 36 + to * 25;
+      go({ ...hand, rot: to * 11, ey: -1, ex: to * 2 }); path(.4, (t) => Object.assign(snow, { x: mix(36, hx, t / .4), y: mix(44, 21, t / .4), s: 1.05 })); await wait(420);
+      go({ rot: -to * 7, ax: 17, ay: 42, bx: 55, by: 42 });
+      const ex = 36 + to * 43;
+      path(.42, (t) => { const u = t / .42; Object.assign(snow, { x: hx + (ex - hx) * u, y: 21 - Math.sin(u * Math.PI) * 22 - 16 * u, s: 1.05 + 3.2 * u * u }); }); await wait(420);
+      set({ ball: 0, splat: 1 }); Object.assign(snow, { x: ex, y: 5, s: 2 }); go({ rot: 0, joy: 1, ex: 0, ey: 0 }); kick({ y: 60 });
+      path(1.9, (t) => { snow.y = 5 + 16 * ease(t, .25, 1.9); snow.s = 2 + .2 * ease(t, 0, .15); if (t > .7 && P.splat.to) set({ splat: 1 - ease(t, .7, 1.85) }); });
+      for (let i = 0; i < 4; i++) { kick({ sq: i % 2 ? .5 : -.5 }); await wait(230); }
+      await wait(1000); set({ splat: 0 }); pose();
+    },
+    // He hides behind the field and looks out at one end of it, then at the other.
+    peek: async (wait) => {
+      hid = Date.now();
+      const down = async () => { go({ duck: 2.9, ax: 17, ay: 42, bx: 55, by: 42 }); await wait(420); };
+      go({ sq: -.08, ey: 1.5 }); await wait(130); go({ sq: 0 }); await down(); await wait(350);
+      for (const [px, side] of [[20 - room(), 1], [20, -1]]) {
+        set({ px }); go({ duck: .75, ex: side * 2.5, ey: -.4, ...(side > 0 ? { bx: 51, by: 35 } : { ax: 21, ay: 35 }) }); await wait(520); blink(); go({ ex: 0 }); await wait(420); go({ ex: side * 2.5 }); await wait(420); await down(); await wait(260);
+      }
+      set({ px: spot() }); go({ duck: 0, ex: 0, ey: 0, joy: 1 }); kick({ y: 150 }); await wait(430); kick({ sq: -1.6 }); await wait(750); pose();
+    },
+    // The new year has come: at midnight, and now and then until the fourth of January.
+    cheer: async (wait) => {
+      cheered = Date.now(); cheerDay = today().toDateString();
+      go({ ...HOME, phones: POSE[mood].phones || 0, ey: -3 }); await wait(250);
+      const lights = twinkle(wait, 10), year = parts.year.el, w = root.offsetWidth;
+      year.textContent = today().getFullYear() + (today().getMonth() === 11 ? 1 : 0);
+      burst(-w * .32, -150); await wait(500); go({ joy: 1, ey: 0 });
+      year.animate([{ opacity: 0, transform: 'translateY(14px) scale(.9)' }, { opacity: 1, transform: 'none', offset: .12, easing: 'linear' }, { opacity: 1, transform: 'none', offset: .85, easing: 'ease-in' }, { opacity: 0, transform: 'translateY(-8px)' }], { duration: 5000, easing: 'cubic-bezier(.2,.9,.3,1)' });
+      wave(3600, (k) => { const s = Math.sin(k * 50) * 2; go({ ax: 13, ay: 29 + s, bx: 59, by: 29 - s }); });
+      kick({ y: 150 }); await wait(400); burst(w * .32, -175); await wait(500); kick({ y: 150 }); await wait(500); burst(-w * .24, -205); await wait(400); kick({ y: 150 }); await wait(500); burst(w * .22, -130); await wait(1300);
+      pose({ joy: 1 }); await lights; pose();
+    },
     butterfly: async (wait) => {
       const tip = () => 6.5 - P.y.x;
       flew = Date.now();
@@ -303,6 +437,13 @@
     },
   };
   const rest = () => (weak || navigator.hardwareConcurrency <= 4 ? 2.2 : 1); // on a small computer, or without a video card, he is lazier
+  const isNew = () => today().getMonth() === 0 && today().getDate() < 5;
+  // Midnight of New Year is worth a timer of its own: he may be asleep by then.
+  function awaitYear() {
+    const now = today();
+    if (bell || now.getMonth() !== 11 || now.getDate() !== 31) return;
+    bell = setTimeout(() => { bell = 0; if (!isNew()) return awaitYear(); if (seen() && !held) act(async (wait) => { if (mood === 'sleep') await getUp(wait); await VISIT.cheer(wait); }, true); }, new Date(now.getFullYear() + 1, 0, 1) - now + 60);
+  }
   // What next. No timer at all while nobody could see it.
   const seen = () => root?.isConnected && !still.matches && !ducked && !covered && root.offsetWidth > 330 && window.parent.document.hasFocus(); // narrower than that ui.css hides him
   function later() {
@@ -315,10 +456,12 @@
       if (mood !== 'music' && mood !== 'sleep') {
         if (now - moved > (isNight() ? TIRED / 3 : TIRED)) return change('sleep');
         // The first one who comes in the morning finds him stretching, and then he has his tea.
-        const today = new Date().toDateString();
-        if (mood === 'sit' && hour() >= 6 && hour() < 11 && woke !== today) { woke = today; return act(async (wait) => { await ACTS.sit.stretch(wait); change('tea'); }); }
+        const day = today().toDateString(), month = today().getMonth();
+        if (isNew() && (cheerDay !== day || now - cheered > 20 * 60e3)) return act(VISIT.cheer);
+        if (mood === 'sit' && hour() >= 6 && hour() < 11 && woke !== day) { woke = day; return act(async (wait) => { await ACTS.sit.stretch(wait); change('tea'); }); }
         if (now - since > CHANGE) return change(any(['sit', 'read', 'tea', ...(isNight() ? [] : ['fish']), ...(Math.random() < .5 ? ['play'] : [])], mood));
-        const month = new Date().getMonth();
+        if (mood === 'sit' && now - hid > 6 * 60e3 && Math.random() < .2) return act(VISIT.peek, true);
+        if (mood === 'sit' && (month === 11 || month < 2) && now - threw > 6 * 60e3 && Math.random() < .2) return act(VISIT.snowball, true);
         if (mood === 'sit' && !festive && month > 2 && month < 10 && !isNight() && now - flew > 10 * 60e3 && Math.random() < .3) return act(VISIT.butterfly);
       }
       if (Math.random() < .45) blink();
@@ -403,46 +546,81 @@
     const { left, right } = all.getBoundingClientRect(), zero = root.getBoundingClientRect().right - 100, near = [left - 38 - zero, right + 38 - zero].filter((v) => v <= 20 && v >= 20 - room());
     return zero + px < left - 38 || zero + px > right + 38 || !near.length ? px : near.sort((a, b) => Math.abs(a - px) - Math.abs(b - px))[0];
   };
+  // How far he can go in his page: px to the left and to the right, y up and down.
+  const space = () => {
+    const page = (root.closest('.pane') || document.body).getBoundingClientRect(), r = root.getBoundingClientRect(), middle = r.right - 100;
+    return { left: page.left + 32 - middle, right: page.right - 32 - middle, top: (r.bottom - page.top) / 1.5 - 46, bottom: 4 - (page.bottom - r.bottom) / 1.5 };
+  };
   function grab(event) {
     if (event.button || ducked || covered) return;
-    held = { x: event.clientX, y: event.clientY, px: P.px.x, at: event.timeStamp, was: event.clientX, speed: 0, on: false };
+    held = { x: event.clientX, y: event.clientY, px: P.px.x, h: P.y.x, at: event.timeStamp, was: event.clientX, speed: 0, on: false, side: 0, turned: 0, shakes: 0, up: 0, wasY: event.clientY };
     event.currentTarget.setPointerCapture(event.pointerId);
+    if (Math.abs(P.y.x) > 12 && !still.matches) lift(); // caught in the air he stops at once
+  }
+  function lift() {
+    held.on = playing = swift = true;
+    scene++;
+    clearTimeout(timer);
+    drive = null;
+    if (mood === 'sleep') mood = 'sit';
+    root.classList.add('held');
+    go({ ...HOME, y: P.y.x, phones: POSE[mood].phones || 0, oh: .7, ax: 14, ay: 36, bx: 58, by: 36 });
+    set({ y: P.y.x, px: P.px.x });
   }
   function drag(event) {
     if (!held) return;
     const dx = event.clientX - held.x, dy = held.y - event.clientY;
     if (!held.on) {
       if (Math.hypot(dx, dy) < 5) return;
-      held.on = playing = swift = true;
-      scene++;
-      clearTimeout(timer);
-      drive = null;
-      if (mood === 'sleep') mood = 'sit';
-      root.classList.add('held');
-      go({ ...HOME, y: P.y.x, phones: POSE[mood].phones || 0, oh: .7, ax: 14, ay: 36, bx: 58, by: 36 });
+      lift();
     }
     const ms = Math.max(1, event.timeStamp - held.at);
     held.speed += ((event.clientX - held.was) / ms - held.speed) * Math.min(1, ms / 60);
+    held.up += ((held.wasY - event.clientY) / ms - held.up) * Math.min(1, ms / 60);
     held.at = event.timeStamp;
     held.was = event.clientX;
-    set({ px: Math.max(20 - room() - 60, Math.min(80, held.px + dx)), y: Math.max(0, dy / 1.5) });
+    held.wasY = event.clientY;
+    // Swung to and fro quickly, he gets dizzy.
+    const side = Math.abs(held.speed) > .35 ? Math.sign(held.speed) : 0;
+    if (side && side !== held.side) { held.shakes = event.timeStamp - held.turned < 420 ? held.shakes + 1 : 1; held.side = side; held.turned = event.timeStamp; if (held.shakes > 5) held.dizzy = true; }
+    // He goes anywhere in his page, but not out of it.
+    const { left, right, top, bottom } = space(), y = Math.max(bottom, Math.min(top, held.h + dy / 1.5));
+    below = y < 0;
+    set({ px: Math.max(left, Math.min(right, held.px + dx)), y });
     const lean = still.matches ? 0 : cap(held.speed * 16, 24);
     go({ rot: lean, la: -14 - lean, lb: 14 - lean });
     clearTimeout(back);
-    back = setTimeout(() => { if (held?.on) { held.speed = 0; go({ rot: 0, la: -14, lb: 14 }); } }, 90);
+    back = setTimeout(() => { if (held?.on) { held.speed = held.up = 0; go({ rot: 0, la: -14, lb: 14 }); } }, 90);
   }
-  function letGo() {
+  const keep = () => {
+    place = Math.round(Math.max(0, Math.min(100, (20 - P.px.x) / (room() || 1) * 100)));
+    window.velm.send('set', { key: 'petAt', value: place });
+  };
+  function letGo(event) {
     const it = held;
     held = null;
     if (!it?.on) return;
     clearTimeout(back);
     root.classList.remove('held');
     dropped = Date.now();
-    place = Math.round(Math.max(0, Math.min(100, (20 - P.px.x) / (room() || 1) * 100)));
-    window.velm.send('set', { key: 'petAt', value: place });
+    keep();
     if (still.matches) { set({ px: spot() }); return settle(); }
+    const after = async (wait) => { if (it.dizzy) return VISIT.dizzy(wait); go({ joy: 1 }); await wait(800); pose(); await wait(300); };
+    if (event.timeStamp - it.at > 90) it.speed = it.up = 0; // he was held still before that
+    const fast = Math.hypot(it.speed, it.up);
+    if (fast > .7) {
+      const most = Math.min(1, 2 / fast);
+      return act(async (wait) => {
+        const vx = await VISIT.fly(wait, it.speed * most * 1000, it.up * most * 1000 / 1.5);
+        keep(); // he comes down where he flew to
+        await (P.y.x > 24 ? VISIT.float(wait, vx) : P.y.x < 0 ? VISIT.climb(wait) : go({ px: spot(), y: 0, rot: 0, la: 0, lb: 0, oh: 0 }));
+        await wait(300); await after(wait);
+      }, true);
+    }
+    if (P.y.x > 24) return act(async (wait) => { await VISIT.float(wait); await wait(260); await after(wait); }, true);
+    if (P.y.x < -8) return act(async (wait) => { await VISIT.climb(wait); await wait(260); await after(wait); }, true);
     P.px.v = it.speed * 500;
-    act(async (wait) => { go({ px: spot(), y: 0, rot: 0, oh: 0, la: 0, lb: 0, ax: 17, ay: 42, bx: 55, by: 42 }); await wait(190); kick({ sq: -2.4, la: -140, lb: 140 }); await wait(420); blink(); await wait(250); pose(); await wait(300); }, true);
+    act(async (wait) => { go({ px: spot(), y: 0, rot: 0, oh: 0, la: 0, lb: 0, ax: 17, ay: 42, bx: 55, by: 42 }); await wait(190); kick({ sq: -2.4, la: -140, lb: 140 }); await wait(420); if (it.dizzy) return VISIT.dizzy(wait); blink(); await wait(250); pose(); await wait(300); }, true);
   }
   let pats = 0, patted = 0, strokes = 0, stroked = 0, back = 0;
   function pat() {
@@ -549,6 +727,7 @@
     if (secret !== state.private) { secret = state.private; wake(); }
     if (root.nextElementSibling !== field) field.before(root);
     dress();
+    awaitYear();
     putOn(state.petWear);
     if (!held && place !== state.petAt) { const from = place; place = state.petAt; if (from === null) set({ px: spot() }); else if (from !== place) go({ px: spot() }); }
     const came = caught >= 0 && state.downloads.done > caught;
@@ -583,9 +762,9 @@
       ducked = asking;
       moved = Date.now();
       if (asking) hide(); else rise(!!state.tabs.find((t) => t.id === state.active)?.loading);
-    } else if (came && seen() && !held && mood !== 'sleep') act(VISIT.file, true);
+    } else if (came && seen() && !held && Math.abs(P.y.x) < 1 && mood !== 'sleep') act(VISIT.file, true);
     else if (shut && !covered) later();
   }
 
-  window.VelmPet = { tell, color, shadeOf, get mood() { return mood; }, get ducked() { return ducked; }, get busy() { return !!frame; }, change, dress, get festive() { return festive; }, act: (name) => act(ACTS[mood][name] || FEAST[name] || VISIT[name]), enter, at: (name) => P[name].x, get tone() { return look; }, set clock(hours) { clock = hours; } };
+  window.VelmPet = { tell, color, shadeOf, get mood() { return mood; }, get ducked() { return ducked; }, get busy() { return !!frame; }, change, dress, get festive() { return festive; }, act: (name) => act(ACTS[mood][name] || FEAST[name] || VISIT[name]), enter, at: (name) => P[name].x, get tone() { return look; }, set clock(hours) { clock = hours; }, set date(day) { date = day; clearTimeout(bell); bell = 0; awaitYear(); } };
 })();

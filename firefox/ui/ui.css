@@ -721,6 +721,11 @@ body.layout-none:not(.at-field) #results button{border-radius:14px}
 :is(.pet,.sprout)[data-shade=sand]{--rosy:oklch(.67 .16 40);--toy:oklch(.6 .08 215);--bind:oklch(.49 .07 215)}
 :is(.pet,.sprout)[data-shade=graphite]{--rosy:oklch(.79 .075 30)}
 .pet-self{position:absolute;inset:0}
+.pet.fallen :is(.pet-back,.pet-face){clip-path:none}
+.pet .pet-cord{fill:none;stroke:light-dark(#7a6a5c,#c9b9a8);stroke-width:1.3;stroke-linecap:round}.pet .pet-hook{fill:none;stroke:var(--bind);stroke-width:2;stroke-linecap:round}
+.pet-dazzle{fill:light-dark(#e9a32b,#ffd35c)}.pet-snow{fill:light-dark(#fff,#e6eef2);stroke:light-dark(#b9cbd2,transparent);stroke-width:.5}
+.pet-sky{position:absolute;left:0;right:0;bottom:0;height:0}.pet-sky svg{right:auto;left:50%;top:0;width:2px;height:2px}
+.pet-sky b{position:absolute;left:0;right:0;bottom:118px;text-align:center;font-size:54px;font-weight:700;line-height:1;letter-spacing:-.02em;color:var(--on,var(--ink));opacity:0}
 .pet svg{position:absolute;right:46px;width:108px;overflow:visible;fill:currentColor;stroke:none}
 .pet-back{bottom:0;height:75px;clip-path:inset(-600px -400px 0)}
 .pet-front{top:0;height:45px}
@@ -766,7 +771,7 @@ body.layout-none:not(.at-field) #results button{border-radius:14px}
 .pet.festive~:is(.marks,.only-private){margin-top:32px}
 .pet.festive~.marks:empty~.shelf{--sink:32px}
 .pet-lights.one i:last-child,.pet-lights.two i:first-child{opacity:.45}
-@container (max-width:330px){.pet :is(.pet-self,.pet-lights){display:none}}
+@container (max-width:330px){.pet :is(.pet-self,.pet-lights,.pet-sky){display:none}}
 .pane.asking .ask{visibility:hidden;transition:visibility 0s .18s} /* the open field comes up over it and melts back into it */
 .still .pane.asking .ask{transition:none!important}
 .ask{position:relative;flex:none}
