@@ -852,7 +852,7 @@ body.layout-none:not(.at-field) #results button{border-radius:14px}
 .load .open-it:hover{filter:brightness(1.08)}
 .load .open-it:active{scale:.95}
 @media (hover:hover){.load .open-it{opacity:0}.load:is(:hover,:focus-within) .open-it{opacity:1}}
-.kind{display:grid;place-items:center;flex:none;width:38px;height:38px;border-radius:11px;background:var(--raised);box-shadow:inset 0 0 0 1px var(--edge);color:var(--accent);font-style:normal;font-size:11px;font-weight:600;letter-spacing:.2px}
+.kind{display:grid;place-items:center;flex:none;width:38px;height:38px;border-radius:11px;background:var(--raised);outline:1px solid var(--edge);outline-offset:-1px;color:var(--accent);font-style:normal;font-size:11px;font-weight:600;letter-spacing:.2px}
 .kind svg{width:18px;height:18px}
 .two{flex:1;min-width:0;display:grid;gap:1px}
 .row .two .meta{margin:0;max-width:none}
@@ -899,12 +899,11 @@ body.layout-none:not(.at-field) #results button{border-radius:14px}
 .lines h3{display:none;margin:14px 13px 4px;font-size:13px;font-weight:500;color:var(--quiet)}
 .asked .lines h3{display:block;margin:0;padding:12px 13px 2px}
 /* The lines of a chapter are one block, parted by hair lines. */
-.lines section{margin:6px 0 12px;border-radius:14px;overflow:hidden;background:color-mix(in srgb,var(--raised) 60%,transparent);box-shadow:inset 0 0 0 1px var(--edge)}
+.lines section{margin:6px 0 12px;border-radius:14px;overflow:hidden;background:color-mix(in srgb,var(--raised) 60%,transparent);outline:1px solid var(--edge);outline-offset:-1px}
 .lines section>:is(.line,.sets){border-bottom:1px solid var(--rule);border-radius:0}
-/* While a card grows, everything in it is drawn anew for each size, and thin edges with their round clips cost the most: they come in when it stands. */
-.library:not(.rested) :is(.lines section,.view,.sets button,.tile,.kind){box-shadow:none}
+/* While a card grows, everything in it is drawn anew for each size, and inner shadows with round clips cost the most. The thin edges of the settings are outlines: cheap, so they are there from the start. As shadows which came in when the card stood, they had it all painted again for a quarter of a second: two frames of 50 to 70 ms. */
+.library:not(.rested) .tile{box-shadow:none}
 .library:not(.rested) .lines section{overflow:visible}
-.lines section,.view,.kind{transition:box-shadow .25s}
 .lines section>:focus-visible{outline-offset:-3px}
 /* This one leads further. */
 .lines button.line:not([role=switch])::after{content:"";flex:none;width:7px;height:7px;margin-right:5px;border:solid var(--quiet);border-width:1.5px 1.5px 0 0;rotate:45deg;transition:translate .3s var(--spring)}
@@ -930,7 +929,8 @@ body.layout-none:not(.at-field) #results button{border-radius:14px}
 .sets{padding:9px 13px 7px}
 .sets>span>small{display:block;font-size:13px;color:var(--quiet)}
 .sets>div{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:9px 0 2px}
-.sets>div button{padding:9px 13px;border-radius:14px;text-align:left;box-shadow:inset 0 0 0 1px var(--rule);transition:scale .3s var(--spring),background-color .15s}
+.sets>div button{padding:9px 13px;border-radius:14px;text-align:left;transition:scale .3s var(--spring),background-color .15s}
+.sets>div button:not(:focus-visible){outline:1px solid var(--rule);outline-offset:-1px}
 .sets>div button:active{scale:.97}
 .sets>div b{display:block;font-weight:500}
 .sets>div small{display:block;font-size:12.500px;color:var(--quiet)}
@@ -938,7 +938,7 @@ body.layout-none:not(.at-field) #results button{border-radius:14px}
 .sets>.plain{margin-top:8px}
 
 /* The small window: every part of it opens its chapter and changes together with the big one. */
-.view{--l0:128px;--t0:26px;--r0:7px;--b0:7px;position:relative;height:152px;margin-bottom:12px;border-radius:16px;overflow:hidden;isolation:isolate;box-shadow:inset 0 0 0 1px var(--rule)}
+.view{--l0:128px;--t0:26px;--r0:7px;--b0:7px;position:relative;height:152px;margin-bottom:12px;border-radius:16px;overflow:hidden;isolation:isolate;outline:1px solid var(--rule);outline-offset:-1px}
 .view[data-narrow=true]{--l0:38px}
 .view[data-layout=top]{--l0:7px;--t0:30px}
 .view[data-layout=none]{--l0:0px;--t0:0px;--r0:0px;--b0:0px}
