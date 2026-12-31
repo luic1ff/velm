@@ -439,6 +439,20 @@ Velm скопирует номер карты|Velm скопіює номер к�
 Да|Так|Yes|Ja|Sí|Oui|Tak|Da
 Да, на этом сайте всегда|Так, на цьому сайті завжди|Yes, always on this site|Ja, auf dieser Website immer|Sí, siempre en este sitio|Oui, toujours sur ce site|Tak, zawsze na tej stronie|Da, mereu pe acest site
 Нет, больше не спрашивать|Ні, більше не питати|No, do not ask again|Nein, nicht mehr fragen|No, no volver a preguntar|Non, ne plus demander|Nie, nie pytaj więcej|Nu, nu mai întreba
+Забыть вход {n}? Его вкладки закроются, а сайты в нём забудут вас.|Забути вхід {n}? Його вкладки закриються, а сайти в ньому забудуть вас.|Forget login {n}? Its tabs will close, and the sites in it will forget you.|Anmeldung {n} vergessen? Ihre Tabs werden geschlossen, und die Websites darin vergessen dich.|¿Olvidar el acceso {n}? Sus pestañas se cerrarán y los sitios te olvidarán.|Oublier la connexion {n} ? Ses onglets se fermeront et les sites vous oublieront.|Zapomnieć logowanie {n}? Jego karty zostaną zamknięte, a strony w nim cię zapomną.|Uiți autentificarea {n}? Filele ei se vor închide, iar site-urile din ea te vor uita.
+Обычный вход|Звичайний вхід|Usual login|Normale Anmeldung|Acceso habitual|Connexion habituelle|Zwykłe logowanie|Autentificare obișnuită
+Вход {n}|Вхід {n}|Login {n}|Anmeldung {n}|Acceso {n}|Connexion {n}|Logowanie {n}|Autentificare {n}
+Новый вход|Новий вхід|New login|Neue Anmeldung|Nuevo acceso|Nouvelle connexion|Nowe logowanie|Autentificare nouă
+Забыть этот вход|Забути цей вхід|Forget this login|Diese Anmeldung vergessen|Olvidar este acceso|Oublier cette connexion|Zapomnij to logowanie|Uită această autentificare
+Открыть с другим входом|Відкрити з іншим входом|Open with another login|Mit anderer Anmeldung öffnen|Abrir con otro acceso|Ouvrir avec une autre connexion|Otwórz z innym logowaniem|Deschide cu altă autentificare
+Убрать группу на полку|Прибрати групу на полицю|Put the group on the shelf|Gruppe in die Ablage legen|Guardar el grupo en el estante|Mettre le groupe sur l’étagère|Odłóż grupę na półkę|Pune grupul pe raft
+Закрыть вкладки: {n}|Закрити вкладки: {n}|Close tabs: {n}|Tabs schließen: {n}|Cerrar pestañas: {n}|Fermer les onglets : {n}|Zamknij karty: {n}|Închide filele: {n}
+Снять выбор|Зняти вибір|Clear the selection|Auswahl aufheben|Quitar la selección|Annuler la sélection|Usuń zaznaczenie|Anulează selecția
+Две недели не открывали вкладок: {n}|Два тижні не відкривали вкладок: {n}|Tabs not opened for two weeks: {n}|Seit zwei Wochen ungeöffnete Tabs: {n}|Pestañas sin abrir en dos semanas: {n}|Onglets non ouverts depuis deux semaines : {n}|Karty nieotwierane od dwóch tygodni: {n}|File nedeschise de două săptămâni: {n}
+На полку|На полицю|To the shelf|In die Ablage|Al estante|Sur l’étagère|Na półkę|Pe raft
+Убрать на полку «Потом»|Прибрати на полицю «Потім»|Put on the “Later” shelf|In die Ablage „Später“ legen|Guardar en el estante «Luego»|Mettre sur l’étagère « Plus tard »|Odłóż na półkę „Później”|Pune pe raftul „Mai târziu”
+Отложено вкладок: {n}|Відкладено вкладок: {n}|Tabs put aside: {n}|Zurückgelegte Tabs: {n}|Pestañas guardadas: {n}|Onglets mis de côté : {n}|Odłożone karty: {n}|File puse deoparte: {n}
+Группа на полке|Група на полиці|Group on the shelf|Gruppe in der Ablage|Grupo en el estante|Groupe sur l’étagère|Grupa na półce|Grup pe raft
 `.trim().split("\n")) {
   const row = line.split("|");
   VelmLang.words.set(row[0], row);

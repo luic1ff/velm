@@ -109,7 +109,7 @@ export const VelmCopy = {
     await lay(bookmarks.unfiledGuid, it.marks, 0);
     await lazy.VelmLater.load();
     const shelf = new Set(lazy.VelmLater.list.map((i) => i.url));
-    for (const i of (Array.isArray(it.later) ? it.later : []).slice(0, 200).reverse()) if (/^https?:/.test(web(i?.url)) && !shelf.has(i.url)) { await lazy.VelmLater.add(i); got.later++; }
+    for (const i of (Array.isArray(it.later) ? it.later : []).slice(0, 200).reverse()) if (lazy.VelmLater.clean(i) && !shelf.has(i.url)) { await lazy.VelmLater.add(i); got.later++; }
     for (const name of KEPT) {
       const v = it.settings?.[name], type = P.getPrefType(name);
       if (v === undefined || (type && typeof v != { [P.PREF_STRING]: "string", [P.PREF_BOOL]: "boolean", [P.PREF_INT]: "number" }[type])) continue;

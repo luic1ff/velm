@@ -437,10 +437,17 @@ const DRIPS = {
   } },
   said: { html: '<span class="sign"><svg><use href="#done"/></svg></span><span class="text"></span>', draw: (el, item) => { $('.text', el).textContent = say(item.title) + (item.more ? ': ' + item.more : ''); } },
   later: { html: '<span class="sign"><svg><use href="#later"/></svg></span><button class="text" data-act="open"></button><button class="go" data-act="back"></button>', draw: (el, item) => {
-    $('.text', el).textContent = say('Отложено на потом');
-    label($('.text', el), item.title);
-    $('.go', el).textContent = say('Вернуть');
+    const name = item.group ? item.title || say('Группа') : item.title;
+    $('.text', el).textContent = item.many ? say('Отложено вкладок: {n}', { n: item.title }) : item.group ? say('Группа на полке') : say('Отложено на потом');
+    label($('.text', el), name);
+    $('.go', el).textContent = say(item.group ? 'Открыть' : 'Вернуть');
     label($('.go', el), say('Вернуть') + ': ' + item.title);
+  } },
+  tidy: { html: '<span class="sign"><svg><use href="#later"/></svg></span><span class="text"></span><button class="go" data-act="yes"></button>' + button('hide', 'x'), draw: (el, item) => {
+    $('.text', el).textContent = say('Две недели не открывали вкладок: {n}', { n: item.title });
+    $('.go', el).textContent = say('На полку');
+    label($('.go', el), say('Убрать на полку «Потом»'));
+    label($('[data-act=hide]', el), say('Скрыть'));
   } },
   float: { html: '<span class="sign"><svg><use href="#pip"/></svg></span><span class="text"></span><button class="go" data-act="yes"></button>' + button('hide', 'x'), draw: (el) => {
     $('.text', el).textContent = say('Видео поверх окон?');
@@ -561,7 +568,7 @@ function drawLive() {
       el = document.createElement('div');
       el.className = 'drip';
       el.dataset.kind = item.kind;
-      el.classList.toggle('whole', ['update', 'shot', 'float', 'later', 'mark', 'zoom', 'said'].includes(item.kind));
+      el.classList.toggle('whole', ['update', 'shot', 'float', 'tidy', 'later', 'mark', 'zoom', 'said'].includes(item.kind));
       html(el, DRIPS[item.kind].html);
       el.onclick = (event) => { const act = event.target.closest('[data-act]')?.dataset.act; if (act) send('live', { kind: item.kind, id: el.item.id, act }); };
       el.ondragstart = (event) => window.velm.drag(event, el.item.id);
@@ -883,6 +890,14 @@ function signOf(item, data) {
   return pic;
 }
 
+// A whole group on the shelf: two sheets in the colour it had.
+function signOfGroup(tone) {
+  const pic = document.createElement('span');
+  pic.className = 'pic sheets';
+  pic.dataset.tone = tone;
+  return pic;
+}
+
 // Elements are kept between updates, so a click is never lost while a page is loading.
 // A tab is taken with the mouse and carried: along the list to another place, or away from it into a window of its own.
 let held = null;
@@ -1009,6 +1024,8 @@ function carry(list, top) {
       all.forEach((el) => el.getAnimations().forEach((a) => a.cancel()));
       list.classList.add('carrying');
       h.el.classList.add('held');
+      const many = h.el.classList.contains('picked') ? list.querySelectorAll('.tab.picked').length : 0; // the rest of the chosen come along when it is let go
+      if (many > 1) h.el.dataset.many = many; else delete h.el.dataset.many;
       h.mine.els.slice(1).forEach((el) => el.classList.add('along'));
       // A long list moves along when the tab comes to its edge.
       let rolled = 0;
@@ -1139,7 +1156,7 @@ function drawTabs(list, top = false) {
       el.dataset.id = t.id;
       html(el, '<button class="open"><svg class="bare"><use href="#unlock"/></svg><span class="pic"><i class="dot"></i><b aria-hidden="true"></b><img alt=""><svg class="petals" viewBox="0 0 20 20"><path d="M2 3c5 1 7 6 8 14C5 15 2 10 2 3Z"/><path d="M18 3c-1 6-3 10-6.5 13C11.5 10 13 5 18 3Z" opacity=".5"/></svg><svg class="tune"><use/></svg></span><span class="name"></span></button><svg class="pin"><use href="#pin"/></svg><svg class="moon" role="img"><use href="#moon"/></svg><button class="aside"><svg><use href="#later"/></svg></button>' + (top ? '<button class="mark"><svg><use href="#star"/></svg></button>' : '') + '<button class="shut"><svg><use href="#x"/></svg></button>');
       if (top) $('.mark', el).onclick = () => send('star');
-      $('.open', el).onclick = () => (top && state.active === t.id ? send('address') : send('pick', t.id));
+      $('.open', el).onclick = (event) => (event.ctrlKey || event.shiftKey ? send('chooseTab', { id: t.id, range: event.shiftKey }) : top && state.active === t.id && !state.tabs.some((x) => x.picked) ? send('address') : send('pick', t.id));
       $('.shut', el).onclick = () => send('close', t.id);
       $('.aside', el).onclick = () => { fly(el); send('later', t.id); };
       el.onauxclick = (event) => { if (event.button === 1) send('close', t.id); };
@@ -1150,16 +1167,19 @@ function drawTabs(list, top = false) {
     const on = t.id === state.active;
     if (list.children[i] !== el) list.insertBefore(el, list.children[i] || null);
     if (on && list.dataset.on !== String(t.id)) front = el;
-    const look = [on, state.panes.includes(t.id), t.asleep, t.loading, t.url, t.title, t.host, t.color, t.theme, t.icon, t.sound, t.muted, t.pinned, g?.id, g?.color, state.lang, top && on && state.trust].join('|');
+    const look = [on, state.panes.includes(t.id), t.asleep, t.loading, t.url, t.title, t.host, t.color, t.theme, t.icon, t.sound, t.muted, t.pinned, t.picked, t.login, g?.id, g?.color, state.lang, top && on && state.trust].join('|');
     if (el.look === look) return;
     el.look = look;
-    el.className = ['tab', ...['held', 'away', 'landing', 'along', 'target'].filter((c) => el.classList.contains(c)), on && 'on', !on && state.panes.includes(t.id) && 'pane-on', t.asleep && 'asleep', t.loading && 'loading', t.sound && 'loud', t.muted && 'hushed', t.pinned && 'pinned', !t.url && 'start', g && 'in', top && on && state.trust === 'open' && 'unsafe', /^http/.test(t.url) && !t.pinned && !state.private && !state.single && 'puts'].filter(Boolean).join(' ');
+    el.className = ['tab', ...['held', 'away', 'landing', 'along', 'target'].filter((c) => el.classList.contains(c)), on && 'on', t.picked && 'picked', !on && state.panes.includes(t.id) && 'pane-on', t.asleep && 'asleep', t.loading && 'loading', t.sound && 'loud', t.muted && 'hushed', t.pinned && 'pinned', !t.url && 'start', g && 'in', top && on && state.trust === 'open' && 'unsafe', /^http/.test(t.url) && !t.pinned && !state.private && !state.single && 'puts'].filter(Boolean).join(' ');
     el.style.setProperty('--dot', colorOf(t) || '#5b7a86');
     if (g) el.dataset.tone = g.color; else delete el.dataset.tone;
     drawPic(el, t);
     $('.tune use', el).setAttribute('href', t.muted ? '#hush' : '#note');
     $('.name', el).textContent = top && on && t.host ? t.host : nameOf(t);
     $('.open', el).title = nameOf(t);
+    let sign = $('.login', el);
+    if (t.login && !sign) { sign = Object.assign(document.createElement('i'), { className: 'login' }); $('.name', el).after(sign); }
+    if (sign) { sign.hidden = !t.login; sign.textContent = t.login || ''; label(sign, t.login ? say('Вход {n}', { n: t.login }) : ''); }
     $('.moon', el).setAttribute('aria-label', say('Спит'));
     $('.shut', el).setAttribute('aria-label', say('Закрыть вкладку'));
     label($('.aside', el), say('Отложить на потом'));
@@ -1486,14 +1506,14 @@ function drawShelf() {
       el.className = 'put';
       el.dataset.key = item.url;
       html(el, '<button class="take"><span class="name"></span><small></small></button><button class="shut"><svg><use href="#x"/></svg></button>');
-      $('.take', el).prepend(signOf(item, face.get(item.site)));
-      $('.take', el).title = item.url;
+      $('.take', el).prepend(item.group ? signOfGroup(item.tone) : signOf(item, face.get(item.site)));
+      if (!item.group) $('.take', el).title = item.url;
       $('.take', el).onclick = (event) => send('takeLater', { url: item.url, fresh: event.ctrlKey });
       $('.take', el).onauxclick = (event) => { if (event.button === 1) send('takeLater', { url: item.url, fresh: true }); };
       $('.shut', el).onclick = () => send('dropLater', item.url);
     }
-    $('.name', el).textContent = item.title || item.host;
-    $('small', el).textContent = ago(item.time);
+    $('.name', el).textContent = item.title || (item.group ? say('Группа') : item.host);
+    $('small', el).textContent = item.group ? say('Вкладок: {n}', { n: item.count }) : ago(item.time);
     label($('.shut', el), say('Убрать с полки'));
     return el;
   });
@@ -3307,15 +3327,15 @@ if (part === 'overlay') {
       }
       if (item.shelf || item.pages) { const el = drawFold(item, item.pages && signOf(item, face.get(item.site)), () => drawPages(all)); el.style.setProperty('--deep', item.deep || 0); out.push(el); continue; }
       const clock = item.time ? clockOf(item.time) : '';
-      const el = row(item.title || item.host, [item.folder, !(item.deep && section === 'history') && item.title && item.host].filter(Boolean).join(' · ')), two = document.createElement('span');
+      const el = row(item.title || (item.group ? say('Группа') : item.host), item.group ? say('Вкладок: {n}', { n: item.count }) : [item.folder, !(item.deep && section === 'history') && item.title && item.host].filter(Boolean).join(' · ')), two = document.createElement('span');
       two.className = 'two';
       two.append(...$('.go', el).childNodes);
       $('.go', el).append(two);
       if (clock) $('.go', el).append(Object.assign(document.createElement('span'), { className: 'when', textContent: clock }));
       el.dataset.key = item.id || item.url + (item.time || '');
       if (item.deep) { el.classList.add('deep'); el.style.setProperty('--deep', item.deep); }
-      $('.go', el).prepend(signOf(item, face.get(item.site)));
-      $('.go', el).title = item.url;
+      $('.go', el).prepend(item.group ? signOfGroup(item.tone) : signOf(item, face.get(item.site)));
+      if (!item.group) $('.go', el).title = item.url;
       const cmd = section === 'later' ? 'takeLater' : 'visit';
       $('.go', el).onclick = (event) => send(cmd, { url: item.url, fresh: event.ctrlKey });
       $('.go', el).onauxclick = (event) => { if (event.button === 1) send(cmd, { url: item.url, fresh: true }); };

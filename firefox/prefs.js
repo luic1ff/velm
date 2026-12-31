@@ -17,6 +17,8 @@ const PREFS = {
   'sidebar.revamp': false, 'sidebar.verticalTabs': false, 'browser.tabs.splitView.enabled': true, 'browser.tabs.closeWindowWithLastTab': false, 'browser.newtab.preload': false, 'browser.download.alwaysOpenPanel': false, 'browser.download.panel.shown': true, // otherwise the first download of a profile brings out the panel of Firefox
   // All the matches of the search on a page are marked, also at the scrollbar. Whether a video goes along when its tab is left, by site.
   'findbar.highlightAll': true, 'ui.textHighlightBackground': '#ffe08a', 'ui.textHighlightForeground': '#1d1d1d', 'ui.textSelectAttentionBackground': '#2f7f92', 'ui.textSelectAttentionForeground': '#ffffff', 'velm.floats': '{}',
+  // The same site under another name: every login of Velm is a container of the engine. When old tabs were last spoken of.
+  'privacy.userContext.enabled': true, 'velm.logins': '', 'velm.tidy.at': 0,
   'velm.quick': 'bookmarks,history,downloads,settings,equal', 'velm.background': '',
   // A site without https is asked about first (VelmWaitChild); links lose the marks by which people are followed, while the shield is on (VelmAds).
   'dom.security.https_only_mode': true, 'dom.security.https_only_mode_ever_enabled': true, 'privacy.query_stripping.strip_list': 'utm_source utm_medium utm_campaign utm_term utm_content utm_id fbclid gclid gbraid wbraid dclid yclid ysclid _openstat msclkid igshid mc_eid twclid ttclid vero_id oly_enc_id oly_anon_id _hsenc _hsmi mkt_tok',
