@@ -28,6 +28,7 @@ file, You can obtain one at http://mozilla.org/MPL/2.0/. -->
   <symbol id="moon" viewBox="0 0 18 18"><path d="M15 11A6.5 6.5 0 0 1 7 3a6.5 6.5 0 1 0 8 8Z"/></symbol>
   <symbol id="more" viewBox="0 0 18 18"><path d="M4 9h.01M9 9h.01M14 9h.01" stroke-width="2.4"/></symbol>
   <symbol id="star" viewBox="0 0 18 18"><path d="m9 2.5 2 4.2 4.6.6-3.4 3.2.9 4.6L9 12.8l-4.1 2.3.9-4.6L2.400 7.300 7 6.700Z"/></symbol>
+  <symbol id="later" viewBox="0 0 18 18"><path d="M15.300 8.200A6.500 6.500 0 1 0 9.800 15.400M9 5.500V9l2 1.200M13.500 11.500v4.500M11.250 13.750h4.500"/></symbol>
   <symbol id="clock" viewBox="0 0 18 18"><circle cx="9" cy="9" r="6.500"/><path d="M9 5.500V9l2.500 1.500"/></symbol>
   <symbol id="down" viewBox="0 0 18 18"><path d="M9 3v8.500M5.500 8 9 11.500 12.500 8M3.500 15h11"/></symbol>
   <symbol id="gear" viewBox="0 0 18 18"><path d="M3 6h6M13 6h2M3 12h2M9 12h6"/><circle cx="11" cy="6" r="2"/><circle cx="7" cy="12" r="2"/></symbol>
@@ -39,6 +40,9 @@ file, You can obtain one at http://mozilla.org/MPL/2.0/. -->
   <symbol id="go" viewBox="0 0 18 18"><path d="M4 9h10M10 5l4 4-4 4"/></symbol>
   <symbol id="spark" viewBox="0 0 18 18"><path d="M8 3c.700 4 2 5.300 6 6-4 .7-5.300 2-6 6-.7-4-2-5.300-6-6 4-.7 5.300-2 6-6Z"/><path d="M14.500 2.500v3M13 4h3"/></symbol>
   <symbol id="pen" viewBox="0 0 18 18"><path d="m3.500 14.500.7-3.200 7.600-7.600a1.400 1.400 0 0 1 2 0l.5.5a1.400 1.400 0 0 1 0 2l-7.600 7.600Z"/></symbol>
+  <symbol id="copy" viewBox="0 0 18 18"><rect x="6.500" y="6.500" width="8" height="8" rx="2"/><path d="M11.500 4.500A1.500 1.500 0 0 0 10 3H5a2 2 0 0 0-2 2v5a1.500 1.500 0 0 0 1.500 1.500"/></symbol>
+  <symbol id="eye" viewBox="0 0 18 18"><path d="M2 9c1.700-3 4.100-4.500 7-4.500S14.300 6 16 9c-1.700 3-4.100 4.500-7 4.500S3.700 12 2 9Z"/><circle cx="9" cy="9" r="2"/></symbol>
+  <symbol id="key" viewBox="0 0 18 18"><circle cx="6.500" cy="11.500" r="3"/><path d="m8.700 9.300 5.800-5.800M12 6l2 2"/></symbol>
   <symbol id="done" viewBox="0 0 18 18"><path d="m4 9.500 3.500 3.500L14 5.500"/></symbol>
   <symbol id="google" viewBox="-23.04 -23.04 302.08 308.08"><g stroke="none"><path fill="#4285f4" d="M255.878 133.451c0-10.734-.871-18.567-2.756-26.69H130.55v48.448h71.947c-1.45 12.04-9.283 30.172-26.69 42.356l-.244 1.622l38.755 30.023l2.685.268c24.659-22.774 38.875-56.282 38.875-96.027"/><path fill="#34a853" d="M130.55 261.1c35.248 0 64.839-11.605 86.453-31.622l-41.196-31.913c-11.024 7.688-25.82 13.055-45.257 13.055c-34.523 0-63.824-22.773-74.269-54.25l-1.531.13l-40.298 31.187l-.527 1.465C35.393 231.798 79.49 261.1 130.55 261.1"/><path fill="#fbbc05" d="M56.281 156.37c-2.756-8.123-4.351-16.827-4.351-25.82c0-8.994 1.595-17.697 4.206-25.82l-.073-1.73L15.26 71.312l-1.335.635C5.077 89.644 0 109.517 0 130.55s5.077 40.905 13.925 58.602z"/><path fill="#eb4335" d="M130.55 50.479c24.514 0 41.05 10.589 50.479 19.438l36.844-35.974C195.245 12.91 165.798 0 130.55 0C79.49 0 35.393 29.301 13.925 71.947l42.211 32.783c10.59-31.477 39.891-54.251 74.414-54.251"/></g></symbol>
   <symbol id="mic" viewBox="0 0 18 18"><rect x="6.500" y="2" width="5" height="8.500" rx="2.500"/><path d="M3.800 8.500a5.200 5.200 0 0 0 10.400 0M9 13.700V16"/></symbol>
@@ -120,6 +124,7 @@ file, You can obtain one at http://mozilla.org/MPL/2.0/. -->
   <div class="ask"><button class="search">Поиск или адрес</button><button class="ic mic" aria-label="Голосовой ввод" title="Голосовой ввод (Ctrl + Shift + Пробел)"><svg><use href="#mic"/></svg></button></div>
   <p class="only-private">История, cookie и набранный текст исчезнут, когда вы закроете это окно. Скачанные файлы останутся. Сайты и провайдер по-прежнему видят, что вы открываете.</p>
   <nav class="marks" aria-label="Закладки"></nav>
+  <section class="shelf" aria-label="Потом" hidden><div><button data-cmd="popup" data-value="library:later"><svg><use href="#later"/></svg><b>Потом</b><small></small></button><div class="puts-on"></div></div></section>
   <div class="wall-tools"><button class="add" data-cmd="wallpaper"><svg><use href="#plus"/></svg><span>Свой фон</span></button><button class="ic change" data-cmd="wallpaper" aria-label="Сменить фон" title="Сменить фон"><svg><use href="#pen"/></svg></button><button class="ic off" data-cmd="wallpaperOff" aria-label="Убрать фон" title="Убрать фон"><svg><use href="#x"/></svg></button></div>
 </template>
 
@@ -229,7 +234,7 @@ file, You can obtain one at http://mozilla.org/MPL/2.0/. -->
   </div>
   <div class="card library" role="dialog" aria-label="Библиотека" hidden>
     <nav>
-      <button data-section="bookmarks">Закладки</button><button data-section="history">История</button><button data-section="downloads">Загрузки</button><button data-section="settings">Настройки</button>
+      <button data-section="bookmarks">Закладки</button><button data-section="later">Потом</button><button data-section="history">История</button><button data-section="downloads">Загрузки</button><button data-section="passwords">Пароли</button><button data-section="settings">Настройки</button>
       <button class="ic close" data-cmd="closePopup" aria-label="Закрыть" title="Закрыть (Esc)"><svg><use href="#x"/></svg></button>
     </nav>
     <svg class="lens" aria-hidden="true"><use href="#lens"/></svg>
@@ -275,6 +280,7 @@ file, You can obtain one at http://mozilla.org/MPL/2.0/. -->
         <button class="line" data-also="автодополнение suggestions" role="switch" data-set="hints"><span>Подсказки поисковика<small>Он получает буквы, которые вы вводите в поиск</small></span><span class="switch"><i></i></span></button>
         <button class="line" data-also="реклама баннеры трекеры adblock ads werbung anuncios pub reklamy" role="switch" data-set="shield"><span>Защита<small>Прячет рекламу и трекеры</small></span><span class="switch"><i></i></span></button>
         <button class="line" data-also="микрофон речь voice speech mikrofon" role="switch" id="own-voice" data-cmd="ownVoice"><span>Распознавать голос на этом компьютере<small></small></span><span class="switch"><i></i></span></button>
+        <button class="line" data-also="логин вход password passwort contraseña hasło" data-section="passwords"><span>Пароли<small>Найти, скопировать, придумать надёжный</small></span></button>
         <button class="line" data-also="пароль автозаполнение password passwort прокси proxy vpn камера" data-cmd="visit-settings"><span>Дополнительные настройки<small>Пароли, разрешения сайтов, прокси</small></span></button>
       </section>
       <section data-part="isle"><h3>Островок</h3>
@@ -300,7 +306,7 @@ file, You can obtain one at http://mozilla.org/MPL/2.0/. -->
       </div>
     </div>
     <div id="languages" role="listbox" aria-label="Язык" hidden></div>
-    <footer><button id="wipe">Очистить историю</button><button id="bring-marks">Перенести из другого браузера</button></footer>
+    <footer><button id="add-pass" hidden>Добавить пароль</button><button id="wipe">Очистить историю</button><button id="bring-marks">Перенести из другого браузера</button></footer>
   </div>
   <div class="card welcome" role="dialog" aria-label="Экран приветствия" hidden>
     <section>

@@ -134,6 +134,51 @@ aside .tabs-side{margin:-8px;padding:8px}
    The curve is in the keyframes, and all the times are whole 1/60 s, so that things standing together move in the same frames. */
 .tab.loading .dot{animation:pulse 1s steps(12) infinite alternate}
 @keyframes pulse{0%{transform:scale(1);opacity:1}20%{transform:scale(1.049);opacity:.951}40%{transform:scale(1.199);opacity:.801}60%{transform:scale(1.401);opacity:.599}80%{transform:scale(1.551);opacity:.449}100%{transform:scale(1.6);opacity:.4}}
+/* Groups of tabs. The head carries the colour, a line of it runs along the tabs. */
+[data-tone]{--tone:#8f76e0}[data-tone=green]{--tone:#3fa877}[data-tone=orange]{--tone:#e08a3c}[data-tone=pink]{--tone:#dc6c9c}[data-tone=blue]{--tone:#4a8fdc}[data-tone=red]{--tone:#d9605a}[data-tone=yellow]{--tone:#c9a02e}[data-tone=cyan]{--tone:#35a5b5}[data-tone=gray]{--tone:#7f8c94}
+.group{position:relative;z-index:1;display:flex;align-items:center;flex:none;height:34px;border-radius:11px;color:color-mix(in srgb,var(--tone) 62%,var(--ink));transition:scale .3s var(--spring),background-color .2s}
+.group:hover{background-color:color-mix(in srgb,var(--tone) 12%,transparent)}
+.group.folded{background-color:color-mix(in srgb,var(--tone) 15%,transparent)}
+.group.folded:hover{background-color:color-mix(in srgb,var(--tone) 22%,transparent)}
+.group .tone{width:34px;height:34px;flex:none;display:grid;place-items:center;border-radius:11px}
+.group .tone i{width:10px;height:10px;border-radius:50%;background:var(--tone);transition:scale .3s var(--spring),background-color .25s}
+.group .tone:hover i{scale:1.35}
+.group .open{flex:1;min-width:0;height:100%;display:flex;align-items:center;gap:7px;padding-right:11px;text-align:left;font-weight:600;font-size:13.5px}
+.group .name{overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+.group small{font-size:12px;font-weight:500;opacity:.7}
+.group .turn{width:13px;height:13px;margin-left:auto;transition:rotate .34s var(--spring)}
+.group.folded .turn{rotate:-90deg}
+.group.naming .open{display:none}
+.group input{flex:1;min-width:0;width:100%;height:26px;margin-right:8px;padding:0 8px;border:0;border-radius:8px;background:var(--field);color:var(--ink);font:600 13.5px/26px inherit;font-family:inherit;outline:2px solid var(--tone);outline-offset:-1px}
+.group.held{z-index:3;background-color:color-mix(in srgb,var(--tone) 22%,var(--card));box-shadow:var(--lift),0 4px 14px color-mix(in srgb,var(--shade) 50%,transparent);cursor:grabbing}
+.group.landing,.tab.along{z-index:3}
+.tab.along{background-color:var(--card)}
+.carrying .group:not(.held){transition:translate .32s var(--settle),background-color .15s}
+.tab.in::before{content:"";position:absolute;background:var(--tone);border-radius:2px;pointer-events:none;opacity:.75}
+.tabs-side .tab.in{margin-left:16px}
+.tabs-side .tab.in::before{left:-9px;top:-1px;bottom:-1px;width:2px}
+.tabs-top .tab.in::before{left:12px;right:12px;bottom:0;height:2px}
+.tabs-top .group{max-width:190px}
+.tabs-top .group.naming{width:190px}
+.tab.held::before{opacity:0}
+:is(.tab,.group).target{background-color:color-mix(in srgb,var(--accent) 16%,transparent)!important;box-shadow:inset 0 0 0 2px var(--accent);scale:1.03}
+.group.target{background-color:color-mix(in srgb,var(--tone) 26%,transparent)!important;box-shadow:inset 0 0 0 2px var(--tone)}
+.tab.held.joining,.tab.held.joining:active{scale:.94;opacity:.86}
+.tab .aside{position:absolute;right:28px;top:50%;width:26px;height:26px;margin-top:-13px;display:none;place-items:center;border-radius:8px;opacity:0}
+.tab .aside svg{width:15px;height:15px}
+.tab.puts .aside{display:grid}
+.tab.puts:hover .aside,.aside:focus-visible{opacity:.75}
+.tab .aside:hover{opacity:1!important;background:var(--hover)}
+.tab.puts:hover .name{mask:linear-gradient(-90deg,transparent 22px,#000 44px)}
+.carrying .aside,.narrow aside .tab .aside{display:none!important}
+.narrow aside .tab.in{margin-left:0}
+.narrow aside .tab.in::before{left:-6px;top:5px;bottom:5px;width:3px}
+.narrow aside .group{height:28px;justify-content:center;background-color:color-mix(in srgb,var(--tone) 15%,transparent)}
+.narrow aside .group :is(.name,.turn),.narrow aside .group .tone{display:none}
+.narrow aside .group .open{padding:0;justify-content:center}
+.narrow aside .group .open::before{content:"";width:8px;height:8px;border-radius:50%;background:var(--tone)}
+.narrow aside .group .open{gap:4px}
+.pic.flying{position:fixed;z-index:50;pointer-events:none}
 .new-side{height:40px;flex:none;display:flex;align-items:center;gap:8px;padding:0 9px;border-radius:11px;color:var(--quiet)}
 .new-side svg{width:14px;height:14px}
 /* The edge of the panel, and the panel as a strip of icons. */
@@ -221,6 +266,33 @@ body.wall .choosing h2{color:var(--on);text-shadow:0 1px 14px var(--halo)}
 body.wall .choice>button{background-color:light-dark(rgba(255,255,255,.88),rgba(22,32,38,.8))}
 .marks{display:flex;flex-wrap:wrap;justify-content:center;gap:2px;max-width:600px;margin-top:18px}
 .marks:empty{display:none}
+/* The shelf hangs under the bookmarks and takes no height: whatever is on it, the search stays where it was. */
+.shelf{width:100%;max-width:540px;height:0;margin:var(--off,20px) 0 calc(-1*var(--off,20px))}
+.shelf>div>button{display:flex;align-items:center;gap:7px;height:30px;padding:0 10px 0 8px;margin-bottom:6px;border-radius:10px;color:var(--quiet)}
+.shelf>div>button:hover{background:var(--hover);color:var(--ink)}
+.shelf>div>button svg{width:16px;height:16px}
+.shelf b{font-weight:600;font-size:14px}
+.shelf small{font-size:12.5px;color:var(--quiet)}
+.puts-on{position:relative;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.put{position:relative;height:58px;border-radius:15px;background:var(--field);border:1px solid var(--edge);transition:scale .3s var(--spring),background-color .15s,rotate 0s .3s}
+.put:hover{background-color:color-mix(in srgb,var(--field) 94%,var(--ink));scale:1.02}
+.put:active{scale:.98;rotate:.03deg}
+.put .take{display:grid;grid-template-columns:18px 1fr;align-content:center;gap:1px 11px;width:100%;height:100%;padding:0 14px;text-align:left}
+.put .pic{grid-row:1/3;align-self:center}
+.pane .put .pic:not(.has) b{display:block}
+.put :is(.name,small){grid-column:2;min-width:0;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+.put .name{font-size:14px;font-weight:500}
+.put .shut{position:absolute;right:6px;top:6px;width:22px;height:22px;display:grid;place-items:center;border-radius:7px;opacity:0;transition:opacity .15s}
+.put .shut svg{width:9px;height:9px}
+.put:hover .shut,.put .shut:focus-visible{opacity:.8}
+.put .shut:hover{background:var(--hover);opacity:1}
+.put:hover .name{mask:linear-gradient(-90deg,transparent 12px,#000 30px)}
+.rest-of{color:var(--quiet);font-weight:500}
+.private .shelf,.two .shelf,.asking .shelf{display:none}
+body.wall .shelf>div>button,body.wall .shelf>div>button small{color:var(--on);text-shadow:0 1px 14px var(--halo)}
+body.wall .put{background-color:light-dark(rgba(255,255,255,.88),rgba(22,32,38,.8))}
+@media (max-height:760px){.puts-on>:nth-child(n+4){display:none}}
+@media (max-height:600px),(max-width:640px){.shelf{display:none}}
 .marks button{display:flex;align-items:center;gap:8px;height:34px;padding:0 12px;border-radius:11px;max-width:190px;color:var(--quiet)}
 .marks button:hover{background:var(--hover)}
 .marks span{overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
@@ -573,6 +645,7 @@ body.layout-none:not(.at-field) #results button{border-radius:14px}
 .pet-lights i:last-child{background:url("data:image/svg+xml,%3Csvg%20xmlns%3D%27http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%27%20width%3D%2796%27%20height%3D%2724%27%3E%3Cg%20transform%3D%27translate(30%208)%20rotate(-4)%27%3E%3Ccircle%20cy%3D%276%27%20r%3D%277%27%20fill%3D%27%2357b36a%27%20opacity%3D%27.18%27%2F%3E%3Crect%20x%3D%27-1.5%27%20y%3D%27-1%27%20width%3D%273%27%20height%3D%273%27%20rx%3D%271%27%20fill%3D%27%237d8a90%27%2F%3E%3Cpath%20fill%3D%27%2357b36a%27%20d%3D%27M-2.9%204.5a2.9%202.9%200%200%201%205.8%200c0%202.3-1.3%204.3-2.9%205.5c-1.6-1.2-2.9-3.2-2.9-5.5Z%27%2F%3E%3C%2Fg%3E%3Cg%20transform%3D%27translate(66%208)%20rotate(4)%27%3E%3Ccircle%20cy%3D%276%27%20r%3D%277%27%20fill%3D%27%23c67bd0%27%20opacity%3D%27.18%27%2F%3E%3Crect%20x%3D%27-1.5%27%20y%3D%27-1%27%20width%3D%273%27%20height%3D%273%27%20rx%3D%271%27%20fill%3D%27%237d8a90%27%2F%3E%3Cpath%20fill%3D%27%23c67bd0%27%20d%3D%27M-2.9%204.5a2.9%202.9%200%200%201%205.8%200c0%202.3-1.3%204.3-2.9%205.5c-1.6-1.2-2.9-3.2-2.9-5.5Z%27%2F%3E%3C%2Fg%3E%3C%2Fsvg%3E") 50% 0/96px 24px round no-repeat}
 .asking .pet-lights{opacity:0}
 .pet.festive~:is(.marks,.only-private){margin-top:32px}
+.pet.festive~.marks:empty~.shelf{--off:32px}
 .pet-lights.one i:last-child,.pet-lights.two i:first-child{opacity:.45}
 @container (max-width:330px){.pet :is(svg,.pet-legs,.pet-face,.pet-lights){display:none}}
 .pane.asking .ask{visibility:hidden;transition:visibility 0s .18s} /* the open field comes up over it and melts back into it */
@@ -629,6 +702,37 @@ body.layout-none:not(.at-field) #results button{border-radius:14px}
 .load.gone .kind{color:var(--quiet);opacity:.6}
 .row .ic svg{width:16px;height:16px}
 .row .ic.x svg{width:10px;height:10px}
+/* Passwords */
+.pass{flex-wrap:wrap;overflow:hidden}
+.pass.open,.pass.open:hover{margin:4px 0;border-radius:14px;background:color-mix(in srgb,var(--raised) 60%,transparent);box-shadow:inset 0 0 0 1px var(--edge)}
+.pass .copy{margin-right:5px}
+.pass.open>.copy{visibility:hidden}
+.pass .did{color:var(--accent)!important;opacity:1!important}
+.pass .did svg{animation:pop .35s var(--spring)}
+@media (hover:hover){#list .pass:not(.open)>.copy:not(.did){opacity:0}#list .pass:is(:hover,:focus-within)>.copy{opacity:1}}
+.inside{flex:0 0 100%;min-width:0;padding:2px 13px 12px}
+.field-of{display:flex;align-items:center;min-height:40px;border-top:1px solid var(--rule)}
+.field-of small{flex:none;width:104px;font-size:13px;color:var(--quiet)}
+.field-of span{flex:1;min-width:0;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+.field-of :is(.user,.seen){user-select:text;cursor:text}
+.secret-word{letter-spacing:1px;color:var(--quiet)}
+.secret-word.seen{white-space:pre-wrap;overflow-wrap:anywhere;font-family:Consolas,monospace;letter-spacing:.3px;color:var(--ink)}
+.field-of .copy{margin-right:-8px}
+.acts{display:flex;flex-wrap:wrap;gap:8px;padding-top:10px}
+.acts .sure,.acts .sure:hover{background:#c42b1c;color:#fff}
+.acts .main,.acts .main:hover{background:var(--accent);color:#fff;font-weight:500}
+.acts .gap{flex:1}
+.key-form{display:flex;flex-direction:column;gap:12px;padding:8px 13px}
+#list .key-form h3{margin:4px 0 2px;font-size:18px;font-weight:600;color:var(--ink)}
+.key-form label{position:relative;display:block}
+.key-form label small{display:block;margin-bottom:5px;font-size:13px;color:var(--quiet)}
+.key-form input{width:100%;height:42px;padding:0 13px;border-radius:12px;background:var(--field);box-shadow:inset 0 0 0 1px var(--rule);user-select:text;cursor:text}
+.key-form input:focus{box-shadow:inset 0 0 0 2px var(--accent)}
+.key-form input:read-only{background:none;color:var(--quiet)}
+.key-form .with-eye input{padding-right:46px}
+.key-form .ic{position:absolute;right:4px;bottom:4px;color:var(--quiet)}
+.key-form .wrong{margin:0;min-height:20px;font-size:13px;color:light-dark(#b3261e,#ff9a90)}
+.key-form ::placeholder{color:var(--quiet);opacity:1}
 .row.gone .title{color:var(--quiet);text-decoration:line-through}
 #settings{flex:1;min-height:0;display:flex;flex-direction:column;margin-top:6px}
 #settings[hidden]{display:none}
@@ -861,11 +965,12 @@ body.layout-none:not(.at-field) #results .drop{border-radius:14px}
 
 /* The rest of the page comes up after the logo. The field only fades: the search opens exactly over it. */
 .pane .ask,.pane.start h1{animation:appear .4s ease-out backwards}
+.shelf{animation:rise .5s var(--settle) .1s backwards}
 .marks,.error>*{animation:rise .5s var(--settle) .06s backwards}
 /* The new tab melts while a slow site is on its way. */
 .pane.start>*{transition:opacity .28s ease-out,filter .28s ease-out}
 .passing .pane.start>*{opacity:0;filter:blur(10px)}
-.pane.again :is(h1,h1 path,.ask,.marks){animation:none}
+.pane.again :is(h1,h1 path,.ask,.marks,.shelf){animation:none}
 @keyframes appear{from{opacity:0}}
 @keyframes rise{from{opacity:0;translate:0 14px}}
 

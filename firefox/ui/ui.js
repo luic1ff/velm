@@ -83,7 +83,7 @@ document.addEventListener('click', (event) => {
 
 // The right button on a part of the window opens its own settings.
 document.addEventListener('contextmenu', (event) => {
-  if (event.defaultPrevented || event.target.closest('input, textarea, .tab, .card')) return;
+  if (event.defaultPrevented || event.target.closest('input, textarea, .tab, .group, .card')) return;
   const chapter = event.target.closest('.island, .quick') ? 'isle' : event.target.closest('aside, .tabs-top') ? 'tabs' : event.target.closest('.pane.start') ? 'home' : '';
   if (!chapter) return;
   event.preventDefault();
@@ -367,6 +367,12 @@ const DRIPS = {
     label($('[data-act=save].ic', el), say('Сохранить снимок'));
     label($('[data-act=folder].ic', el), say('Показать в папке'));
     label($('[data-act=hide]', el), say('Скрыть'));
+  } },
+  later: { html: '<span class="sign"><svg><use href="#later"/></svg></span><button class="text" data-act="open"></button><button class="go" data-act="back"></button>', draw: (el, item) => {
+    $('.text', el).textContent = say('Отложено на потом');
+    label($('.text', el), item.title);
+    $('.go', el).textContent = say('Вернуть');
+    label($('.go', el), say('Вернуть') + ': ' + item.title);
   } },
   zoom: { html: button('reduce', 'minus') + '<button class="text" data-act="reset"></button>' + button('enlarge', 'plus'), draw: (el, item) => {
     $('.text', el).textContent = item.percent + '%';
@@ -659,17 +665,17 @@ if (part === 'main') {
   let hinted = null, soon = 0;
   const hint = (el) => {
     clearTimeout(soon);
-    const id = el ? Number(el.dataset.id) : null;
+    const id = el ? el.dataset.group || Number(el.dataset.id) : null;
     if (id === hinted) return;
     const tell = () => {
-      const t = state.tabs.find((x) => x.id === id), r = el?.isConnected && t && el.getBoundingClientRect();
+      const g = state.groups.find((x) => x.id === id), t = g || state.tabs.find((x) => x.id === id), r = el?.isConnected && t && el.getBoundingClientRect();
       hinted = r ? id : null;
-      send('hint', r ? { title: nameOf(t), more: [/^http/.test(t.url) && t.host, t.asleep && say('Спит')].filter(Boolean).join(' · '), y: r.y + r.height / 2 - 48 } : null);
+      send('hint', r ? { title: g ? g.name || say('Группа') : nameOf(t), more: g ? say('Вкладок: {n}', { n: g.count }) : [/^http/.test(t.url) && t.host, t.asleep && say('Спит')].filter(Boolean).join(' · '), y: r.y + r.height / 2 - 48 } : null);
     };
     soon = setTimeout(tell, !el ? 90 : hinted === null ? 260 : 0);
   };
-  aside.addEventListener('pointerover', (event) => hint(!state.peek && !held && !pull && !event.buttons && document.body.classList.contains('narrow') ? event.target.closest('.tab[data-id]') : null));
-  aside.checkHint = () => { if (hinted !== null && (!state.tabs.some((t) => t.id === hinted) || !document.body.classList.contains('narrow') || state.popup)) hint(null); };
+  aside.addEventListener('pointerover', (event) => hint(!state.peek && !held && !pull && !event.buttons && document.body.classList.contains('narrow') ? event.target.closest('.tab[data-id],.group') : null));
+  aside.checkHint = () => { if (hinted !== null && (![...state.tabs, ...state.groups].some((t) => t.id === hinted) || !document.body.classList.contains('narrow') || state.popup)) hint(null); };
   aside.onpointerleave = aside.onpointerdown = () => { clearTimeout(resting); resting = 0; hint(null); };
 }
 if (part === 'side') {
@@ -757,6 +763,16 @@ function drawPic(el, t) {
   $('b', pic).textContent = t.url ? ([...((/^http/.test(t.url) && t.host) || t.title || t.host || '').replace(/^.* · /, '')].find((c) => /[\p{L}\p{N}]/u.test(c)) || '·').toUpperCase() : '';
 }
 
+function signOf(item, data) {
+  const pic = document.createElement('span');
+  pic.className = 'pic';
+  html(pic, '<i class="dot"></i><b aria-hidden="true"></b><img alt="">');
+  pic.style.setProperty('--dot', vivid(item.color) ? item.color : '#5b7a86');
+  $('b', pic).textContent = ([...(item.host || item.title || '')].find((c) => /[\p{L}\p{N}]/u.test(c)) || '·').toUpperCase();
+  if (data) { const img = $('img', pic); pic.classList.add('has'); img.onload = () => { pic.dataset.plate = plateOf(img); }; img.onerror = () => pic.classList.remove('has'); img.src = data; }
+  return pic;
+}
+
 // Elements are kept between updates, so a click is never lost while a page is loading.
 // A tab is taken with the mouse and carried: along the list to another place, or away from it into a window of its own.
 let held = null;
@@ -767,7 +783,22 @@ function carry(list, top) {
   if (list.carry) return;
   list.carry = true;
   const at = (event) => { const r = list.getBoundingClientRect(); return top ? event.clientX - r.left + list.scrollLeft : event.clientY - r.top + list.scrollTop; };
-  const tabs = () => [...list.children].filter((el) => el.dataset.id);
+  const tabs = () => inList(list), where = (el) => el && (el.dataset.group ? { group: el.dataset.group } : { id: Number(el.dataset.id) });
+  // What moves as one: a tab; for the hand that has a group, also every other group with all its tabs.
+  const unitsOf = (all, whole) => {
+    const units = [];
+    for (const el of all) { if (whole && el.dataset.in && units.length) units.at(-1).els.push(el); else units.push({ els: [el] }); }
+    for (const u of units) { const [a, z] = [u.els[0], u.els.at(-1)]; u.at = start(a); u.size = start(z) + size(z) - u.at; }
+    return units;
+  };
+  const place = (u, by) => u.els.forEach((el) => put(el, by));
+  const aim = (h, on) => {
+    if (h.goal === on) return;
+    h.goal?.els[0].classList.remove('target');
+    h.goal = on;
+    on?.els[0].classList.add('target');
+    h.el.classList.toggle('joining', !!on);
+  };
   const start = (el) => (top ? el.offsetLeft : el.offsetTop), size = (el) => (top ? el.offsetWidth : el.offsetHeight), put = (el, by) => { el.style.translate = by ? (top ? by + 'px 0' : '0 ' + by + 'px') : ''; };
   // Where it is seen this very moment, also in the middle of a movement.
   const seenAt = (el) => { const [x, y = '0'] = getComputedStyle(el).translate.split(' '); return [el.offsetLeft + (parseFloat(x) || 0), el.offsetTop + (parseFloat(y) || 0)]; };
@@ -776,7 +807,11 @@ function carry(list, top) {
     if (!h) return;
     held = null;
     cancelAnimationFrame(h.scrolling);
+    clearTimeout(h.waits);
     if (!h.on) return;
+    const { goal } = h;
+    aim(h, null);
+    if (dropped && !goal) h.to = h.spot(() => .5);
     const pairs = dropped && h.aim !== undefined && h.aim !== null, gone = dropped && h.away && !pairs && !h.turn, tail = list.nextElementSibling;
     // Everything goes from where it is seen to its place with one spring, the highlight painted on the tab itself.
     const rest = () => {
@@ -785,10 +820,9 @@ function carry(list, top) {
       [...h.all, tail].forEach((el) => put(el, 0));
       list.classList.remove('carrying');
       list.classList.add('settling');
-      h.el.classList.remove('held', 'away');
-      h.el.classList.add('landing');
+      h.mine.els.forEach((el) => { el.classList.remove('held', 'away', 'along'); el.classList.add('landing'); });
       clearTimeout(list.settling);
-      list.settling = setTimeout(() => { list.classList.remove('settling'); h.el.classList.remove('landing'); }, 480);
+      list.settling = setTimeout(() => { list.classList.remove('settling'); h.mine.els.forEach((el) => el.classList.remove('landing')); }, 480);
       return seen;
     };
     const home = () => { if (list.rest === rest) shift(rest(), [...h.all, tail]); };
@@ -800,27 +834,42 @@ function carry(list, top) {
     if (dropped && h.turn) { if (h.turn === 'swap') send('swap'); return home(); }
     if (pairs) { send('pair', { id: Number(h.el.dataset.id), first: h.aim === 0 }); return home(); }
     if (part === 'main') lureTo(null);
-    if (!dropped || (h.to === h.from && !h.away)) return home();
-    send('moveTab', { id: Number(h.el.dataset.id), index: h.to, away: h.away, x: event.screenX, y: event.screenY });
+    if (!dropped || (h.to === h.from && !h.away && !goal && !h.out)) return home();
+    const id = Number(h.el.dataset.id), others = h.units.filter((u) => u !== h.mine), next = others[h.to]?.els[0], prev = others[h.to - 1]?.els.at(-1), own = h.el.dataset.in;
+    if (h.el.dataset.group) send('moveGroup', { id: h.el.dataset.group, next: where(next), prev: where(prev) });
+    else if (goal && !h.away) { const on = where(goal.els[0]); if (on.group) send('joinGroup', { id, group: on.group }); else send('joinTabs', { id, mate: on.id }); }
+    // Between two tabs of a group it is in the group. After its last one it stays in if it was there, and stays out if it was not.
+    else send('moveTab', { id, next: where(next), prev: where(prev), group: h.out ? '' : next?.dataset.in || (own && prev && (prev.dataset.in || prev.dataset.group) === own ? own : ''), away: h.away, x: event.screenX, y: event.screenY });
     setTimeout(home, !gone ? 700 : state.tabs.length > 1 ? 4000 : 600); // nothing came of it
   };
   const follow = (event) => {
-    const h = held, now = at(event), r = list.getBoundingClientRect(), step = h.place.size + 2, tail = list.nextElementSibling;
-    h.away = top ? event.clientY < -AWAY / 2 || event.clientY > r.bottom + AWAY : event.clientX < -AWAY / 2 || event.clientX > r.right + AWAY || event.clientY < -AWAY / 2 || event.clientY > innerHeight + AWAY / 2;
+    const h = held, now = at(event), r = list.getBoundingClientRect(), step = h.mine.size + 2, tail = list.nextElementSibling;
+    h.away = !h.el.dataset.group && (top ? event.clientY < -AWAY / 2 || event.clientY > r.bottom + AWAY : event.clientX < -AWAY / 2 || event.clientX > r.right + AWAY || event.clientY < -AWAY / 2 || event.clientY > innerHeight + AWAY / 2);
     h.el.classList.toggle('away', h.away);
-    const first = h.places[0], last = h.places.at(-1), by = Math.max(first.at - h.place.at, Math.min(last.at + last.size - h.place.at - h.place.size, now - h.grip)), near = h.place.at + by, far = near + h.place.size;
-    if (!h.away) put(h.el, by);
-    h.to = h.from;
-    h.places.forEach((p, i) => {
-      if (i === h.from) return;
-      const after = i > h.from, over = !h.away && (after ? far > p.at + p.size / 2 : near < p.at + p.size / 2);
-      put(h.all[i], after ? (over || h.away ? -step : 0) : over ? step : 0); // away from the list its place closes
-      if (over) h.to = after ? Math.max(h.to, i) : Math.min(h.to, i);
-    });
+    // The last tab of a group goes out of it past the end of the list.
+    const { units, mine, from } = h, first = units[0], last = units.at(-1), own = h.el.dataset.in, end = last.at + last.size - mine.at - mine.size, room = own ? 26 : 0, mid = (u) => u.at + u.size / 2, over_ = h.el.dataset.group ? 0 : .2; // a little past the middle of the first and of the last one
+    const by = Math.max(Math.min(first.at - mine.at, mid(first) - first.size * over_ - mid(mine)), Math.min(Math.max(end + room, mid(last) + last.size * over_ - mid(mine)), now - h.grip));
+    h.out = !!own && !h.away && by > end + 12;
+    if (!h.away) place(mine, by);
+    // How much of another one is covered, 1 is middle over middle. Lying on it for a moment, a tab makes a group with it; carried a little further, it changes places with it.
+    const covers = (u, i) => 1 + (mid(mine) + by - mid(u)) / u.size * (i > from ? 1 : -1);
+    const joins = (u) => { const el = u.els[0]; return !h.el.dataset.group && !h.el.classList.contains('pinned') && !state.choice && !el.classList.contains('pinned') && (el.dataset.group || el.dataset.in || NaN) !== own; };
+    h.spot = (part_) => { let to = from; units.forEach((u, i) => { if (i !== from && !h.away && covers(u, i) > part_(u)) to = i > from ? Math.max(to, i) : Math.min(to, i); }); return to; };
+    const limit = (u) => (joins(u) ? 1.12 : .5);
+    h.to = h.spot(limit);
+    units.forEach((u, i) => { if (i !== from) place(u, i > from ? (h.away || i <= h.to ? -step : 0) : i >= h.to ? step : 0); }); // away from the list its place closes
+    const over = h.away || h.out ? null : units.find((u, i) => { if (i === from || !joins(u)) return false; const c = covers(u, i); return c > .62 && c <= 1.12; }) || null;
+    if (over !== h.over) {
+      h.over = over;
+      clearTimeout(h.waits);
+      aim(h, null);
+      if (over) h.waits = setTimeout(() => { if (held === h) aim(h, over); }, 140);
+    }
     put(tail, h.away ? -step : 0);
     // Outside the list the tab hangs on the cursor.
     if (h.away || h.ghost) send('ghost', h.away ? { title: $('.name', h.el).textContent, color: h.el.style.getPropertyValue('--dot'), x: event.screenX, y: event.screenY } : null);
     h.ghost = h.away;
+    if (h.el.dataset.group) return;
     // Over the side of the page it is going to be the second screen, over the middle and outside the window a window of its own.
     if (part !== 'main') return;
     const id = Number(h.el.dataset.id), r2 = $('#panes').getBoundingClientRect(), part_ = (event.clientX - r2.x) / r2.width, inside = event.clientY > r2.y && event.clientY < r2.bottom && part_ > 0 && part_ < 1;
@@ -830,8 +879,8 @@ function carry(list, top) {
     lureTo(h.aim, state.tabs.find((t) => t.id === id));
   };
   list.addEventListener('pointerdown', (event) => {
-    const el = event.target.closest('.tab');
-    if (event.button || !el?.dataset.id || event.target.closest('.shut')) return;
+    const el = event.target.closest('.tab,.group');
+    if (event.button || !(el?.dataset.id || el?.dataset.group) || event.target.closest('.shut,.aside,.tone,input')) return;
     held = { el, list, x: event.clientX, y: event.clientY };
     try { $('.open', el).setPointerCapture(event.pointerId); } catch { /* the button is already up */ } // even a quick jerk away is heard
   });
@@ -841,15 +890,16 @@ function carry(list, top) {
     if (!(event.buttons & 1)) return let_go(event, false);
     if (!h.on) {
       if (Math.hypot(event.clientX - h.x, event.clientY - h.y) < 6) return;
-      const all = tabs(), places_ = all.map((el) => ({ at: start(el), size: size(el) })), from = all.indexOf(h.el);
+      const all = tabs(), units = unitsOf(all, !!h.el.dataset.group), from = units.findIndex((u) => u.els[0] === h.el);
       if (from < 0) { held = null; return; }
-      Object.assign(h, { on: true, all, places: places_, from, to: from, place: places_[from], ids: list.ids, grip: at({ clientX: h.x, clientY: h.y }) });
+      Object.assign(h, { on: true, all, units, from, to: from, mine: units[from], spot: () => from, goal: null, over: null, ids: list.ids, grip: at({ clientX: h.x, clientY: h.y }) });
       clearTimeout(list.settling);
-      list.querySelector('.landing')?.classList.remove('landing');
+      list.querySelectorAll('.landing').forEach((el) => el.classList.remove('landing'));
       list.classList.remove('settling');
       all.forEach((el) => el.getAnimations().forEach((a) => a.cancel()));
       list.classList.add('carrying');
       h.el.classList.add('held');
+      h.mine.els.slice(1).forEach((el) => el.classList.add('along'));
       // A long list moves along when the tab comes to its edge.
       let rolled = 0;
       const roll = (now) => {
@@ -872,53 +922,149 @@ function carry(list, top) {
   list.dropCarried = () => { if (held?.list === list) let_go(held.last || {}, false); };
 }
 
+// ---- groups of tabs
+const inList = (list) => [...list.children].filter((el) => el.dataset.id || el.dataset.group);
+function groupHead(g) {
+  const el = document.createElement('div');
+  el.dataset.group = g.id;
+  html(el, '<button class="tone"><i></i></button><button class="open"><span class="name"></span><small></small><svg class="turn"><use href="#dn"/></svg></button>');
+  $('.open', el).onclick = () => send('foldGroup', g.id);
+  $('.tone', el).onclick = () => send(document.body.classList.contains('narrow') && part === 'main' ? 'foldGroup' : 'toneGroup', g.id);
+  el.oncontextmenu = (event) => { event.preventDefault(); send('groupMenu', { id: g.id, x: event.screenX, y: event.screenY }); };
+  return el;
+}
+function drawHead(el, g) {
+  const look = [g.name, g.color, g.folded, g.count, state.lang].join('|');
+  el.folded = g.folded;
+  if (el.look === look) return;
+  el.look = look;
+  el.className = ['group', ...['held', 'landing', 'target', 'naming'].filter((c) => el.classList.contains(c)), g.folded && 'folded', !g.name && 'unnamed'].filter(Boolean).join(' ');
+  el.dataset.tone = g.color;
+  $('.name', el).textContent = g.name || say('Группа');
+  $('small', el).textContent = g.count;
+  label($('.tone', el), say('Сменить цвет'));
+  label($('.open', el), (g.name || say('Группа')) + ': ' + say(g.folded ? 'Развернуть группу' : 'Свернуть группу'));
+  $('.open', el).setAttribute('aria-expanded', String(!g.folded));
+}
+window.velm.on('naming', (id) => {
+  const el = [...document.querySelectorAll('.group')].find((x) => x.dataset.group === id && x.offsetWidth), g = state.groups.find((x) => x.id === id);
+  if (!el || !g || el.classList.contains('naming')) return send('nameGroup', { group: id });
+  const input = Object.assign(document.createElement('input'), { value: g.name, maxLength: 60, placeholder: say('Название группы'), spellcheck: false });
+  input.setAttribute('aria-label', say('Название группы'));
+  const done = (keep) => {
+    if (!el.classList.contains('naming')) return;
+    el.classList.remove('naming');
+    input.remove();
+    send('nameGroup', { group: id, name: keep ? input.value : undefined });
+  };
+  input.onkeydown = (event) => { if (event.isComposing) return; if (event.key === 'Enter') done(true); else if (event.key === 'Escape') { event.preventDefault(); event.stopPropagation(); done(false); } };
+  input.onblur = () => done(true);
+  el.classList.add('naming');
+  $('.tone', el).after(input);
+  el.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+  window.focus();
+  input.focus();
+  input.select();
+});
+// Under the head of its group.
+function tuck(el, at, head) {
+  const { offsetWidth: w, offsetHeight: h } = el, list = el.parentNode;
+  if (still.matches || !w || !head) return el.remove();
+  delete el.dataset.id;
+  el.inert = true;
+  Object.assign(el.style, { position: 'absolute', left: at[0] + 'px', top: at[1] + 'px', width: w + 'px', height: h + 'px', margin: 0, zIndex: 0, pointerEvents: 'none' });
+  list.append(el);
+  move(el, [{ opacity: 1, translate: '0 0', scale: 1 }, { opacity: 0, translate: (head.offsetLeft - at[0]) + 'px ' + (head.offsetTop - at[1]) + 'px', scale: .92 }], { duration: 240, easing: 'cubic-bezier(.4,0,.6,1)', fill: 'forwards' }).onfinish = () => el.remove();
+}
+// The icon of a site on its way to the shelf, when the shelf is in sight.
+function fly(el) {
+  const to = part === 'main' && [...document.querySelectorAll('.pane.start .shelf')].find((x) => x.offsetWidth), pic = $('.pic', el);
+  if (!to || still.matches || !pic) return;
+  const a = pic.getBoundingClientRect(), b = to.getBoundingClientRect(), it = pic.cloneNode(true), x = b.x + 26 - a.x, y = b.y + 58 - a.y;
+  it.classList.add('flying');
+  Object.assign(it.style, { left: a.x + 'px', top: a.y + 'px' });
+  it.style.setProperty('--dot', el.style.getPropertyValue('--dot'));
+  document.body.append(it);
+  move(it, [{ translate: '0 0', scale: 1 }, { translate: x * .5 + 'px ' + (y * .5 - 46) + 'px', scale: 1.5, offset: .5 }, { translate: x + 'px ' + y + 'px', scale: 1 }], { duration: 520, easing: 'cubic-bezier(.4,.1,.3,1)', fill: 'forwards' }).onfinish = () => it.remove();
+}
+
 function drawTabs(list, top = false) {
-  const strip = state.tabs.filter((t) => !t.choosing);
+  // What stands in the list: the head of a group, then its tabs. Of a folded group only the head, and the tab in front if it is there.
+  const strip = [], groups = new Map(state.groups.map((g) => [g.id, g]));
+  let last = null;
+  for (const t of state.tabs) {
+    if (t.choosing) continue;
+    const g = groups.get(t.group);
+    if (g && g !== last) strip.push({ key: 'g' + g.id, g });
+    last = g;
+    if (!g?.folded || t.id === state.active) strip.push({ key: 't' + t.id, t, g });
+  }
   carry(list, top);
   if (top) roll(list);
   const anew = !list.ids;
-  if (held?.on && held.list === list && held.ids !== strip.map((t) => t.id).join()) list.dropCarried(); // tabs came or went meanwhile
-  const tabs = () => [...list.children].filter((el) => el.dataset.id);
-  const known = new Map(tabs().map((el) => [Number(el.dataset.id), el]));
-  const ids = strip.map((t) => t.id).join();
+  if (held?.on && held.list === list && held.ids !== strip.map((i) => i.key + (i.t && i.g ? '@' + i.g.id : '')).join()) list.dropCarried(); // tabs came or went meanwhile
+  const tabs = () => inList(list), keyed = (el) => (el.dataset.group ? 'g' + el.dataset.group : 't' + el.dataset.id);
+  const known = new Map(tabs().map((el) => [keyed(el), el])), heads = new Map(tabs().filter((el) => el.dataset.group).map((el) => [el.dataset.group, el])), turned = new Set();
+  const ids = strip.map((i) => i.key + (i.t && i.g ? '@' + i.g.id : '')).join();
   const tail = list.nextElementSibling; // "New" goes along with the tabs
   const carried = list.ids !== ids && list.rest?.(), { gone } = list;
   const before = carried || (list.ids && list.ids !== ids && list.offsetWidth ? places([...known.values(), tail]) : null);
-  list.classList.toggle('lone', strip.length === 1 && !strip[0].url);
+  list.classList.toggle('lone', strip.length === 1 && !strip[0].t?.url);
   list.ids = ids;
-  strip.forEach((t, i) => {
-    let el = known.get(t.id);
+  strip.forEach(({ key, t, g }, i) => {
+    let el = known.get(key);
+    if (!t) {
+      el ||= groupHead(g);
+      known.delete(key);
+      if (list.children[i] !== el) list.insertBefore(el, list.children[i] || null);
+      if (el.look && el.folded !== g.folded) turned.add(g.id);
+      return drawHead(el, g);
+    }
     if (!el) {
       el = document.createElement('div');
       el.dataset.id = t.id;
-      html(el, '<button class="open"><span class="pic"><i class="dot"></i><b aria-hidden="true"></b><img alt=""><svg class="petals" viewBox="0 0 20 20"><path d="M2 3c5 1 7 6 8 14C5 15 2 10 2 3Z"/><path d="M18 3c-1 6-3 10-6.5 13C11.5 10 13 5 18 3Z" opacity=".5"/></svg><svg class="tune"><use/></svg></span><span class="name"></span></button><svg class="pin"><use href="#pin"/></svg><svg class="moon" role="img"><use href="#moon"/></svg><button class="shut"><svg><use href="#x"/></svg></button>');
+      html(el, '<button class="open"><span class="pic"><i class="dot"></i><b aria-hidden="true"></b><img alt=""><svg class="petals" viewBox="0 0 20 20"><path d="M2 3c5 1 7 6 8 14C5 15 2 10 2 3Z"/><path d="M18 3c-1 6-3 10-6.5 13C11.5 10 13 5 18 3Z" opacity=".5"/></svg><svg class="tune"><use/></svg></span><span class="name"></span></button><svg class="pin"><use href="#pin"/></svg><svg class="moon" role="img"><use href="#moon"/></svg><button class="aside"><svg><use href="#later"/></svg></button><button class="shut"><svg><use href="#x"/></svg></button>');
       $('.open', el).onclick = () => (top && state.active === t.id ? send('address') : send('pick', t.id));
       $('.shut', el).onclick = () => send('close', t.id);
+      $('.aside', el).onclick = () => { fly(el); send('later', t.id); };
       el.onauxclick = (event) => { if (event.button === 1) send('close', t.id); };
       el.oncontextmenu = (event) => { event.preventDefault(); send('tabMenu', { id: t.id, x: event.screenX, y: event.screenY }); };
     }
-    known.delete(t.id);
+    known.delete(key);
+    el.dataset.in = g?.id || '';
     const on = t.id === state.active;
     if (list.children[i] !== el) list.insertBefore(el, list.children[i] || null);
     if (on && list.dataset.on !== String(t.id)) {
       if (top) list.show?.(el, !!list.dataset.on); else el.scrollIntoView({ block: 'nearest' });
       list.dataset.on = t.id;
     }
-    const look = [on, state.panes.includes(t.id), t.asleep, t.loading, t.url, t.title, t.host, t.color, t.theme, t.icon, t.sound, t.muted, t.pinned, state.lang].join('|');
+    const look = [on, state.panes.includes(t.id), t.asleep, t.loading, t.url, t.title, t.host, t.color, t.theme, t.icon, t.sound, t.muted, t.pinned, g?.id, g?.color, state.lang].join('|');
     if (el.look === look) return;
     el.look = look;
-    el.className = ['tab', ...['held', 'away', 'landing'].filter((c) => el.classList.contains(c)), on && 'on', !on && state.panes.includes(t.id) && 'pane-on', t.asleep && 'asleep', t.loading && 'loading', t.sound && 'loud', t.muted && 'hushed', t.pinned && 'pinned', !t.url && 'start'].filter(Boolean).join(' ');
+    el.className = ['tab', ...['held', 'away', 'landing', 'along', 'target'].filter((c) => el.classList.contains(c)), on && 'on', !on && state.panes.includes(t.id) && 'pane-on', t.asleep && 'asleep', t.loading && 'loading', t.sound && 'loud', t.muted && 'hushed', t.pinned && 'pinned', !t.url && 'start', g && 'in', /^http/.test(t.url) && !t.pinned && !state.private && !state.single && 'puts'].filter(Boolean).join(' ');
     el.style.setProperty('--dot', colorOf(t) || '#5b7a86');
+    if (g) el.dataset.tone = g.color; else delete el.dataset.tone;
     drawPic(el, t);
     $('.tune use', el).setAttribute('href', t.muted ? '#hush' : '#note');
     $('.name', el).textContent = top && on && t.host ? t.host : nameOf(t);
     $('.open', el).title = nameOf(t);
     $('.moon', el).setAttribute('aria-label', say('Спит'));
     $('.shut', el).setAttribute('aria-label', say('Закрыть вкладку'));
+    label($('.aside', el), say('Отложить на потом'));
     $('.open', el).setAttribute('aria-current', on ? 'page' : 'false');
   });
-  known.forEach((el) => (el === gone || anew ? el.remove() : burst(el, before?.get(el)))); // a tab carried away is already out of the list
-  if (before) shift(before, [...tabs(), tail]);
+  // A tab carried away is already out of the list. The tabs of a group go under its head and come out of it.
+  known.forEach((el) => {
+    const head = heads.get(el.dataset.in);
+    if (el === gone || anew) return el.remove();
+    delete el.dataset.group;
+    if (turned.has(el.dataset.in) && before?.has(el)) tuck(el, before.get(el), head); else burst(el, before?.get(el));
+  });
+  if (before) {
+    const fresh = tabs().filter((el) => turned.has(el.dataset.in) && !before.has(el));
+    for (const el of fresh) { before.set(el, before.get(heads.get(el.dataset.in))); move(el, [{ opacity: 0 }, { opacity: 1 }], { duration: 200, easing: 'ease-out' }); }
+    shift(before, [...tabs(), tail]);
+  }
   flow(list, tabs().find((el) => Number(el.dataset.id) === state.active));
   list.ends?.();
 }
@@ -1169,9 +1315,59 @@ function drawPanes() {
   });
   panesNow().slice(state.panes.length).forEach((el) => el.remove());
   begin?.();
+  drawShelf();
   const field = document.querySelector('.pane.start:not(.choosing) .ask');
   window.VelmPet.tell(state, field, field && state.panes[panesNow().indexOf(field.closest('.pane'))]);
   tellField();
+}
+
+// ---- the shelf "Later" on the new tab: what is on it comes from velm.js, with the icons, only when it has changed
+let shelf = { items: [], total: 0 }, shelfAt = 0;
+window.velm.on('shelf', (next) => { shelf = next; if (state) drawShelf(); });
+const ago = (time) => {
+  const min = Math.round((Date.now() - time) / 60000), as = (n, unit) => new Intl.RelativeTimeFormat(state.lang, { numeric: 'auto' }).format(-n, unit);
+  return min < 1 ? say('только что') : min < 60 ? as(min, 'minute') : min < 1440 ? as(Math.round(min / 60), 'hour') : as(Math.round(min / 1440), 'day');
+};
+function drawShelf() {
+  const box = document.querySelector('.pane.start:not(.choosing) .shelf');
+  if (!box) return;
+  if (state.shelf && shelfAt !== state.shelf) { shelfAt = state.shelf; send('shelf'); }
+  const shown = shelf.total > 6 ? shelf.items.slice(0, 5) : shelf.items, cards = $('.puts-on', box), key = JSON.stringify([shown, shelf.total, state.lang]);
+  if (state.private || cards.key === key) return;
+  const anew = cards.key === undefined, before = anew || !cards.offsetWidth ? null : places(cards.children), known = new Map([...cards.children].filter((el) => !el.inert).map((el) => [el.dataset.key, el]));
+  cards.key = key;
+  box.hidden = !shelf.total;
+  $('small', box).textContent = shelf.total;
+  const face = new Map(shelf.items.filter((i) => i.face !== undefined).map((i) => [i.site, i.face]));
+  const now = shown.map((item) => {
+    let el = known.get(item.url);
+    known.delete(item.url);
+    if (!el) {
+      el = document.createElement('div');
+      el.className = 'put';
+      el.dataset.key = item.url;
+      html(el, '<button class="take"><span class="name"></span><small></small></button><button class="shut"><svg><use href="#x"/></svg></button>');
+      $('.take', el).prepend(signOf(item, face.get(item.site)));
+      $('.take', el).title = item.url;
+      $('.take', el).onclick = (event) => send('takeLater', { url: item.url, fresh: event.ctrlKey });
+      $('.take', el).onauxclick = (event) => { if (event.button === 1) send('takeLater', { url: item.url, fresh: true }); };
+      $('.shut', el).onclick = () => send('dropLater', item.url);
+    }
+    $('.name', el).textContent = item.title || item.host;
+    $('small', el).textContent = ago(item.time);
+    label($('.shut', el), say('Убрать с полки'));
+    return el;
+  });
+  if (shelf.total > shown.length) {
+    const more = known.get('+') || Object.assign(document.createElement('button'), { className: 'put rest-of', onclick: () => send('popup', 'library:later') });
+    known.delete('+');
+    more.dataset.key = '+';
+    more.textContent = say('Ещё {n}', { n: shelf.total - shown.length });
+    now.push(more);
+  }
+  known.forEach((el) => (before ? burst(el, before.get(el)) : el.remove()));
+  now.forEach((el, i) => { if (cards.children[i] !== el) cards.insertBefore(el, cards.children[i] || null); });
+  if (before) shift(before, now);
 }
 
 // The search opens exactly where the field of the new tab is.
@@ -1837,6 +2033,7 @@ if (part === 'overlay') {
     }
     if (popup) warming = null;
     document.querySelectorAll('.seg').forEach((s) => flow(s, $('[aria-checked=true]', s)));
+    if (popup?.kind !== 'library') keys.hide(); // an open password does not stay in a closed card
     if (popup?.kind === 'library') openSection(popup.text || 'bookmarks');
     if (popup?.kind === 'feedback') openFeedback();
     if (popup?.kind === 'welcome') { $('#welcome-marks').replaceChildren(); toStep(0, 0); }
@@ -1856,7 +2053,8 @@ if (part === 'overlay') {
   const commands = () => [
     [say('Новая вкладка'), 'new', undefined, 'plus'],
     ...(state.tabs.find((t) => t.id === state.active)?.url ? [[state.starred ? say('Убрать из закладок') : say('Добавить в закладки'), 'star', undefined, 'star']] : []),
-    [say('Закладки'), 'popup', 'library:bookmarks', 'star'], [say('История'), 'popup', 'library:history', 'clock'], [say('Загрузки'), 'popup', 'library:downloads', 'down'], [say('Настройки'), 'popup', 'library:settings', 'gear'],
+    ...(state.tabs.some((t) => t.id === state.active && /^http/.test(t.url) && !t.pinned) && !state.private ? [[say('Отложить на потом'), 'later', undefined, 'later']] : []),
+    [say('Закладки'), 'popup', 'library:bookmarks', 'star'], ...(state.private ? [] : [[say('Потом'), 'popup', 'library:later', 'later']]), [say('История'), 'popup', 'library:history', 'clock'], [say('Загрузки'), 'popup', 'library:downloads', 'down'], [say('Пароли'), 'popup', 'library:passwords', 'key'], [say('Настройки'), 'popup', 'library:settings', 'gear'],
     [say('Горячие клавиши'), 'popup', 'library:keys', 'gear'], [say('Экран приветствия'), 'popup', 'welcome', 'spark'], ...(state.feedback ? [[say('Оставить отзыв'), 'popup', 'feedback', 'talk']] : []),
     [state.panes.length > 1 ? say('Убрать второй экран') : say('Два экрана'), 'split', undefined, 'split'], ...(state.panes.length > 1 && !state.choice ? [[say('Поменять экраны местами'), 'swap', undefined, 'split']] : []),
     [say('Сервисы Google'), 'popup', 'google', 'google'], [say('ИИ-помощники'), 'popup', 'ai', 'spark'],
@@ -2012,8 +2210,9 @@ if (part === 'overlay') {
   // ---- library: bookmarks, history, downloads, settings
 
   const list = $('#list'), find = $('#find'), wipe = $('#wipe');
-  const EMPTY = { bookmarks: 'Закладок пока нет. Откройте сайт и нажмите Ctrl + D.', history: 'История пуста.', downloads: 'Скачанные файлы появятся здесь.' };
+  const EMPTY = { bookmarks: 'Закладок пока нет. Откройте сайт и нажмите Ctrl + D.', later: 'Здесь будут сайты, которые вы отложите на потом.', history: 'История пуста.', downloads: 'Скачанные файлы появятся здесь.', passwords: 'Паролей пока нет. Velm предложит сохранить пароль, когда вы войдёте на сайт.' };
   let section = '';
+  const keys = { shown: null, form: null, timer: 0, hide() {} };
 
   // Who gets what, and whose work Velm is made of.
   const paragraphs = (...texts) => texts.map((text) => { const p = document.createElement('p'); p.className = 'note'; p.textContent = say(text); return p; });
@@ -2124,7 +2323,7 @@ if (part === 'overlay') {
     next.focus();
   };
 
-  const invite = () => { find.placeholder = section === 'history' ? say('Найти в истории') : section === 'settings' ? say('Найти настройку: тема, реклама, папка…') : say('Найти в закладках'); };
+  const invite = () => { find.placeholder = section === 'history' ? say('Найти в истории') : section === 'settings' ? say('Найти настройку: тема, реклама, папка…') : section === 'passwords' ? say('Найти сайт или логин') : section === 'later' ? say('Найти на полке') : say('Найти в закладках'); };
   fixed.push(invite); // the language is changed right here, with the field in sight
   function openSection(name) {
     const [, chapter] = name.split('/'); // "settings/tabs" opens that chapter
@@ -2136,15 +2335,17 @@ if (part === 'overlay') {
     document.querySelectorAll('[data-section]').forEach((b) => b.classList.toggle('on', b.dataset.section === (name === 'import' ? 'bookmarks' : ABOUT[name] ? 'settings' : name)));
     flow($('.library nav'), $('.library nav .on'));
     move($(name === 'settings' ? '#settings' : '#list'), [{ opacity: 0, translate: way ? way * 22 + 'px 0' : '0 10px' }, { opacity: 1, translate: '0 0' }], { duration: way ? 340 : 260, easing: way ? settling() : 'ease-out' });
-    find.hidden = !['bookmarks', 'history', 'settings'].includes(name);
+    keys.shown = keys.form = null;
+    find.hidden = !['bookmarks', 'later', 'history', 'settings', 'passwords'].includes(name);
     find.value = '';
     invite();
     list.hidden = name === 'settings';
     $('#settings').hidden = name !== 'settings';
     if (name === 'settings') { window.VelmSettings.show(chapter); window.VelmSettings.draw(); }
-    $('.library footer').hidden = !['history', 'bookmarks', 'downloads'].includes(name);
+    $('.library footer').hidden = !['history', 'bookmarks', 'downloads', 'passwords'].includes(name);
     wipe.hidden = name !== 'history' && name !== 'downloads';
-    $('#bring-marks').hidden = name !== 'bookmarks';
+    $('#add-pass').hidden = name !== 'passwords';
+    $('#bring-marks').hidden = name !== 'bookmarks' && name !== 'passwords';
     calm();
     list.replaceChildren();
     if (ABOUT[name]) ABOUT[name]();
@@ -2213,9 +2414,9 @@ if (part === 'overlay') {
     move($('.meta', el), [{ opacity: 0, translate: '0 6px' }, { opacity: 1, translate: '0 0' }], { duration: 420, easing: spring() });
   });
 
-  window.velm.on('changed', (what) => { if (what === section && popup?.kind === 'library') ask(); });
+  window.velm.on('changed', (what) => { if (what === section && popup?.kind === 'library' && !keys.form) ask(); });
   window.velm.on('library', (next) => {
-    if (next.section !== section || next.q !== (find.hidden ? '' : find.value.trim().toLowerCase())) return;
+    if (keys.form || next.section !== section || next.q !== (find.hidden ? '' : find.value.trim().toLowerCase())) return;
     const look = JSON.stringify(next);
     if (section !== 'downloads' && list.firstChild && list.look === look) return; // told twice about one change: what is still moving goes on
     list.look = look;
@@ -2223,10 +2424,11 @@ if (part === 'overlay') {
       const p = document.createElement('p');
       p.className = 'empty';
       html(p, '<svg aria-hidden="true"><use/></svg><span></span>');
-      $('use', p).setAttribute('href', '#' + (next.q ? 'lens' : { bookmarks: 'star', history: 'clock', downloads: 'down' }[section]));
+      $('use', p).setAttribute('href', '#' + (next.q ? 'lens' : { bookmarks: 'star', later: 'later', history: 'clock', downloads: 'down', passwords: 'key' }[section]));
       p.lastChild.textContent = next.q ? say('Ничего не нашлось.') : say(EMPTY[section]);
       list.replaceChildren(p);
     } else if (section === 'downloads') drawDownloads(next.items);
+    else if (section === 'passwords') drawKeys(next.items);
     else drawPages(next.items);
   });
 
@@ -2255,6 +2457,125 @@ if (part === 'overlay') {
     return days === 0 ? say('Сегодня') : days === 1 ? say('Вчера') : new Date(time).toLocaleDateString(state.lang, { day: 'numeric', month: 'long', ...(days > 300 ? { year: 'numeric' } : {}) });
   }
 
+  // The sign of the site, as on its tab: the icon, else its first letter.
+  // ---- passwords. The password itself comes only when it is asked for, and is hidden again after half a minute.
+  const MASK = '••••••••••';
+  const act = (name, run) => Object.assign(document.createElement('button'), { className: 'plain', textContent: say(name), onclick: run });
+  function hideKey() {
+    clearTimeout(keys.timer);
+    const el = keys.shown && list.querySelector('.pass.open .secret-word');
+    if (el) { el.textContent = MASK; el.classList.remove('seen'); }
+    keys.shown = null;
+  }
+  keys.hide = hideKey;
+  function drawKeys(items) {
+    const face = new Map(items.filter((i) => i.face !== undefined).map((i) => [i.site, i.face])), before = closing && new Map([...list.children].map((el) => [el.dataset.key, el.offsetTop]));
+    const opened = list.querySelector('.pass.open')?.dataset.key;
+    closing = false;
+    const out = items.map((item) => {
+      const el = row(item.host, item.user || say('Без логина')), go = $('.go', el);
+      el.classList.add('pass');
+      el.dataset.key = item.id;
+      go.prepend(signOf(item, face.get(item.site)));
+      go.setAttribute('aria-expanded', 'false');
+      go.onclick = () => openKey(el, item);
+      tool(el, 'copy', say('Скопировать пароль'), () => send('passCopy', { id: item.id, what: 'password' }));
+      return el;
+    });
+    keys.shown = null;
+    list.replaceChildren(...out);
+    const again = opened && out.findIndex((el) => el.dataset.key === opened);
+    if (again >= 0 && opened) openKey(out[again], items[again], true);
+    if (before) for (const el of out) { const by = before.get(el.dataset.key) - el.offsetTop; if (by) move(el, [{ translate: `0 ${by}px` }, { translate: '0 0' }], { duration: 380, easing: spring() }); }
+  }
+  // One is open at a time: what is under it makes room.
+  function openKey(el, item, quiet) {
+    const was = list.querySelector('.pass.open'), rows = [...list.children], tops = rows.map((r) => r.offsetTop);
+    hideKey();
+    if (was) { was.classList.remove('open'); $('.go', was).setAttribute('aria-expanded', 'false'); $('.inside', was)?.remove(); }
+    if (was !== el) {
+      const box = document.createElement('div');
+      box.className = 'inside';
+      html(box, '<div class="field-of"><small></small><span class="user"></span></div><div class="field-of"><small></small><span class="secret-word"></span></div><div class="acts"></div>');
+      const [user, word] = box.querySelectorAll('.field-of');
+      $('small', user).textContent = say('Логин');
+      $('small', word).textContent = say('Пароль');
+      $('.user', user).textContent = item.user || say('Без логина');
+      $('.secret-word', word).textContent = MASK;
+      if (item.user) tool(user, 'copy', say('Скопировать логин'), () => send('passCopy', { id: item.id, what: 'user' }));
+      tool(word, 'eye', say('Показать пароль'), () => (keys.shown === item.id ? hideKey() : send('passShow', item.id)));
+      tool(word, 'copy', say('Скопировать пароль'), () => send('passCopy', { id: item.id, what: 'password' }));
+      const drop = act('Удалить', () => {
+        if (!drop.classList.contains('sure')) { drop.classList.add('sure'); drop.textContent = say('Удалить этот пароль?'); return; }
+        closing = true;
+        send('passDrop', item.id);
+      });
+      drop.onblur = () => { drop.classList.remove('sure'); drop.textContent = say('Удалить'); };
+      $('.acts', box).append(act('Открыть сайт', () => send('visit', { url: item.url, fresh: true })), act('Изменить', () => keyForm(item)), drop);
+      el.append(box);
+      el.classList.add('open');
+      $('.go', el).setAttribute('aria-expanded', 'true');
+      if (!quiet) { move(box, [{ opacity: 0, translate: '0 -10px' }, { opacity: 1, translate: '0 0' }], { duration: 300, easing: settling() }); el.scrollIntoView({ block: 'nearest' }); }
+    }
+    if (!quiet) rows.forEach((r, i) => { const by = tops[i] - r.offsetTop; if (by) move(r, [{ translate: `0 ${by}px` }, { translate: '0 0' }], { duration: 340, easing: settling() }); });
+  }
+  const WRONG = { site: 'Впишите адрес сайта, например example.com', password: 'Впишите пароль', twin: 'Для этого сайта такой логин уже есть' };
+  function keyForm(item) {
+    hideKey();
+    const form = keys.form = document.createElement('form');
+    form.className = 'key-form';
+    html(form, '<h3></h3><label><small></small><input name="site" maxlength="500" autocomplete="off" spellcheck="false"></label><label><small></small><input name="user" maxlength="500" autocomplete="off" spellcheck="false"></label><label><small></small><input name="password" type="password" maxlength="1000" autocomplete="new-password" spellcheck="false"></label><p class="wrong" aria-live="polite"></p><div class="acts"></div>');
+    $('h3', form).textContent = say(item ? 'Изменить пароль' : 'Новый пароль');
+    const [site, user, word] = form.querySelectorAll('input'), wrong = $('.wrong', form);
+    form.querySelectorAll('label small').forEach((s, i) => { s.textContent = say(['Сайт', 'Логин', 'Пароль'][i]); });
+    site.placeholder = 'example.com';
+    if (item) { site.value = item.host; site.readOnly = true; user.value = item.user; word.placeholder = say('Оставьте пустым, если пароль прежний'); }
+    const make = act('Придумать надёжный', () => send('passMake')), see = document.createElement('span');
+    make.type = 'button';
+    word.parentNode.classList.add('with-eye');
+    tool(word.parentNode, 'eye', say('Показать пароль'), () => { word.type = word.type === 'password' ? 'text' : 'password'; word.focus(); });
+    $('.ic', form).type = 'button';
+    const save = act('Сохранить'), back = act('Отмена', () => leave());
+    back.type = 'button';
+    save.classList.add('main');
+    see.className = 'gap';
+    $('.acts', form).append(make, see, back, save);
+    const leave = () => { keys.form = null; find.hidden = false; $('.library footer').hidden = false; list.look = ''; list.replaceChildren(); ask(); find.focus(); };
+    form.leave = leave;
+    form.say = (what) => { wrong.textContent = what ? say(WRONG[what]) : ''; if (what) { move(form, [0, -7, 6, -4, 2, 0].map((x) => ({ translate: x + 'px 0' })), { duration: 340 }); (what === 'site' ? site : what === 'twin' ? user : word).focus(); } };
+    form.oninput = () => { wrong.textContent = ''; };
+    form.onsubmit = (event) => { event.preventDefault(); send('passSave', { id: item?.id, site: site.value, user: user.value, password: word.value }); };
+    find.hidden = true;
+    $('.library footer').hidden = true;
+    list.replaceChildren(form);
+    move(form, [{ opacity: 0, translate: '0 12px' }, { opacity: 1, translate: '0 0' }], { duration: 300, easing: settling() });
+    (item ? user : site).focus();
+  }
+  $('#add-pass').onclick = () => keyForm();
+  window.velm.on('pass', ({ id, password }) => {
+    const el = list.querySelector('.pass.open');
+    if (password == null || el?.dataset.key !== id || popup?.kind !== 'library') return;
+    const word = $('.secret-word', el);
+    word.textContent = password;
+    word.classList.add('seen');
+    move(word, [{ opacity: 0 }, { opacity: 1 }], { duration: 180 });
+    keys.shown = id;
+    keys.timer = setTimeout(hideKey, 30000);
+  });
+  window.velm.on('passCopied', ({ id, what }) => {
+    const el = [...list.children].find((r) => r.dataset.key === id);
+    if (!el) return;
+    const buttons = [...el.querySelectorAll('.ic.copy')].filter((b) => (what === 'user') === !!b.closest('.field-of')?.querySelector('.user'));
+    for (const b of buttons) {
+      $('use', b).setAttribute('href', '#done');
+      b.classList.add('did');
+      clearTimeout(b.back);
+      b.back = setTimeout(() => { $('use', b).setAttribute('href', '#copy'); b.classList.remove('did'); }, 1400);
+    }
+  });
+  window.velm.on('passMade', (password) => { const word = keys.form?.querySelector('[name=password]'); if (!word) return; word.value = password; word.type = 'text'; word.focus(); keys.form.say(''); });
+  window.velm.on('passSaved', (wrong) => { if (!keys.form) return; if (wrong) keys.form.say(wrong); else keys.form.leave(); });
+
   let closing = false; // a row was just removed: the rest slide into its place
 
   function drawPages(items) {
@@ -2273,20 +2594,14 @@ if (part === 'overlay') {
       const el = row(item.title || item.host, (item.folder ? item.folder + ' · ' : '') + item.host);
       if (clock) $('.go', el).append(Object.assign(document.createElement('span'), { className: 'when', textContent: clock }));
       el.dataset.key = item.url + (item.time || '');
-      // The sign of the site, as on its tab: the icon, else its first letter.
-      const pic = document.createElement('span'), data = face.get(item.site);
-      pic.className = 'pic';
-      html(pic, '<i class="dot"></i><b aria-hidden="true"></b><img alt="">');
-      pic.style.setProperty('--dot', vivid(item.color) ? item.color : '#5b7a86');
-      $('b', pic).textContent = ([...(item.host || item.title || '')].find((c) => /[\p{L}\p{N}]/u.test(c)) || '·').toUpperCase();
-      if (data) { const img = $('img', pic); pic.classList.add('has'); img.onload = () => { pic.dataset.plate = plateOf(img); }; img.onerror = () => pic.classList.remove('has'); img.src = data; }
-      $('.go', el).prepend(pic);
+      $('.go', el).prepend(signOf(item, face.get(item.site)));
       $('.go', el).title = item.url;
-      $('.go', el).onclick = (event) => send('visit', { url: item.url, fresh: event.ctrlKey });
-      $('.go', el).onauxclick = (event) => { if (event.button === 1) send('visit', { url: item.url, fresh: true }); };
-      tool(el, 'x', section === 'history' ? say('Удалить из истории') : say('Убрать из закладок'), () => {
+      const cmd = section === 'later' ? 'takeLater' : 'visit';
+      $('.go', el).onclick = (event) => send(cmd, { url: item.url, fresh: event.ctrlKey });
+      $('.go', el).onauxclick = (event) => { if (event.button === 1) send(cmd, { url: item.url, fresh: true }); };
+      tool(el, 'x', section === 'later' ? say('Убрать с полки') : section === 'history' ? say('Удалить из истории') : say('Убрать из закладок'), () => {
         if (section === 'history') send('forget', { url: item.url, time: item.time });
-        else send('unstar', item.url);
+        else send(section === 'later' ? 'dropLater' : 'unstar', item.url);
         closing = true;
       });
       out.push(el);

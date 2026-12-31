@@ -197,6 +197,51 @@ Velm скопирует выбранное к себе. В другом брау
 Гц|Гц|Hz|Hz|Hz|Hz|Hz
 кГц|кГц|kHz|kHz|kHz|kHz|kHz
 Вернуть как было|Повернути як було|Put it back|Zurücksetzen wie vorher|Dejar como estaba|Remettre comme avant|Przywróć jak było
+Добавить пароль|Додати пароль|Add a password|Passwort hinzufügen|Añadir contraseña|Ajouter un mot de passe|Dodaj hasło
+Найти сайт или логин|Знайти сайт або логін|Find a site or login|Website oder Login suchen|Buscar sitio o usuario|Chercher un site ou un identifiant|Znajdź stronę lub login
+Паролей пока нет. Velm предложит сохранить пароль, когда вы войдёте на сайт.|Паролів поки немає. Velm запропонує зберегти пароль, коли ви увійдете на сайт.|No passwords yet. Velm offers to save one when you sign in to a site.|Noch keine Passwörter. Velm bietet das Speichern an, wenn Sie sich auf einer Website anmelden.|Aún no hay contraseñas. Velm te ofrecerá guardarla cuando entres en un sitio.|Aucun mot de passe. Velm proposera d’en enregistrer un quand vous vous connecterez à un site.|Nie ma jeszcze haseł. Velm zaproponuje zapisanie hasła, gdy zalogujesz się na stronie.
+Найти, скопировать, придумать надёжный|Знайти, скопіювати, придумати надійний|Find, copy, make a strong one|Suchen, kopieren, ein sicheres erstellen|Buscar, copiar, crear una segura|Chercher, copier, en créer un solide|Znajdź, skopiuj, utwórz silne
+Без логина|Без логіна|No login|Ohne Login|Sin usuario|Sans identifiant|Bez loginu
+Логин|Логін|Login|Login|Usuario|Identifiant|Login
+Пароль|Пароль|Password|Passwort|Contraseña|Mot de passe|Hasło
+Сайт|Сайт|Site|Website|Sitio|Site|Strona
+Скопировать пароль|Скопіювати пароль|Copy password|Passwort kopieren|Copiar contraseña|Copier le mot de passe|Kopiuj hasło
+Скопировать логин|Скопіювати логін|Copy login|Login kopieren|Copiar usuario|Copier l’identifiant|Kopiuj login
+Показать пароль|Показати пароль|Show password|Passwort anzeigen|Mostrar contraseña|Afficher le mot de passe|Pokaż hasło
+Удалить этот пароль?|Видалити цей пароль?|Delete this password?|Dieses Passwort löschen?|¿Borrar esta contraseña?|Supprimer ce mot de passe ?|Usunąć to hasło?
+Открыть сайт|Відкрити сайт|Open site|Website öffnen|Abrir sitio|Ouvrir le site|Otwórz stronę
+Изменить|Змінити|Edit|Ändern|Editar|Modifier|Zmień
+Сохранить|Зберегти|Save|Speichern|Guardar|Enregistrer|Zapisz
+Новый пароль|Новий пароль|New password|Neues Passwort|Nueva contraseña|Nouveau mot de passe|Nowe hasło
+Изменить пароль|Змінити пароль|Edit password|Passwort ändern|Editar contraseña|Modifier le mot de passe|Zmień hasło
+Придумать надёжный|Придумати надійний|Make a strong one|Sicheres erstellen|Crear una segura|En créer un solide|Utwórz silne
+Оставьте пустым, если пароль прежний|Залиште порожнім, якщо пароль той самий|Leave empty to keep the password|Leer lassen, um es zu behalten|Déjalo vacío para no cambiarla|Laisser vide pour le garder|Zostaw puste, aby nie zmieniać
+Впишите адрес сайта, например example.com|Впишіть адресу сайту, наприклад example.com|Enter the site address, for example example.com|Geben Sie die Adresse ein, zum Beispiel example.com|Escribe la dirección, por ejemplo example.com|Saisissez l’adresse, par exemple example.com|Wpisz adres strony, na przykład example.com
+Впишите пароль|Впишіть пароль|Enter a password|Geben Sie ein Passwort ein|Escribe una contraseña|Saisissez un mot de passe|Wpisz hasło
+Для этого сайта такой логин уже есть|Для цього сайту такий логін вже є|This site already has that login|Diesen Login gibt es für die Website schon|Ese usuario ya existe para este sitio|Cet identifiant existe déjà pour ce site|Ten login już istnieje dla tej strony
+Velm покажет сохранённый пароль|Velm покаже збережений пароль|Velm will show a saved password|Velm zeigt ein gespeichertes Passwort|Velm mostrará una contraseña guardada|Velm va afficher un mot de passe enregistré|Velm pokaże zapisane hasło
+Velm скопирует сохранённый пароль|Velm скопіює збережений пароль|Velm will copy a saved password|Velm kopiert ein gespeichertes Passwort|Velm copiará una contraseña guardada|Velm va copier un mot de passe enregistré|Velm skopiuje zapisane hasło
+Потом|Потім|Later|Später|Luego|Plus tard|Później
+Отложить на потом|Відкласти на потім|Save for later|Für später aufheben|Guardar para luego|Garder pour plus tard|Odłóż na później
+Отложено на потом|Відкладено на потім|Saved for later|Für später aufgehoben|Guardado para luego|Gardé pour plus tard|Odłożono na później
+Вернуть|Повернути|Bring back|Zurückholen|Recuperar|Rétablir|Przywróć
+Убрать с полки|Прибрати з полиці|Remove from the shelf|Aus der Ablage entfernen|Quitar de la lista|Retirer de la liste|Usuń z półki
+Найти на полке|Знайти на полиці|Search saved for later|In „Später“ suchen|Buscar en Luego|Chercher dans Plus tard|Szukaj na półce
+Здесь будут сайты, которые вы отложите на потом.|Тут будуть сайти, які ви відкладете на потім.|Sites you save for later will be here.|Hier stehen Websites, die Sie für später aufheben.|Aquí estarán los sitios que guardes para luego.|Les sites gardés pour plus tard seront ici.|Tu będą strony odłożone na później.
+только что|щойно|just now|gerade eben|ahora mismo|à l’instant|przed chwilą
+Ещё {n}|Ще {n}|{n} more|{n} weitere|{n} más|{n} de plus|Jeszcze {n}
+Группа|Група|Group|Gruppe|Grupo|Groupe|Grupa
+Название группы|Назва групи|Group name|Name der Gruppe|Nombre del grupo|Nom du groupe|Nazwa grupy
+Новая группа|Нова група|New group|Neue Gruppe|Nuevo grupo|Nouveau groupe|Nowa grupa
+В группу «{name}»|До групи «{name}»|Move to “{name}”|In „{name}“ verschieben|Mover a «{name}»|Mettre dans « {name} »|Do grupy „{name}”
+Убрать из группы|Прибрати з групи|Remove from group|Aus Gruppe entfernen|Quitar del grupo|Retirer du groupe|Usuń z grupy
+Переименовать|Перейменувати|Rename|Umbenennen|Cambiar nombre|Renommer|Zmień nazwę
+Сменить цвет|Змінити колір|Change colour|Farbe ändern|Cambiar color|Changer la couleur|Zmień kolor
+Свернуть группу|Згорнути групу|Collapse group|Gruppe einklappen|Contraer grupo|Réduire le groupe|Zwiń grupę
+Развернуть группу|Розгорнути групу|Expand group|Gruppe ausklappen|Expandir grupo|Développer le groupe|Rozwiń grupę
+Разгруппировать|Розгрупувати|Ungroup|Gruppierung aufheben|Desagrupar|Dissocier|Rozgrupuj
+Закрыть группу|Закрити групу|Close group|Gruppe schließen|Cerrar grupo|Fermer le groupe|Zamknij grupę
+Вкладок: {n}|Вкладок: {n}|Tabs: {n}|Tabs: {n}|Pestañas: {n}|Onglets : {n}|Karty: {n}
 `.trim().split("\n")) {
   const row = line.split("|");
   VelmLang.words.set(row[0], row);
