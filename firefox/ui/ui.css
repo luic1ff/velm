@@ -491,6 +491,8 @@ body:not(.wall) .wall-tools .ic,body.wall .wall-tools .add,.private .wall-tools{
 .find input::placeholder{color:var(--quiet)}
 .find>svg{color:var(--quiet)}
 .find .ic{border-radius:17px}
+.find .exact{font-size:13.5px;font-weight:500;color:var(--quiet)}
+.find .exact[aria-pressed=true],.url .read[aria-pressed=true]{color:var(--accent);background:color-mix(in srgb,var(--accent) 16%,transparent)}
 #hits{padding:0 8px;font-size:13px;color:var(--quiet);font-variant-numeric:tabular-nums}
 
 /* Without panels three quiet dots mark where the window is closed. Under the cursor the same plate opens into the buttons. */

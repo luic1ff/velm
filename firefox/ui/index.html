@@ -16,6 +16,9 @@ file, You can obtain one at http://mozilla.org/MPL/2.0/. -->
   <symbol id="side" viewBox="0 0 18 18"><rect x="2" y="3" width="14" height="12" rx="3"/><path d="M7 3v12"/></symbol>
   <symbol id="top" viewBox="0 0 18 18"><rect x="2" y="3" width="14" height="12" rx="3"/><path d="M2 7h14"/></symbol>
   <symbol id="none" viewBox="0 0 18 18"><rect x="2" y="3" width="14" height="12" rx="3"/></symbol>
+  <symbol id="read" viewBox="0 0 18 18"><path d="M9 5C7.500 3.800 5 3.500 2.500 3.800v10C5 13.500 7.500 13.800 9 15c1.500-1.200 4-1.500 6.500-1.200v-10C13 3.500 10.500 3.800 9 5Zm0 0v10"/></symbol>
+  <symbol id="prev" viewBox="0 0 18 18"><path d="M13 4.500 6.500 9 13 13.500ZM4.500 4.500v9"/></symbol>
+  <symbol id="next" viewBox="0 0 18 18"><path d="M5 4.500 11.500 9 5 13.500ZM13.500 4.500v9"/></symbol>
   <symbol id="bell" viewBox="0 0 18 18"><path d="M4.500 12.500V8a4.500 4.500 0 0 1 9 0v4.500l1 1h-11ZM7.500 15.500h3"/></symbol>
   <symbol id="shield" viewBox="0 0 18 18"><path d="M9 2 3 4v5c0 4 3 6 6 7 3-1 6-3 6-7V4Z"/></symbol>
   <symbol id="split" viewBox="0 0 18 18"><rect x="2" y="3" width="5.5" height="12" rx="2"/><rect x="10.5" y="3" width="5.5" height="12" rx="2"/></symbol>
@@ -93,6 +96,7 @@ file, You can obtain one at http://mozilla.org/MPL/2.0/. -->
         <div class="url none">
           <button class="ic lock" data-cmd="popup" data-value="guard"><svg><use href="#lock"/></svg></button>
           <button class="address" id="address" data-cmd="address" title="Адрес, поиск и команды (Ctrl + K)"></button>
+          <button class="ic read" data-cmd="reader" hidden><svg><use href="#read"/></svg></button>
           <button class="ic bell" data-cmd="bell" aria-label="Сайт хочет присылать уведомления" title="Сайт хочет присылать уведомления" hidden><svg><use href="#bell"/></svg></button>
           <button class="ic" id="guard" data-cmd="popup" data-value="guard" aria-label="Защита" title="Защита"><svg><use href="#shield"/></svg></button>
           <button class="ic mark" data-cmd="star"><svg><use href="#star"/></svg></button>
@@ -185,6 +189,7 @@ file, You can obtain one at http://mozilla.org/MPL/2.0/. -->
     <svg><use href="#lens"/></svg>
     <input id="seek" spellcheck="false" autocomplete="off" aria-label="Найти на странице" placeholder="Найти на странице">
     <span id="hits" aria-live="polite"></span>
+    <button class="ic exact" data-cmd="seekExact" aria-pressed="false" aria-label="Учитывать большие буквы" title="Учитывать большие буквы">Аа</button>
     <button class="ic" data-by="-1" aria-label="Предыдущее" title="Предыдущее (Shift + Enter)"><svg><use href="#up"/></svg></button>
     <button class="ic" data-by="1" aria-label="Следующее" title="Следующее (Enter)"><svg><use href="#dn"/></svg></button>
     <button class="ic shut" data-cmd="closeFind" aria-label="Закрыть" title="Закрыть (Esc)"><svg><use href="#x"/></svg></button>
@@ -226,6 +231,7 @@ file, You can obtain one at http://mozilla.org/MPL/2.0/. -->
     <button id="pip-button" data-cmd="pip"><svg><use href="#pip"/></svg><span>Видео поверх окон</span></button>
     <button id="find-button" data-cmd="openFind"><svg><use href="#lens"/></svg><span>Найти на странице</span><kbd data-key="find"></kbd></button>
     <button id="snap-button" data-cmd="popup" data-value="snap"><svg><use href="#crop"/></svg><span>Снимок страницы</span><kbd data-key="snap"></kbd></button>
+    <button id="read-button" data-cmd="reader"><svg><use href="#read"/></svg><span>Режим чтения</span></button>
     <button id="translate-button" data-cmd="popup" data-value="translate"><svg><use href="#words"/></svg><span>Перевести страницу</span></button>
     <button class="only-none" data-cmd="popup" data-value="guard"><svg><use href="#shield"/></svg><span>Защита</span></button>
     <h3>Velm</h3>

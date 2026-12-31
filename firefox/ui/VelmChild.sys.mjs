@@ -126,7 +126,16 @@ export class VelmChild extends JSWindowActorChild {
     this.darkened = on;
   }
   darkened = false;
-  receiveMessage({ name, data }) { if (name == "dark") this.darken(); else if (name == "choose") { if (data) this.choose(data); else this.unchoose?.(); } else if (name == "equal") { if (this.rig) this.tune(data); for (const el of this.document.querySelectorAll("video,audio")) if (!el.paused) this.equalize(el).catch(() => {}); } else if (name == "laid") return this.laid(data); else if (name == "sheet") return this.sheet(); else if (name == "bars") return this.bars(data); }
+  receiveMessage({ name, data }) { if (name == "dark") this.darken(); else if (name == "choose") { if (data) this.choose(data); else this.unchoose?.(); } else if (name == "equal") { if (this.rig) this.tune(data); for (const el of this.document.querySelectorAll("video,audio")) if (!el.paused) this.equalize(el).catch(() => {}); } else if (name == "laid") return this.laid(data); else if (name == "sheet") return this.sheet(); else if (name == "bars") return this.bars(data); else if (name == "marks") return this.marks(); }
+  // Where on the page the words of a search are, from 0 to 1, for the ticks at its edge. The engine draws its own only on a scrollbar which is always seen.
+  marks() {
+    const { contentWindow: win, docShell } = this, control = docShell?.QueryInterface(Ci.nsIInterfaceRequestor).getInterface(Ci.nsISelectionDisplay)?.QueryInterface(Ci.nsISelectionController);
+    if (!control || win.scrollMaxY <= win.scrollMinY) return null;
+    const all = control.getSelection(Ci.nsISelectionController.SELECTION_FIND), one = control.getSelection(Ci.nsISelectionController.SELECTION_NORMAL), high = win.scrollMaxY - win.scrollMinY + win.innerHeight, step = Math.max(1, Math.ceil(all.rangeCount / 600)), at = new Set();
+    const place = (range) => { const r = range.getBoundingClientRect(); return Math.round(((win.scrollY - win.scrollMinY + r.y + r.height / 2) / high) * 400) / 400; };
+    for (let i = 0; i < all.rangeCount; i += step) at.add(place(all.getRangeAt(i)));
+    return { at: [...at], now: one.rangeCount ? place(one.getRangeAt(0)) : -1 };
+  }
   // What a person has taken off the pages of this site.
   async hideOwn() {
     const { document } = this;

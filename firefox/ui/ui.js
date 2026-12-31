@@ -396,6 +396,7 @@ function drawFind() {
   const total = finding.total;
   $('#hits').textContent = !finding.text ? '' : total ? say('{got} из {total}', { got: finding.at, total }) : '0';
   document.querySelectorAll('[data-by]').forEach((b) => { b.disabled = !total; });
+  $('.find .exact').setAttribute('aria-pressed', String(!!finding.exact));
   if (found === finding.n) return;
   const first = !found;
   found = finding.n;
@@ -441,6 +442,12 @@ const DRIPS = {
     $('.go', el).textContent = say('Вернуть');
     label($('.go', el), say('Вернуть') + ': ' + item.title);
   } },
+  float: { html: '<span class="sign"><svg><use href="#pip"/></svg></span><span class="text"></span><button class="go" data-act="yes"></button>' + button('hide', 'x'), draw: (el) => {
+    $('.text', el).textContent = say('Видео поверх окон?');
+    $('.go', el).textContent = say('Да');
+    label($('.go', el), say('Да, на этом сайте всегда'));
+    label($('[data-act=hide]', el), say('Нет, больше не спрашивать'));
+  } },
   mark: { html: '<span class="sign"><svg><use href="#star"/></svg></span><button class="text" data-act="open"></button><button class="go" data-act="undo"></button>', draw: (el, item) => {
     $('.text', el).textContent = say(item.on ? 'В закладках' : 'Убрано из закладок');
     label($('.text', el), item.title);
@@ -473,7 +480,7 @@ const DRIPS = {
     if (!item.paused && !item.ringing) el.clock = setInterval(() => (el.isConnected ? tick(el, item) : clearInterval(el.clock)), 250);
     if (item.ringing && el.rang !== item.id) { el.rang = item.id; chime(el); }
   } },
-  media: { html: '<span class="sign eq"><i></i><i></i><i></i><i></i></span><button class="text" data-act="open"></button>' + button('toggle', 'pause') + button('pip', 'pip', true), draw: (el, item) => {
+  media: { html: '<span class="sign eq"><i></i><i></i><i></i><i></i></span><button class="text" data-act="open"></button>' + button('prev', 'prev', true) + button('toggle', 'pause') + button('next', 'next', true) + button('pip', 'pip', true), draw: (el, item) => {
     el.classList.toggle('quiet', item.paused);
     $('.eq', el).style.setProperty('--dot', vivid(item.color) ? item.color : 'var(--accent)');
     $('.text', el).textContent = item.title;
@@ -481,6 +488,10 @@ const DRIPS = {
     icon($('[data-act=toggle]', el), item.paused ? 'play' : 'pause', item.paused ? say('Продолжить') : say('Пауза'));
     label($('[data-act=pip]', el), say('Видео поверх окон'));
     $('[data-act=pip]', el).hidden = !item.video;
+    label($('[data-act=prev]', el), say('Предыдущая песня'));
+    label($('[data-act=next]', el), say('Следующая песня'));
+    $('[data-act=prev]', el).hidden = !item.prev;
+    $('[data-act=next]', el).hidden = !item.next;
   } },
   download: { html: '<i class="water"><svg viewBox="0 0 200 8" preserveAspectRatio="none"><path d="M0 4Q12.500 0 25 4T50 4T75 4T100 4T125 4T150 4T175 4T200 4V8H0Z"/></svg></i><span class="sign"><svg><use/></svg></span><button class="text"><span></span><small></small></button><button class="go" data-act="open"></button>' + button('pause', 'pause', true) + button('folder', 'folder') + button('hide', 'x', true), draw: (el, item) => {
     const going = item.state === 'going', done = item.state === 'done', was = el.classList.contains('ready');
@@ -550,7 +561,7 @@ function drawLive() {
       el = document.createElement('div');
       el.className = 'drip';
       el.dataset.kind = item.kind;
-      el.classList.toggle('whole', ['update', 'shot', 'later', 'mark', 'zoom', 'said'].includes(item.kind));
+      el.classList.toggle('whole', ['update', 'shot', 'float', 'later', 'mark', 'zoom', 'said'].includes(item.kind));
       html(el, DRIPS[item.kind].html);
       el.onclick = (event) => { const act = event.target.closest('[data-act]')?.dataset.act; if (act) send('live', { kind: item.kind, id: el.item.id, act }); };
       el.ondragstart = (event) => window.velm.drag(event, el.item.id);
@@ -655,6 +666,10 @@ function drawChrome(current) {
   // The lock says what the words said, and they are on its card. The shield stands by the site it is about; with the tabs at the top there is no field, and it is among the buttons.
   if (state.layout === 'top' ? url.contains(guard) : !url.contains(guard)) { if (state.layout === 'top') $('#extensions').before(guard); else star.before(guard); }
   url.classList.toggle('none', !host);
+  const read = $('.read', url), reads = state.reading === 'on';
+  if (read.hidden === !!state.reading) { read.hidden = !state.reading; if (state.reading) move($('svg', read), [{ opacity: 0, scale: .6 }, { opacity: 1, scale: 1 }], { duration: 380, easing: spring() }); }
+  read.setAttribute('aria-pressed', String(reads));
+  label(read, say(reads ? 'Обычная страница' : 'Режим чтения'));
   const bell = $('.bell', url);
   if (bell.hidden === !!state.bell) { bell.hidden = !state.bell; if (state.bell) move($('svg', bell), [0, 16, -13, 9, -5, 0].map((r) => ({ rotate: r + 'deg' })), { duration: 720, easing: 'ease-out' }); }
   document.body.classList.toggle('open-lock', state.trust === 'open');
@@ -1693,6 +1708,8 @@ function drawOverlay(current) {
   $('#star-button').hidden = $('.on-page').hidden = !current?.url || !!current.error;
   $('#star-button span').textContent = state.starred ? say('Убрать из закладок') : say('Добавить в закладки');
   $('#pip-button').hidden = !state.video;
+  $('#read-button').hidden = !state.reading;
+  $('#read-button span').textContent = say(state.reading === 'on' ? 'Обычная страница' : 'Режим чтения');
   $('#find-button').hidden = $('#snap-button').hidden = !current?.url || !!current.error;
   // Windows is asked only while the settings are open. Nothing is shown where Velm cannot be it (not installed).
   if (state.home !== null) for (const el of document.querySelectorAll('.home')) {
@@ -2328,6 +2345,7 @@ if (part === 'overlay') {
     [say('Приложения'), 'popup', 'apps', 'grid'],
     ...(state.tabs.find((t) => t.id === state.active)?.url ? [[say('Найти на странице'), 'openFind', undefined, 'lens'], [say('Снимок страницы'), 'popup', 'snap', 'crop']] : []),
     ...(state.translate ? [[say('Перевести страницу'), 'popup', 'translate', 'words']] : []),
+    ...(state.reading ? [[say(state.reading === 'on' ? 'Обычная страница' : 'Режим чтения'), 'reader', undefined, 'read']] : []),
     ...(state.video ? [[say('Видео поверх окон'), 'pip', undefined, 'pip']] : []),
     [say('Приватное окно'), 'private', undefined, 'veil'], [say('Расширения'), 'extensions', undefined, 'puzzle'], ...(state.private ? [] : [[say('Перенести из другого браузера'), 'popup', 'library:import', 'bring']]),
     [say('Усыпить остальные вкладки'), 'sleepOthers', undefined, 'moon'],
@@ -3170,7 +3188,7 @@ if (part === 'overlay') {
     input.focus();
   }
   // A bookmark is carried by the mouse: beside another one or into a folder.
-  function carry(el, item) {
+  function carryMark(el, item) {
     const go = $('.go', el);
     go.onpointerdown = (down) => {
       if (down.button || naming || find.value) return;
@@ -3301,7 +3319,7 @@ if (part === 'overlay') {
       const cmd = section === 'later' ? 'takeLater' : 'visit';
       $('.go', el).onclick = (event) => send(cmd, { url: item.url, fresh: event.ctrlKey });
       $('.go', el).onauxclick = (event) => { if (event.button === 1) send(cmd, { url: item.url, fresh: true }); };
-      if (section === 'bookmarks' && item.id) { el.dataset.id = item.id; carry(el, item); tool(el, 'pen', say('Переименовать'), () => rename(el, item)); }
+      if (section === 'bookmarks' && item.id) { el.dataset.id = item.id; carryMark(el, item); tool(el, 'pen', say('Переименовать'), () => rename(el, item)); }
       tool(el, 'x', section === 'later' ? say('Убрать с полки') : section === 'history' ? say('Удалить из истории') : say('Убрать из закладок'), () => {
         if (section === 'history') send('forget', { url: item.url, time: item.time });
         else send(section === 'later' ? 'dropLater' : 'unstar', item.url);

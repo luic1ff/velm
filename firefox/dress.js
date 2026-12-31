@@ -78,6 +78,20 @@ function letters(file) {
   if (next !== old) fs.writeFileSync(file, next);
 }
 
+// The reading view: a sheet in the colours of Velm. The other schemes of its own card (sepia, contrast, the person's colours) stay as they are.
+const READING = `@font-face { font-family: "Velm Onest"; font-weight: 100 900; src: url(chrome://browser/content/velm/onest-latin-ext.woff2); unicode-range: U+0100-02FF, U+1E00-1EFF, U+20A0-20CF; }
+@font-face { font-family: "Velm Onest"; font-weight: 100 900; src: url(chrome://browser/content/velm/onest-cyrillic.woff2); unicode-range: U+0301, U+0400-045F, U+0490-0491, U+04B0-04B1, U+2116; }
+@font-face { font-family: "Velm Onest"; font-weight: 100 900; src: url(chrome://browser/content/velm/onest-latin.woff2); unicode-range: U+0000-00FF, U+2000-206F, U+20AC, U+2122, U+2212; }
+body.light { --main-background: #f4f9fa; --main-foreground: #0e1d25; --primary-color: #2b5a66; --icon-fill: #33505a; --popup-background: #f7fbfc; --toolbar-border: rgba(14, 29, 37, .12); --selected-background: rgba(43, 90, 102, .24); }
+body.dark { --main-background: #1a2428; --main-foreground: #e8eff2; --primary-color: #8cc3d2; --icon-fill: #cfdde1; --popup-background: #243136; --popup-button-background: #1a2428; --toolbar-border: rgba(255, 255, 255, .14); --toolbar-button-background-hover: rgba(255, 255, 255, .12); --toolbar-button-background-active: rgba(255, 255, 255, .18); --selected-background: rgba(140, 195, 210, .3); --popup-button-selected-foreground: #e8eff2; }
+:root[style*="--font-family: sans-serif"] body, .domain, .toolbar-container { font-family: "Velm Onest", "Segoe UI", sans-serif; }
+.header > h1 { letter-spacing: -.015em; line-height: 1.2; text-wrap: balance; }
+.header > .credits { font-style: normal; }
+.toolbar { border-radius: 14px; }
+.toolbar-button { border-radius: 10px; }
+.moz-reader-content :is(img, video, figure) { border-radius: 12px; }
+`;
+
 module.exports = function dress(roots) {
   const css = fs.readFileSync(path.join(__dirname, 'windows.css'), 'utf8'), done = { sheets: [], pictures: [] };
   const add = (file, text) => { const old = fs.readFileSync(file, 'utf8'), next = old.split(START)[0].trimEnd() + '\n\n' + START + '\n' + text; if (next !== old) fs.writeFileSync(file, next); done.sheets.push(file); };
@@ -88,6 +102,7 @@ module.exports = function dress(roots) {
       if (entry.isDirectory()) walk(file);
       else if (SHEETS.test(entry.name)) add(file, css);
       else if (entry.name == 'login-intro.css') add(file, LOGINS);
+      else if (entry.name == 'aboutReader.css') add(file, READING);
       else if (entry.name == 'viewer.css' && /pdfjs/.test(file)) add(file, PAPERS);
       else if (/\.x?html$/.test(entry.name)) letters(file);
       else if (/\.(svg|png|gif)$/i.test(entry.name) && picture(file, entry.name)) done.pictures.push(file);
@@ -96,7 +111,7 @@ module.exports = function dress(roots) {
   let root;
   for (root of roots) walk(root);
   const names = new Set(done.sheets.map((file) => path.basename(file)));
-  if (names.size < 9) throw new Error('windows of the engine have moved, found only: ' + [...names].join(', '));
+  if (names.size < 10) throw new Error('windows of the engine have moved, found only: ' + [...names].join(', '));
   return done;
 };
 if (require.main === module) { const done = module.exports([path.resolve(process.argv[2])]); console.log(done.sheets.length, 'sheets,', done.pictures.length, 'pictures'); if (process.env.LIST) console.log(done.pictures.map((f) => path.basename(f)).join(' ')); }

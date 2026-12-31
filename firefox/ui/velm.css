@@ -207,6 +207,21 @@ tooltip { appearance: none; padding: 5px 10px; border: 1px solid var(--velm-rule
   &[velm-weak] #tabbrowser-tabpanels > :not([velm-start]) .browserStack { filter: none !important; transition: opacity .12s ease-out; }
   &[velm-weak][velm-edging] #tabbrowser-tabpanels > :not([velm-start]) .browserStack,
   &[velm-weak] #tabbrowser-tabpanels > [velm-soft]:not([velm-start]) .browserStack { opacity: 0; }
+  /* Where the words of the search are. */
+  .browserContainer { position: relative; }
+  .velm-marks {
+    position: absolute; z-index: 3; inset: 14px 2px 14px auto; width: 9px; pointer-events: none;
+    i { position: absolute; right: 0; width: 7px; height: 3px; margin-top: -1.5px; border-radius: 2px; background: #e9a800; box-shadow: 0 0 0 1px rgba(255, 255, 255, .55); }
+    i[now] { width: 9px; height: 4px; background: #2f7f92; }
+  }
+  /* The page goes with the finger, see VelmSwipe.sys.mjs; the arrow lies under it. */
+  #tabbrowser-tabpanels > [velm-slide] { overflow: clip; border-radius: 14px; .browserContainer { will-change: translate; } }
+  .velm-swipe {
+    position: fixed; z-index: 1; width: 42px; height: 42px; display: grid; place-items: center; border-radius: 50%; pointer-events: none; opacity: 0;
+    color: light-dark(#0e1d25, #e8eff2); background: light-dark(rgba(14, 29, 37, .08), rgba(255, 255, 255, .1)); transition: background-color .15s, color .15s;
+    svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+    &[ready] { color: light-dark(#fff, #12201f); background: light-dark(#2b5a66, #8cc3d2); }
+  }
   /* The start page is drawn by the window under it. */
   #tabbrowser-tabpanels > [velm-start] {
     pointer-events: none;

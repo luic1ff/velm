@@ -430,6 +430,15 @@ Velm скопирует номер карты|Velm скопіює номер к�
 В номере карты ошибка. Проверьте цифры.|У номері картки помилка. Перевірте цифри.|The card number has a mistake. Check the digits.|Die Kartennummer stimmt nicht. Prüfen Sie die Ziffern.|El número tiene un error. Revisa las cifras.|Le numéro contient une erreur. Vérifiez les chiffres.|Numer karty zawiera błąd. Sprawdź cyfry.|Numărul cardului conține o greșeală. Verificați cifrele.
 Впишите срок, например 09 / 28|Впишіть термін, наприклад 09 / 28|Type the expiry, for example 09 / 28|Geben Sie das Datum ein, zum Beispiel 09 / 28|Escribe la fecha, por ejemplo 09 / 28|Saisissez la date, par exemple 09 / 28|Wpisz datę, na przykład 09 / 28|Scrieți data, de exemplu 09 / 28
 Не получилось сохранить|Не вдалося зберегти|Could not save|Speichern fehlgeschlagen|No se pudo guardar|Échec de l’enregistrement|Nie udało się zapisać|Nu s-a putut salva
+Режим чтения|Режим читання|Reading view|Leseansicht|Modo de lectura|Mode lecture|Tryb czytania|Mod de citire
+Обычная страница|Звичайна сторінка|Normal page|Normale Seite|Página normal|Page normale|Zwykła strona|Pagina normală
+Учитывать большие буквы|Зважати на великі літери|Match capital letters|Groß- und Kleinschreibung beachten|Distinguir mayúsculas|Respecter la casse|Uwzględniaj wielkość liter|Ține cont de majuscule
+Предыдущая песня|Попередня пісня|Previous song|Vorheriger Titel|Canción anterior|Titre précédent|Poprzedni utwór|Melodia anterioară
+Следующая песня|Наступна пісня|Next song|Nächster Titel|Canción siguiente|Titre suivant|Następny utwór|Melodia următoare
+Видео поверх окон?|Відео поверх вікон?|Keep the video on top?|Video im Vordergrund?|¿Vídeo sobre las ventanas?|Vidéo au premier plan ?|Wideo nad oknami?|Video deasupra ferestrelor?
+Да|Так|Yes|Ja|Sí|Oui|Tak|Da
+Да, на этом сайте всегда|Так, на цьому сайті завжди|Yes, always on this site|Ja, auf dieser Website immer|Sí, siempre en este sitio|Oui, toujours sur ce site|Tak, zawsze na tej stronie|Da, mereu pe acest site
+Нет, больше не спрашивать|Ні, більше не питати|No, do not ask again|Nein, nicht mehr fragen|No, no volver a preguntar|Non, ne plus demander|Nie, nie pytaj więcej|Nu, nu mai întreba
 `.trim().split("\n")) {
   const row = line.split("|");
   VelmLang.words.set(row[0], row);
