@@ -62,7 +62,7 @@ if (document.documentElement.getAttribute("windowtype") == "navigator:browser") 
   }
   // The engine makes its list of languages before it can see the translations put beside it (languages.ps1), so they are added here, once.
   {
-    const known = L10nRegistry.getInstance(), languages = ["ru", "uk", "de", "es-ES", "fr", "pl"];
+    const known = L10nRegistry.getInstance(), languages = ["ru", "uk", "de", "es-ES", "fr", "pl", "ro"];
     if (!known.hasSource("velm-toolkit")) {
       known.registerSources([
         new L10nFileSource("velm-toolkit", "app", languages, "resource://gre/localization/{locale}/"),
@@ -126,7 +126,7 @@ Object.assign(velm, (() => {
   // ---- settings
   const TONES_OF_GLASS = ["mint", "sea", "sky", "lavender", "rose", "peach", "sand", "graphite"], ACCENTS = ["auto", "mint", "sea", "sky", "lavender", "rose", "peach", "sand", "graphite"], YES = [true, false];
   const SETTINGS = {
-    layout: ["velm.layout", ["side", "top", "none"]], language: ["velm.language", ["auto", "ru", "uk", "en", "de", "es", "fr", "pl"]], engine: ["velm.engine", [...VelmAddress.ORDER, "own"]],
+    layout: ["velm.layout", ["side", "top", "none"]], language: ["velm.language", ["auto", "ru", "uk", "en", "de", "es", "fr", "pl", "ro"]], engine: ["velm.engine", [...VelmAddress.ORDER, "own"]],
     accentLight: ["velm.accent.light", ACCENTS], accentDark: ["velm.accent.dark", ACCENTS], mix: ["velm.accent.mix", ["none", ...TONES_OF_GLASS]], size: ["velm.size", ["usual", "large", "huge"]],
     mark: ["velm.tabs.mark", ["icons", "dots"]], narrow: ["velm.side.narrow", YES],
     motion: ["velm.motion", YES], pass: ["velm.pass", YES], pet: ["velm.pet", YES], petWear: ["velm.pet.wear", ["season", "none", "glasses", "bow", "cap", "scarf"]], shelfOn: ["velm.shelf", YES], live: ["velm.live", YES], google: ["velm.google", YES], ai: ["velm.ai", YES], hints: ["velm.hints", YES],

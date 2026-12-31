@@ -123,7 +123,7 @@ const FILES = {
   'BrowserComponents.manifest': (text) => exports.manifest(text).text,
 };
 // A page that has crashed spoke with the voice of Firefox and promised a report which nobody sends. pack.js gives it the words of Velm.
-const { words } = require('../src/lang.js'), COLUMNS = ['ru', 'uk', 'en-US', 'de', 'es-ES', 'fr', 'pl'];
+const { words } = require('../src/lang.js'), COLUMNS = ['ru', 'uk', 'en-US', 'de', 'es-ES', 'fr', 'pl', 'ro'];
 exports.crashed = (name, text) => {
   const column = COLUMNS.indexOf(/(?:^|\/)localization\/([^/]+)\/browser\/aboutTabCrashed\.ftl$/.exec(name)?.[1]);
   if (column < 0) return text;

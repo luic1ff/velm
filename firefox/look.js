@@ -296,9 +296,9 @@ const site = http.createServer((ask, reply) => {
       shot('shell-menu-light'); assert.ok(r.length > 6, r.join('; '));
       await run(`cmd('closePopup'); await wait(300); cmd('popup', 'library:settings'); await wait(700);`); shot('shell-settings-light');
       const words = {};
-      for (const code of ['uk', 'en', 'de', 'es', 'fr', 'pl', 'ru']) words[code] = await run(`$('overlay', '#languages [data-value=' + args[0] + ']').click(); await wait(350); return [$('overlay', '[data-section=history]').textContent, $('overlay', '#settings').textContent + $('overlay', '#find').placeholder]`, [code]);
+      for (const code of ['uk', 'en', 'de', 'es', 'fr', 'pl', 'ro', 'ru']) words[code] = await run(`$('overlay', '#languages [data-value=' + args[0] + ']').click(); await wait(350); return [$('overlay', '[data-section=history]').textContent, $('overlay', '#settings').textContent + $('overlay', '#find').placeholder]`, [code]);
       assert.equal(words.en[0], 'History'); assert.equal(words.ru[0], 'История');
-      for (const code of ['en', 'de', 'es', 'fr', 'pl']) assert.ok(!/[а-яё]/i.test(words[code][1].replace(/Русский|Українська/g, '')), code + ': остались русские слова');
+      for (const code of ['en', 'de', 'es', 'fr', 'pl', 'ro']) assert.ok(!/[а-яё]/i.test(words[code][1].replace(/Русский|Українська/g, '')), code + ': остались русские слова');
       await run(`cmd('closePopup'); await wait(300)`);
     });
     await step('настройки: разделы, поиск, наборы, правая кнопка', async () => {
@@ -958,7 +958,7 @@ const site = http.createServer((ask, reply) => {
     await step('поиск: закрытые вкладки, поиск внутри сайта, счёт, свой поисковик', async () => {
       await open(home + '/long');
       const r = await run(`const out = {}, type = async (t) => { cmd('closePopup'); await wait(300); cmd('popup', 'palette'); await wait(300); const f = $('overlay', '.palette input'); f.value = t; f.oninput(); await wait(250); return [...$('overlay', '.palette .chosen .words').children].map((e) => e.textContent).join(' / ').replace(/\\u00a0/g, ' '); };
-        await open(args[0] + '/one', true); await wait(400); gBrowser.removeTab(gBrowser.selectedTab); await wait(700); const n = gBrowser.tabs.length;
+        cmd('visit', { url: args[0] + '/one', fresh: true }); await until(() => gBrowser.selectedBrowser.currentURI.spec.endsWith('/one')); await wait(500); gBrowser.removeTab(gBrowser.selectedTab); await wait(700); const n = gBrowser.tabs.length;
         out.sum = await type('340 * 12'); let got = ''; const real = velm.copy; velm.copy = (t) => { got = t; }; $('overlay', '.palette .chosen').click(); await wait(500); velm.copy = real; out.got = [got, $$('island', '[data-kind=said]').map((e) => e.textContent.trim()).join()];
         out.share = await type('200 + 15%'); out.date = await type('24/7'); out.unit = await type('100 кг в фунтах'); out.yt = await type('yt котики');
         out.closed = await type('закрытые'); $('overlay', '.palette .chosen').click(); await wait(700); out.back = [gBrowser.tabs.length - n, gBrowser.selectedBrowser.currentURI.spec.endsWith('/one')]; gBrowser.removeTab(gBrowser.selectedTab);
