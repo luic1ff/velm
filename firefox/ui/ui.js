@@ -307,13 +307,15 @@ function rise() {
   follow(900);
 }
 
+// Where it is seen this moment, also in the middle of coming or going.
+const seenNow = (el) => { const s = getComputedStyle(el); return { translate: s.translate === 'none' ? '0 0' : s.translate, scale: s.scale === 'none' ? '1 1' : s.scale }; };
 // Leaves downwards: a small breath up first, like a drop which lets go. Until it is down it can be called back (lift).
 function sink(el, frames, after) {
   const away = () => { after(); if ([...$('.isle').children].every((x) => x.hidden || x.sinking)) send('sunk'); };
   if (still.matches) { away(); return follow(100); }
   const end = { duration: 420, easing: 'linear', fill: 'forwards' };
   const body = move(el, frames || [
-    { translate: '0 0', scale: '1 1', easing: 'cubic-bezier(.3,0,.4,1)' }, { offset: 0.28, translate: '0 -5px', scale: '1.03 .96', easing: 'cubic-bezier(.5,0,.8,.45)' }, { translate: '0 78px', scale: '.72 .92' }], end);
+    { ...seenNow(el), easing: 'cubic-bezier(.3,0,.4,1)' }, { offset: 0.28, translate: '0 -5px', scale: '1.03 .96', easing: 'cubic-bezier(.5,0,.8,.45)' }, { translate: '0 78px', scale: '.72 .92' }], end);
   const all = [body, ...[...el.children].map((c) => move(c, { opacity: 0 }, { duration: frames ? 130 : 330, easing: 'ease-in', fill: 'forwards' }))];
   el.inert = true;
   el.sinking = all;
@@ -325,8 +327,13 @@ function lift(el) {
   if (!all) return false;
   el.sinking = null;
   el.inert = false;
-  all[0].onfinish = () => all.forEach((a) => a.cancel());
-  all.forEach((a) => a.reverse());
+  // From where it is seen to its place. Played backwards, it would come to where its leaving began, and that may have been half way.
+  const { width, marginLeft } = getComputedStyle(el), from = { ...seenNow(el), width, marginLeft }, kids = [...el.children].map((c) => [c, getComputedStyle(c).opacity]);
+  all[0].onfinish = null;
+  all.forEach((a) => a.cancel());
+  el.style.width = '';
+  move(el, [from, { translate: '0 0', scale: '1 1', width: el.offsetWidth + 'px', marginLeft: '0px' }], { duration: 420, easing: settling() });
+  kids.forEach(([c, o]) => move(c, [{ opacity: o }, { opacity: getComputedStyle(c).opacity }], { duration: 200, easing: 'ease-out' }));
   follow(900);
   return true;
 }
@@ -483,7 +490,7 @@ function drawLive() {
   for (const item of state.live) {
     // It has not gone yet and is needed again: it turns round on its way.
     const back = !known.has(item.kind) && [...isle.querySelectorAll('.drip')].find((x) => x.dataset.kind === item.kind && x.sinking);
-    if (back) { lift(back); back.style.width = ''; if (!back.matches(':hover')) back.classList.remove('open'); }
+    if (back) { lift(back); if (!back.matches(':hover')) back.classList.remove('open'); }
     let el = back || known.get(item.kind);
     const fresh = !el;
     if (fresh) {
@@ -525,9 +532,9 @@ function bud(el) {
 function join(el) {
   clearInterval(el.clock);
   clearTimeout(el.away); // the cursor was over it: it must not shrink on its way
-  const w = el.offsetWidth, h = el.offsetHeight;
+  const w = el.offsetWidth, h = el.offsetHeight, { marginLeft } = getComputedStyle(el);
   el.style.width = w + 'px';
-  sink(el, neighbour(el) && [{ width: w + 'px', marginLeft: '0px', easing: 'cubic-bezier(.5,0,.25,1)' }, { width: h + 'px', marginLeft: -(h + 10) + 'px' }], () => el.remove());
+  sink(el, neighbour(el) && [{ width: w + 'px', marginLeft, easing: 'cubic-bezier(.5,0,.25,1)' }, { width: h + 'px', marginLeft: -(h + 10) + 'px' }], () => el.remove());
 }
 
 if (part === 'island') {
