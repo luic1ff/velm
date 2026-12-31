@@ -18,8 +18,12 @@ const byId = async (id) => (await all()).find((l) => l.guid == id);
 export const VelmPasswords = {
   TOPIC: "passwordmgr-storage-changed",
 
+  // Weak ones are marked: too short or too plain, or the same on several sites. Only the marks leave, everything is told on this computer.
   async list() {
-    return (await all()).map((l) => ({ id: l.guid, url: /^https?:/.test(l.origin) ? l.origin : "https://" + (l.displayOrigin || l.origin).replace(/^\w+:\/\//, ""), title: l.username, user: l.username }));
+    const logins = await all(), places = new Map();
+    for (const l of logins) places.set(l.password, (places.get(l.password) || new Set()).add(l.origin));
+    const plain = (w) => w.length < 8 || /^\d{1,11}$/.test(w) || new Set(w).size < 4;
+    return logins.map((l) => ({ same: places.get(l.password).size, plain: plain(l.password), id: l.guid, url: /^https?:/.test(l.origin) ? l.origin : "https://" + (l.displayOrigin || l.origin).replace(/^\w+:\/\//, ""), title: l.username, user: l.username }));
   },
 
   async sure(window, text) {

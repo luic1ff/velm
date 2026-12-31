@@ -91,6 +91,7 @@ if (document.documentElement.getAttribute("windowtype") == "navigator:browser") 
   ChromeUtils.importESModule(velm.BASE + "VelmRest.sys.mjs").VelmRest.start();
   ChromeUtils.importESModule(velm.BASE + "VelmUpdate.sys.mjs").VelmUpdate.start().catch(console.error);
   ChromeUtils.importESModule(velm.BASE + "VelmHome.sys.mjs").VelmHome.start().catch(console.error);
+  setTimeout(() => ChromeUtils.importESModule(velm.BASE + "VelmCopy.sys.mjs").VelmCopy.start(), 60000);
   // Before the window is shown: the first thing seen is Velm. (The window waits for the pages put into it.)
   window.addEventListener("DOMContentLoaded", () => velm.start(), { once: true });
 }
@@ -110,6 +111,7 @@ Object.assign(velm, (() => {
     Translator: "chrome://global/content/translations/Translator.mjs",
     VelmImport: velm.BASE + "VelmImport.sys.mjs",
     VelmPasswords: velm.BASE + "VelmPasswords.sys.mjs",
+    VelmCopy: velm.BASE + "VelmCopy.sys.mjs",
     VelmLater: velm.BASE + "VelmLater.sys.mjs",
     SessionStore: "moz-src:///browser/components/sessionstore/SessionStore.sys.mjs",
     SearchService: "moz-src:///toolkit/components/search/SearchService.sys.mjs",
@@ -662,7 +664,8 @@ Object.assign(velm, (() => {
 
   // ---- what Velm remembers: the engine's own history and bookmarks
   const OLD_MARKS = /^https:\/\/(support\.mozilla\.org\/(products\/firefox|kb\/customize-firefox)|www\.mozilla\.org\/(contribute|about)\/$)/; // came with the engine
-  let marks = [], starred = new Set(), past = [], pastAt = 0;
+  let marks = [], shelves = [], starred = new Set(), past = [], pastAt = 0;
+  const unfolded = new Set(); // folders of bookmarks opened in the list
   const texts = new WeakMap();
   const textOf = (item) => {
     if (!texts.has(item)) texts.set(item, `${item.title} ${VelmAddress.readableAddress(item.url)} ${item.folder || ""}`.toLowerCase());
@@ -676,13 +679,34 @@ Object.assign(velm, (() => {
   const worded = (title, url) => { title = (title || "").trim(); return title && url.replace(/^https?:\/\/(www\.)?/, "").startsWith(title.replace(/^https?:\/\/(www\.)?/, "").replace(/…$/, "")) && /[./]/.test(title) ? "" : title; };
   async function readMarks() {
     const { PlacesUtils } = lazy, ROOTS = new Set([PlacesUtils.bookmarks.menuGuid, PlacesUtils.bookmarks.toolbarGuid, PlacesUtils.bookmarks.unfiledGuid, PlacesUtils.bookmarks.mobileGuid]);
-    const found = await rows(`SELECT h.url, b.title, p.title AS folder, p.guid AS parent, h.title AS page FROM moz_bookmarks b JOIN moz_places h ON h.id = b.fk JOIN moz_bookmarks p ON p.id = b.parent
+    const found = await rows(`SELECT h.url, b.guid, b.position, b.title, p.title AS folder, p.guid AS parent, h.title AS page FROM moz_bookmarks b JOIN moz_places h ON h.id = b.fk JOIN moz_bookmarks p ON p.id = b.parent
       WHERE b.type = 1 AND p.parent <> (SELECT id FROM moz_bookmarks WHERE guid = 'tags________') ORDER BY b.dateAdded DESC, b.id DESC LIMIT 20000`);
-    marks = found.map((r) => ({ url: r.getResultByName("url"), title: worded(r.getResultByName("title") || r.getResultByName("page"), r.getResultByName("url")), folder: ROOTS.has(r.getResultByName("parent")) ? "" : r.getResultByName("folder") }))
-      .filter((m) => /^(https?|file|about):/.test(m.url) && !OLD_MARKS.test(m.url));
+    marks = found.map((r) => ({ url: r.getResultByName("url"), title: worded(r.getResultByName("title") || r.getResultByName("page"), r.getResultByName("url")), folder: ROOTS.has(r.getResultByName("parent")) ? "" : r.getResultByName("folder"), id: r.getResultByName("guid"), at: r.getResultByName("position"), parent: r.getResultByName("parent") }));
+    const theirs = new Set(marks.filter((m) => OLD_MARKS.test(m.url)).map((m) => m.parent));
+    marks = marks.filter((m) => /^(https?|file|about):/.test(m.url) && !OLD_MARKS.test(m.url));
+    shelves = (await rows(`SELECT b.guid, b.title, b.position, p.guid AS parent FROM moz_bookmarks b JOIN moz_bookmarks p ON p.id = b.parent WHERE b.type = 2 AND p.guid NOT IN ('root________', 'tags________') ORDER BY b.position`))
+      .map((r) => ({ id: r.getResultByName("guid"), title: r.getResultByName("title") || "", parent: r.getResultByName("parent") }))
+      .filter((f) => !theirs.has(f.id) || marks.some((m) => m.parent == f.id)); // a folder with nothing but the links of the engine
     starred = new Set(marks.map((m) => m.url));
     push();
     velm.emit("overlay", "changed", "bookmarks");
+  }
+  // The folders first, each opens in its place; then the bookmarks without a folder, the newest above.
+  function markTree() {
+    const { bookmarks } = lazy.PlacesUtils, roots = [bookmarks.unfiledGuid, bookmarks.toolbarGuid, bookmarks.menuGuid, bookmarks.mobileGuid], out = [];
+    const inside = Map.groupBy(marks, (m) => m.parent), below = Map.groupBy(shelves, (f) => f.parent);
+    const count = (id) => (inside.get(id)?.length || 0) + (below.get(id) || []).reduce((sum, f) => sum + count(f.id), 0);
+    const walk = (id, deep) => {
+      for (const f of below.get(id) || []) {
+        const open = unfolded.has(f.id);
+        out.push({ shelf: true, id: f.id, title: f.title, count: count(f.id), open, deep });
+        if (!open) continue;
+        walk(f.id, deep + 1);
+        out.push(...(inside.get(f.id) || []).sort((a, b) => a.at - b.at).slice(0, 300).map((m) => ({ ...colored(m), folder: "", deep: deep + 1 })));
+      }
+    };
+    for (const id of roots) walk(id, 0);
+    return [...out, ...roots.flatMap((id) => (inside.get(id) || []).sort((a, b) => b.at - a.at)).slice(0, 300).map((m) => ({ ...colored(m), deep: 0 }))];
   }
   let reading = null;
   function readPast() {
@@ -1347,9 +1371,9 @@ Object.assign(velm, (() => {
     section = name;
     q = String(q).trim().toLowerCase().slice(0, 200);
     if (name == "history") await readPast();
-    const items = name == "history" ? search(past, q, 300).map(colored) : name == "bookmarks" ? search(marks, q, 300).map(colored) : name == "later" ? (secret ? [] : search(VelmLater.list, q, 300).map(colored)) : name == "downloads" ? loads.list.slice(0, 200).map(entry) : name == "passwords" ? await passwords(q) : [];
+    const items = name == "history" ? search(past, q, q ? 300 : 1000).map(colored) : name == "bookmarks" ? (q ? search(marks, q, 300).map(colored) : markTree()) : name == "later" ? (secret ? [] : search(VelmLater.list, q, 300).map(colored)) : name == "downloads" ? loads.list.slice(0, 200).map(entry) : name == "passwords" ? await passwords(q) : [];
     if (name == "downloads" && !going().length) { loads.fresh = false; push(); }
-    if (items[0]?.url) await faces(items);
+    if (items.some((i) => i.url)) await faces(items.filter((i) => i.url));
     velm.emit("overlay", "library", { section: name, q, items });
   }
   // Without the passwords themselves: the card asks for each on its own.
@@ -1506,9 +1530,44 @@ Object.assign(velm, (() => {
       return found;
     },
     // The list is read again only when they are really gone, otherwise the old ones would come back into it.
-    forget: async ({ url }) => { await lazy.PlacesUtils.history.remove(url); pastGone(); },
+    forget: async ({ url, urls }) => { await lazy.PlacesUtils.history.remove(urls || url); pastGone(); },
+    foldMark: (id) => { if (!unfolded.delete(id)) unfolded.add(id); velm.emit("overlay", "changed", "bookmarks"); },
+    // Beside another bookmark or into a folder. In a folder the order goes down, without one the newest is above, so there "over" is the later place.
+    moveMark: async ({ id, side, by }) => {
+      const { bookmarks } = lazy.PlacesUtils, near = marks.find((m) => m.id == by), what = { guid: id, index: bookmarks.DEFAULT_INDEX, parentGuid: bookmarks.unfiledGuid };
+      if (side == "into") what.parentGuid = by;
+      else if (near) { what.parentGuid = near.parent; what.index = near.at + ((side == "under") == shelves.some((f) => f.id == near.parent) ? 1 : 0); }
+      if (id != by) await bookmarks.update(what).catch((e) => console.error("velm: bookmark", e?.message));
+      await readMarks();
+    },
+    nameMark: async ({ id, title }) => { await lazy.PlacesUtils.bookmarks.update({ guid: id, title: String(title).trim().slice(0, 300) }).catch((e) => console.error("velm: bookmark", e?.message)); await readMarks(); },
+    newFolder: async () => {
+      const { bookmarks } = lazy.PlacesUtils, made = await bookmarks.insert({ type: bookmarks.TYPE_FOLDER, parentGuid: bookmarks.unfiledGuid, title: say("Новая папка") });
+      velm.emit("overlay", "madeFolder", made.guid);
+      await readMarks();
+    },
+    // Only the folder goes: what was in it takes its place one level up.
+    dropFolder: async (id) => {
+      const { bookmarks } = lazy.PlacesUtils, folder = shelves.find((f) => f.id == id);
+      if (!folder) return;
+      const inside = (await rows("SELECT b.guid, p.guid AS parent FROM moz_bookmarks b JOIN moz_bookmarks p ON p.id = b.parent ORDER BY b.position")).filter((r) => r.getResultByName("parent") == id).map((r) => r.getResultByName("guid"));
+      try { if (inside.length) await bookmarks.moveToFolder(inside, folder.parent, bookmarks.DEFAULT_INDEX); await bookmarks.remove(id, { preventRemovalOfNonEmptyFolders: true }); } catch (e) { console.error("velm: folder", e?.message); }
+      await readMarks();
+    },
+    // hour, day or all; history, signs-in, pictures
+    wipe: async ({ span, what }) => {
+      const C = Ci.nsIClearDataService, from = span == "all" ? 0 : Date.now() - (span == "day" ? 864e5 : 36e5);
+      if (what.includes("history")) {
+        if (from) await lazy.PlacesUtils.history.removeVisitsByFilter({ beginDate: new Date(from), endDate: new Date() }); else await lazy.PlacesUtils.history.clear();
+        forgetPlaces(); forgetClosed(from); pastGone();
+      }
+      const flags = (what.includes("signed") ? C.CLEAR_COOKIES_AND_SITE_DATA | C.CLEAR_AUTH_TOKENS | C.CLEAR_AUTH_CACHE : 0) | (what.includes("pictures") ? C.CLEAR_ALL_CACHES : 0);
+      if (flags) await new Promise((done) => { if (from) Services.clearData.deleteDataInTimeRange(from * 1000, Date.now() * 1000, true, flags, done); else Services.clearData.deleteData(flags, done); });
+      velm.emit("overlay", "wiped", what);
+      if (what.includes("signed") && !isStart(gBrowser.selectedTab)) gBrowser.selectedBrowser.reload();
+    },
     clearLoads: () => { for (const d of loads.list.filter((x) => x.stopped && !(x.canceled && x.hasPartialData))) commands.download({ id: entry(d).id, act: "remove" }); },
-    clearHistory: async () => { await lazy.PlacesUtils.history.clear(); forgetPlaces(); pastGone(); },
+    clearHistory: async () => { await lazy.PlacesUtils.history.clear(); forgetPlaces(); forgetClosed(0); pastGone(); },
     clearSites: () => {
       const P = Services.prompt, sure = P.confirmEx(window, "Velm", say("Удалить cookie и данные всех сайтов?") + "\n" + say("Вы выйдете из аккаунтов на сайтах. История и закладки останутся."),
         P.BUTTON_POS_0 * P.BUTTON_TITLE_IS_STRING + P.BUTTON_POS_1 * P.BUTTON_TITLE_IS_STRING + P.BUTTON_POS_1_DEFAULT, say("Удалить"), say("Отмена"), null, null, {});
@@ -1526,6 +1585,32 @@ Object.assign(velm, (() => {
     },
     passMake: () => velm.emit("overlay", "passMade", lazy.VelmPasswords.make()),
     passSave: async (it) => { velm.emit("overlay", "passSaved", await lazy.VelmPasswords.save(it).catch((e) => { console.error("velm: password", e?.message); return "site"; })); },
+    copyState: async () => velm.emit("overlay", "copy", await lazy.VelmCopy.state()),
+    copyOn: async (on) => { lazy.VelmCopy.set(on); await commands.copyState(); },
+    copyLock: async (password) => {
+      if (password && !(await lazy.VelmPasswords.sure(window, say("Velm добавит пароли в копию")))) return;
+      await lazy.VelmCopy.lock(password);
+      await commands.copyState();
+    },
+    copyNow: async () => {
+      let how = "done";
+      try { await lazy.VelmCopy.make(); } catch (e) { console.error("velm: copy", e?.message); how = "failed"; }
+      velm.emit("overlay", "copyMade", how);
+      await commands.copyState();
+    },
+    copyFolder: async () => { const { dir } = await lazy.VelmCopy.state(); if (await IOUtils.exists(dir)) new lazy.FileUtils.File(dir).launch(); },
+    // The file is chosen once; the password for it may be asked after that.
+    copyBack: async ({ password, without } = {}) => {
+      if (password === undefined && !without) {
+        const { dir } = await lazy.VelmCopy.state(), picker = Cc["@mozilla.org/filepicker;1"].createInstance(Ci.nsIFilePicker);
+        picker.init(window.browsingContext, say("Вернуть из копии"), Ci.nsIFilePicker.modeOpen);
+        picker.appendFilter("Velm", "*.json");
+        if (await IOUtils.exists(dir)) picker.displayDirectory = new lazy.FileUtils.File(dir);
+        velm.copyFile = await new Promise((done) => picker.open((result) => done(result == Ci.nsIFilePicker.returnOK ? picker.file.path : "")));
+      }
+      if (!velm.copyFile) return;
+      velm.emit("overlay", "copyBack", await lazy.VelmCopy.bring(velm.copyFile, without ? null : password).catch((e) => { console.error("velm: copy", e?.message); return "file"; }));
+    },
     passDrop: (id) => lazy.VelmPasswords.remove(id).catch(console.error),
     openFind, closeFind: () => closeFind(), seek,
     tools, warm,
@@ -1999,6 +2084,14 @@ Object.assign(velm, (() => {
     if (place) places.set(host, place);
     if (!secret) Services.prefs.setStringPref(PLACES, JSON.stringify(Object.fromEntries([...places].slice(-300))));
   }
+  // The closed tabs and windows tell where one has been too.
+  function forgetClosed(from) {
+    const S = lazy.SessionStore;
+    try {
+      for (const w of Services.wm.getEnumerator("navigator:browser")) { if (w.closed) continue; const list = S.getClosedTabDataForWindow(w); for (let i = list.length - 1; i >= 0; i--) if (list[i].closedAt >= from) S.forgetClosedTab(w, i); }
+      const shut = S.getClosedWindowData(); for (let i = shut.length - 1; i >= 0; i--) if (shut[i].closedAt >= from) S.forgetClosedWindow(i);
+    } catch (e) { console.error("velm: closed tabs", e?.message); }
+  }
   const forgetPlaces = () => { places = null; Services.prefs.clearUserPref(PLACES); push(); }; // it is a list of visited sites too: it goes with the history
   if (!window.velmPlacesSeen) { window.velmPlacesSeen = true; const seen = { observe: () => { if (!secret) places = null; } }; Services.prefs.addObserver(PLACES, seen); window.addEventListener("unload", () => Services.prefs.removeObserver(PLACES, seen), { once: true }); } // another window has moved it
   const ground = (tab) => more(panesOf(tab)[0]); // two screens have one island, so also one memory of bars
@@ -2442,7 +2535,7 @@ Object.assign(velm, (() => {
     Services.obs.addObserver(keysChanged, "passwordmgr-storage-changed");
     setTimeout(() => { try { lazy.VelmPasswords.lead(); } catch (e) { console.error("velm: passwords", e); } }, 5000);
     const soon = () => { clearTimeout(soon.timer); soon.timer = setTimeout(() => readMarks().catch(console.error), 150); };
-    const PLACES = ["bookmark-added", "bookmark-removed", "bookmark-title-changed", "bookmark-url-changed", "history-cleared"];
+    const PLACES = ["bookmark-added", "bookmark-removed", "bookmark-moved", "bookmark-title-changed", "bookmark-url-changed", "history-cleared"];
     lazy.PlacesUtils.observers.addListener(PLACES, soon);
     window.addEventListener("unload", () => {
       for (const name of watched) Services.prefs.removeObserver(name, prefs);

@@ -866,7 +866,34 @@ body.layout-none:not(.at-field) #results button{border-radius:14px}
 .load.gone .kind{color:var(--quiet);opacity:.6}
 .row .ic svg{width:16px;height:16px}
 .row .ic.x svg{width:10px;height:10px}
+.row .go{padding-left:calc(13px + var(--deep,0)*24px)}
+/* A row that opens: a folder of bookmarks, a site of the history. */
+.fold .meta{margin-left:0}
+.fold .title{font-weight:500}
+.fold .when{margin-left:auto}
+.fold .turn{display:grid;place-items:center;flex:none;width:18px;color:var(--quiet);rotate:-90deg;transition:rotate .34s var(--spring)}
+.fold .meta+.turn{margin-left:auto}
+.fold .turn svg{width:12px;height:12px}
+.fold [aria-expanded=true] .turn{rotate:0deg}
+.fold[data-shelf] .pic{color:var(--accent)}.fold[data-shelf] .pic svg{width:18px;height:18px}
+/* Carried by the mouse, and where it will lie. */
+.row.held{position:relative;z-index:2;width:250px;border:0!important;border-radius:14px!important;background:light-dark(#fff,color-mix(in srgb,var(--accent) 16%,#20282b))!important;box-shadow:0 10px 30px rgba(0,0,0,.28);pointer-events:none}
+#list>.row.into{background:color-mix(in srgb,var(--accent) 26%,transparent);box-shadow:inset 0 0 0 2px var(--accent)}
+#list>.row.over{box-shadow:inset 0 2px var(--accent)}#list>.row.under{box-shadow:inset 0 -2px var(--accent)}
+.row.names{position:relative}.row.names .ic,.row.names .two,.row.names .title,.row.names .meta,.row.names .when,.row.names .turn{visibility:hidden}
+.naming{position:absolute;box-sizing:border-box;top:7px;bottom:7px;left:calc(46px + var(--deep,0)*24px);width:calc(100% - 56px - var(--deep,0)*24px);padding:0 10px;border-radius:10px;background:var(--field);box-shadow:inset 0 0 0 2px var(--accent);user-select:text;cursor:text}
+@media (hover:hover){#list .row:not(.load) .ic.pen{opacity:0}#list .row:is(:hover,:focus-within) .ic.pen{opacity:1}}
+.wiping .whats{border-radius:14px;overflow:hidden;background:color-mix(in srgb,var(--raised) 60%,transparent)}.wiping .acts button:disabled{opacity:.5}
+.row.held .ic{display:none}
 /* Passwords */
+.weak{flex:none;margin-left:10px;padding:2px 9px;border-radius:9px;font-size:12px;font-weight:500;color:light-dark(#7a4b00,#ffd08a);background:light-dark(rgba(214,140,20,.2),rgba(255,180,70,.16))}
+.why{margin:0;padding:6px 0 8px;font-size:13px;color:light-dark(#7a4b00,#ffd08a)}
+/* The copy of Velm */
+.copy-box,.ask-word{margin:0 0 4px}.copy-box{border-radius:14px;overflow:hidden;background:color-mix(in srgb,var(--raised) 60%,transparent)}
+.copy-box>.line+.line{border-top:1px solid var(--rule)}
+#list>.acts{padding:10px 0 4px}#copy-said{min-height:20px;font-weight:500}#copy-said:empty{visibility:hidden}
+.ask-word input{flex:1;min-width:0;height:38px;padding:0 13px;border-radius:12px;background:var(--field);box-shadow:inset 0 0 0 1px var(--rule);user-select:text;cursor:text}
+.ask-word input:focus{box-shadow:inset 0 0 0 2px var(--accent)}.ask-word{gap:8px}
 .pass{flex-wrap:wrap;overflow:hidden}
 .pass.open,.pass.open:hover{margin:4px 0;border-radius:14px;background:color-mix(in srgb,var(--raised) 60%,transparent);box-shadow:inset 0 0 0 1px var(--edge)}
 .pass .copy{margin-right:5px}
