@@ -549,7 +549,9 @@ body:not(.wall) .wall-tools .ic,body.wall .wall-tools .add,.private .wall-tools{
 :is(.library,.welcome,.feedback).rested::after{content:"";position:absolute;inset:0;border-radius:inherit;box-shadow:0 12px 36px color-mix(in srgb,var(--shade) 55%,transparent);pointer-events:none;animation:appear .28s ease-out}
 /* No video card: every frame is painted by the processor. The tint and the thin edge of a big card cost half of the frames, so they come up when it has arrived, like its shadow. */
 [plain] :is(.library,.welcome,.feedback):not(.rested){background:color-mix(in srgb,var(--sheet) 45%,hsl(var(--h),var(--gs,var(--s)),calc(var(--l) + 4%)));box-shadow:none}
-[plain] :is(.library,.welcome,.feedback).rested::before{content:"";position:absolute;inset:0;z-index:-1;border-radius:inherit;background:color-mix(in srgb,var(--sheet) 45%,hsl(var(--h),var(--gs,var(--s)),calc(var(--l) + 4%)));opacity:0;pointer-events:none;animation:appear .28s ease-out reverse}
+[plain] :is(.library,.welcome,.feedback).rested::before{content:"";position:absolute;inset:0;z-index:-1;border-radius:inherit;background:color-mix(in srgb,var(--sheet) 45%,hsl(var(--h),var(--gs,var(--s)),calc(var(--l) + 4%)));opacity:0;pointer-events:none;animation:vanish .28s .12s ease-out backwards}
+/* The glass comes a moment later than the shadow, under that sheet of one colour: all at once they made one frame of 50-60 ms. */
+[plain] :is(.library,.welcome,.feedback).rested{animation:glassy .12s step-end}
 .card button{border-radius:11px}
 .card button:hover{background:var(--press)}
 .card .chosen,.card .chosen:hover{background:none}
@@ -1245,6 +1247,8 @@ body.layout-none:not(.at-field) #results .drop{border-radius:14px}
 .passing .pane.start>*{opacity:0;filter:blur(10px)}
 .pane.again :is(h1,h1 path,.ask,.marks,.shelf){animation:none}
 @keyframes appear{from{opacity:0}}
+@keyframes vanish{from{opacity:1}}
+@keyframes glassy{from{backdrop-filter:none}}
 @keyframes rise{from{opacity:0;translate:0 14px}}
 
 /* Services */
