@@ -84,7 +84,7 @@ window.VelmSettings = (() => {
     $('.only-pet', root()).hidden = !state.pet;
     const view = $('.view', root()), { sets } = state, open = state.popup === 'library' && !root().hidden;
     Object.assign(view.dataset, { layout: state.layout, narrow: state.side.narrow, mark: state.mark, live: state.liveOn, google: state.google, ai: state.ai, shield: state.shield, pet: state.pet });
-    $('.v-field span', view).textContent = state.engine === 'google' ? 'Google' : 'DuckDuckGo';
+    $('.v-field span', view).textContent = window.VelmAddress.ENGINES[state.engine].name;
     $('.v-isle b', view).style.setProperty('--n', state.quick.length);
     for (const b of root().querySelectorAll('[data-preset]')) if (b.dataset.preset !== 'back') b.setAttribute('aria-pressed', String(sets.on === b.dataset.preset));
     $('[data-preset=back]', root()).hidden = !sets.back;

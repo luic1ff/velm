@@ -335,6 +335,17 @@ Velm скопирует сохранённый пароль|Velm скопіює 
 Нажмите на строку, а затем новое сочетание клавиш.|Натисніть на рядок, а потім нове сполучення клавіш.|Press a line, then the new keys.|Klicken Sie auf eine Zeile und drücken Sie dann die neuen Tasten.|Pulsa una línea y luego las teclas nuevas.|Cliquez sur une ligne, puis appuyez sur les nouvelles touches.|Kliknij wiersz, a potem naciśnij nowy skrót.
 Вернуть обычные клавиши|Повернути звичайні клавіші|Restore the usual keys|Übliche Tasten wiederherstellen|Restaurar las teclas habituales|Rétablir les touches habituelles|Przywróć zwykłe klawisze
 Вернуть {name}|Повернути {name}|Back to {name}|Zurück zu {name}|Volver a {name}|Revenir à {name}|Wróć do {name}
+Свой поиск|Свій пошук|Your own search|Eigene Suche|Búsqueda propia|Votre propre recherche|Własna wyszukiwarka
+Короткое слово|Коротке слово|Short word|Kurzwort|Palabra corta|Mot court|Krótkie słowo
+Адрес поиска, где вместо слов стоит %s|Адреса пошуку, де замість слів стоїть %s|Search address with %s in place of the words|Suchadresse mit %s anstelle der Wörter|Dirección de búsqueda con %s en lugar de las palabras|Adresse de recherche avec %s à la place des mots|Adres wyszukiwania z %s zamiast słów
+Искать в {name}|Шукати в {name}|Search in {name}|Suchen in {name}|Buscar en {name}|Chercher dans {name}|Szukaj w {name}
+Википедия|Вікіпедія|Wikipedia|Wikipedia|Wikipedia|Wikipédia|Wikipedia
+Википедии|Вікіпедії|Wikipedia|Wikipedia|Wikipedia|Wikipédia|Wikipedii
+Сразу на сайте|Одразу на сайті|Right on the site|Direkt auf der Website|Directo en el sitio|Directement sur le site|Od razu na stronie
+Ответ|Відповідь|Answer|Antwort|Respuesta|Réponse|Odpowiedź
+Недавно закрытые|Нещодавно закриті|Recently closed|Kürzlich geschlossen|Cerradas hace poco|Fermés récemment|Ostatnio zamknięte
+Название|Назва|Name|Name|Nombre|Nom|Nazwa
+Похожие запросы|Схожі запити|Similar searches|Ähnliche Suchen|Búsquedas similares|Recherches similaires|Podobne wyszukiwania
 `.trim().split("\n")) {
   const row = line.split("|");
   VelmLang.words.set(row[0], row);

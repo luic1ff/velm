@@ -434,6 +434,7 @@ const DRIPS = {
     label($('[data-act=folder].ic', el), say('Показать в папке'));
     label($('[data-act=hide]', el), say('Скрыть'));
   } },
+  said: { html: '<span class="sign"><svg><use href="#done"/></svg></span><span class="text"></span>', draw: (el, item) => { $('.text', el).textContent = say(item.title) + (item.more ? ': ' + item.more : ''); } },
   later: { html: '<span class="sign"><svg><use href="#later"/></svg></span><button class="text" data-act="open"></button><button class="go" data-act="back"></button>', draw: (el, item) => {
     $('.text', el).textContent = say('Отложено на потом');
     label($('.text', el), item.title);
@@ -549,7 +550,7 @@ function drawLive() {
       el = document.createElement('div');
       el.className = 'drip';
       el.dataset.kind = item.kind;
-      el.classList.toggle('whole', ['update', 'shot', 'later', 'mark', 'zoom'].includes(item.kind));
+      el.classList.toggle('whole', ['update', 'shot', 'later', 'mark', 'zoom', 'said'].includes(item.kind));
       html(el, DRIPS[item.kind].html);
       el.onclick = (event) => { const act = event.target.closest('[data-act]')?.dataset.act; if (act) send('live', { kind: item.kind, id: el.item.id, act }); };
       el.ondragstart = (event) => window.velm.drag(event, el.item.id);
@@ -1674,6 +1675,11 @@ function drawOverlay(current) {
   $('.only-time').hidden = state.theme !== 'time';
   drawChords();
   $('.only-side').hidden = state.layout !== 'side';
+  window.VelmAddress.own = state.ownEngine;
+  $('#engine span').textContent = window.VelmAddress.ENGINES[state.engine].name;
+  $('#pick-own').firstChild.textContent = state.ownEngine?.name || say('Свой поиск');
+  $('#pick-own').setAttribute('aria-checked', String(state.engine === 'own'));
+  $('#short-words').textContent = window.VelmAddress.shortWords(state.lang).map((s) => s.word + ' — ' + (s.name === 'Wikipedia' ? say('Википедия') : s.name)).join(', ');
   $('#language span').textContent = state.language === 'auto' ? say('Как в системе') : window.VelmLang.LANGUAGES[state.language];
   window.VelmSettings.draw();
   drawSite();
@@ -1991,7 +1997,7 @@ if (part === 'overlay') {
   let typed = '';      // what the person typed, without the part Velm added
   let untouched = true; // the field shows the current address, nothing typed yet
   let rows = [], chosen = -1;
-  let found = [], hints = [], site = null; // answers that come a moment later
+  let found = [], hints = [], closed = [], site = null; // answers that come a moment later
   let erasing = false, spoken = false;
   const mic = $('.palette .mic');
   mic.onmousedown = (event) => event.preventDefault(); // the cursor stays in the field
@@ -2298,7 +2304,7 @@ if (part === 'overlay') {
     input.value = popup.text;
     typed = '';
     untouched = true;
-    found = hints = [];
+    found = hints = closed = [];
     site = null;
     erasing = false;
     input.focus();
@@ -2345,11 +2351,14 @@ if (part === 'overlay') {
   // The first row is what Enter does.
   function search() {
     const text = typed.trim(), q = text.toLowerCase();
-    const pages = found.map((f) => ({ name: f.title, more: f.host, icon: f.kind, group: 'known', does: 'Открыть', run: () => send('visit', { url: f.url }) }));
+    const pages = found.map((f) => ({ name: f.title, more: f.host, icon: f.kind, group: 'known', does: 'Открыть', url: f.url, run: () => send('visit', { url: f.url }) }));
     const open = state.tabs.filter((t) => t.id !== state.active && t.url)
       .map((t) => ({ name: nameOf(t), more: t.host, tab: t, group: 'open', does: 'Перейти', run: () => send('pick', t.id) }));
     const kept = rows[chosen];
-    if (!q) rows = [...open.slice(0, 4), ...pages].slice(0, 6);
+    const back = closed.map((t) => ({ name: t.title, more: ago(t.at), dot: vivid(t.color) ? t.color : '#5b7a86', group: 'closed', does: 'Вернуть', words: (t.title + ' ' + t.host).toLowerCase(), run: () => send('reopenOne', t.id) }));
+    const lately = q.length > 3 && say('Недавно закрытые').toLowerCase().split(' ').some((w) => w.startsWith(q));
+    if (!q) rows = [...open.slice(0, 4), ...back.slice(0, 3), ...pages.filter((p) => !closed.some((t) => t.url === p.url))].slice(0, 9);
+    else if (lately && back.length) rows = [...back, { name: text, icon: 'lens', group: 'find', does: 'Найти', run: () => send('go', text) }];
     else {
       const target = window.VelmAddress.parseAddress(text);
       const go = target.kind === 'url' ? { name: text, icon: 'go', group: 'site', does: 'Открыть', run: () => send('go', text) }
@@ -2364,8 +2373,13 @@ if (part === 'overlay') {
       const top = target.kind === 'url' || erasing ? timers(q) : [...timers(q), // after erasing, Enter means exactly what is left
         ...(site ? [page(site.host, site.url, '', vivid(site.color) ? site.color : '#5b7a86')] : []),
         ...tabs.filter(starts), ...orders.filter(starts), ...sites.filter((s) => s.first)];
-      const words = hints.filter((h) => h.toLowerCase() !== q).map((h) => ({ name: h, icon: 'lens', group: 'find', does: 'Найти', run: () => send('go', h) }));
-      rows = [...top, go, ...[...sites, ...tabs, ...pages, ...words, ...orders].filter((r) => !top.includes(r) && !(r.first))].slice(0, 12);
+      // "yt cats" goes into the site, a sum or a measure is answered here. What may have been meant otherwise stands after the search.
+      const inside = window.VelmAddress.inside(text, state.lang), sum = target.kind === 'search' && window.VelmAddress.count(text, state.lang);
+      if (inside) top.unshift({ name: inside.text, more: say('Искать в {name}', { name: inside.name === 'Wikipedia' ? say('Википедии') : inside.name }), icon: 'lens', group: 'inside', does: 'Найти', run: () => send('visit', { url: inside.url }) });
+      const answer = sum ? [{ name: sum.text, icon: 'sum', group: 'answer', does: 'Копировать', run: () => send('copyAnswer', sum.copy) }] : [];
+      if (sum?.first) top.unshift(...answer.splice(0));
+      const words = hints.filter((h) => h.toLowerCase() !== q).map((h) => ({ name: h, icon: 'lens', group: answer.length ? 'more' : 'find', does: 'Найти', run: () => send('go', h) }));
+      rows = [...top, go, ...answer, ...[...sites, ...tabs, ...back.filter((r) => q.length > 1 && r.words.includes(q)).slice(0, 2), ...pages, ...words, ...orders].filter((r) => !top.includes(r) && !(r.first))].slice(0, 12);
     }
     // What is alike stands together; the first row stays first, for it is what Enter does.
     const order = [...new Set(rows.map((r) => r.group))];
@@ -2375,7 +2389,7 @@ if (part === 'overlay') {
     draw();
   }
 
-  const GROUPS = { open: 'Уже открыто', site: 'Сайты', known: 'Закладки и история', order: 'Команды', timer: 'Таймер' };
+  const GROUPS = { more: 'Похожие запросы', inside: 'Сразу на сайте', answer: 'Ответ', closed: 'Недавно закрытые', open: 'Уже открыто', site: 'Сайты', known: 'Закладки и история', order: 'Команды', timer: 'Таймер' };
   const headOf = (group) => (group === 'find' ? say('Найти в {name}', { name: window.VelmAddress.ENGINES[state.engine].name }) : say(GROUPS[group]));
 
   function draw() {
@@ -2416,6 +2430,7 @@ if (part === 'overlay') {
   window.velm.on('found', (next) => {
     if (!asked(next.text)) return;
     found = next.items;
+    closed = next.closed;
     // A visited site is completed right in the field; deleting letters must not bring it back.
     const q = typed.toLowerCase();
     site = next.site && window.VelmAddress.parseAddress(typed || 'x').kind === 'search' ? next.site : null;
@@ -2583,9 +2598,17 @@ if (part === 'overlay') {
     if (code === 'auto') fixed.push(() => { b.textContent = say(name); });
     return b;
   }));
-  // The language opens as a list from its button.
-  const language = $('#language'), languages = $('#languages');
-  function openLanguages(on, focus = true) {
+  $('#engines').append(...[...window.VelmAddress.ORDER, 'own'].map((code) => {
+    const b = document.createElement('button');
+    if (code === 'own') b.id = 'pick-own'; else Object.assign(b.dataset, { set: 'engine', value: code });
+    b.setAttribute('role', 'option');
+    html(b, '<span></span><svg><use href="#done"/></svg>');
+    if (code === 'own') fixed.push(() => { b.firstChild.textContent = state.ownEngine?.name || say('Свой поиск'); }); else b.firstChild.textContent = window.VelmAddress.ENGINES[code].name;
+    return b;
+  }));
+  // A list which opens from its button: the languages, the search engines.
+  function dropList(language, languages) {
+  function open(on, focus = true) {
     if (languages.hidden === !on) return false;
     language.setAttribute('aria-expanded', String(on));
     languages.getAnimations().forEach((a) => a.cancel());
@@ -2607,17 +2630,44 @@ if (part === 'overlay') {
     }
     return true;
   }
-  language.onclick = () => openLanguages(languages.hidden);
-  languages.onclick = () => openLanguages(false);
-  $('#settings .lines').onscroll = () => openLanguages(false, false);
-  document.addEventListener('mousedown', (event) => { if (!event.target.closest('#languages, #language')) openLanguages(false, false); });
+  language.onclick = () => open(languages.hidden);
+  languages.addEventListener('click', () => open(false));
+  $('#settings .lines').addEventListener('scroll', () => open(false, false));
+  document.addEventListener('mousedown', (event) => { if (!languages.contains(event.target) && !language.contains(event.target)) open(false, false); });
   languages.onkeydown = (event) => {
     const by = { ArrowDown: 1, ArrowUp: -1 }[event.key], all = [...languages.children];
     if (!by) return;
     event.preventDefault();
     all[(all.indexOf(document.activeElement) + by + all.length) % all.length].focus();
   };
-  window.velmEscape = () => openLanguages(false) || openTongues('') || (popup?.kind === 'library' && section === 'settings' && !!find.value && (find.value = '', find.oninput(), true));
+  return open;
+  }
+  const openLanguages = dropList($('#language'), $('#languages')), openEngines = dropList($('#engine'), $('#engines'));
+  // One's own search: its few fields open under the line. The address is taken only with %s in it.
+  const ownForm = $('#own-engine');
+  $('#pick-own').onclick = () => {
+    const it = state.ownEngine;
+    if (it && state.engine !== 'own') send('set', { key: 'engine', value: 'own' });
+    if (!ownForm.hidden) return ownForm.elements.name.focus();
+    for (const name of ['name', 'word', 'url']) ownForm.elements[name].value = it?.[name] || '';
+    $('#own-drop').textContent = say(it ? 'Убрать' : 'Отмена');
+    ownForm.hidden = false;
+    move(ownForm, [{ opacity: 0, translate: '0 -8px' }, { opacity: 1, translate: '0 0' }], { duration: 380, easing: spring() });
+    ownForm.scrollIntoView({ block: 'nearest' });
+    ownForm.elements[it ? 'url' : 'name'].focus();
+  };
+  $('#own-drop').onclick = () => { ownForm.hidden = true; if (state.ownEngine) send('ownEngine', null); $('#engine').focus({ focusVisible: false }); };
+  ownForm.onsubmit = (event) => {
+    event.preventDefault();
+    const [name, word, url] = ['name', 'word', 'url'].map((n) => ownForm.elements[n].value), it = window.VelmAddress.ownFrom({ name, word, url });
+    const bad = !it && ownForm.elements[/\s/.test(word.trim()) ? 'word' : 'url'];
+    if (bad) { bad.classList.add('wrong'); bad.focus(); return void move(bad, [{ translate: '0' }, { translate: '-6px' }, { translate: '5px' }, { translate: '-3px' }, { translate: '0' }], { duration: 320 }); }
+    ownForm.hidden = true;
+    send('ownEngine', it);
+    $('#engine').focus({ focusVisible: false });
+  };
+  ownForm.oninput = (event) => event.target.classList.remove('wrong');
+  window.velmEscape = () => openLanguages(false) || openEngines(false) || openTongues('') || (popup?.kind === 'library' && section === 'settings' && !!find.value && (find.value = '', find.oninput(), true));
   window.VelmSettings.start(find);
 
   for (const id of ['from', 'to']) $('#' + id).onclick = () => openTongues(tongueList === id ? '' : id);

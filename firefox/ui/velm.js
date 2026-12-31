@@ -111,6 +111,7 @@ Object.assign(velm, (() => {
     VelmImport: velm.BASE + "VelmImport.sys.mjs",
     VelmPasswords: velm.BASE + "VelmPasswords.sys.mjs",
     VelmLater: velm.BASE + "VelmLater.sys.mjs",
+    SessionStore: "moz-src:///browser/components/sessionstore/SessionStore.sys.mjs",
     SearchService: "moz-src:///toolkit/components/search/SearchService.sys.mjs",
     SiteDataManager: "resource:///modules/SiteDataManager.sys.mjs",
     SitePermissions: "resource:///modules/SitePermissions.sys.mjs",
@@ -125,7 +126,7 @@ Object.assign(velm, (() => {
   // ---- settings
   const TONES_OF_GLASS = ["mint", "sea", "sky", "lavender", "rose", "peach", "sand", "graphite"], ACCENTS = ["auto", "mint", "sea", "sky", "lavender", "rose", "peach", "sand", "graphite"], YES = [true, false];
   const SETTINGS = {
-    layout: ["velm.layout", ["side", "top", "none"]], language: ["velm.language", ["auto", "ru", "uk", "en", "de", "es", "fr", "pl"]], engine: ["velm.engine", ["google", "duckduckgo"]],
+    layout: ["velm.layout", ["side", "top", "none"]], language: ["velm.language", ["auto", "ru", "uk", "en", "de", "es", "fr", "pl"]], engine: ["velm.engine", [...VelmAddress.ORDER, "own"]],
     accentLight: ["velm.accent.light", ACCENTS], accentDark: ["velm.accent.dark", ACCENTS], mix: ["velm.accent.mix", ["none", ...TONES_OF_GLASS]], size: ["velm.size", ["usual", "large", "huge"]],
     mark: ["velm.tabs.mark", ["icons", "dots"]], narrow: ["velm.side.narrow", YES],
     motion: ["velm.motion", YES], pass: ["velm.pass", YES], pet: ["velm.pet", YES], petWear: ["velm.pet.wear", ["season", "none", "glasses", "bow", "cap", "scarf"]], shelfOn: ["velm.shelf", YES], live: ["velm.live", YES], google: ["velm.google", YES], ai: ["velm.ai", YES], hints: ["velm.hints", YES],
@@ -159,6 +160,19 @@ Object.assign(velm, (() => {
     const items = ownApps().map((a) => colored({ ...a, host: showHost(a.url) }));
     await faces(items);
     velm.emit("overlay", "apps", items);
+  }
+
+  // ---- a search engine of one's own
+  const OWN_ENGINE = "velm.engine.own";
+  function readOwn() { let it = null; try { it = JSON.parse(Services.prefs.getStringPref(OWN_ENGINE, "null")); } catch { /* spoiled: none */ } VelmAddress.own = VelmAddress.ownFrom(it); }
+  readOwn();
+
+  // ---- tabs closed lately, the last one first
+  function closedTabs() {
+    try {
+      return lazy.SessionStore.getClosedTabDataForWindow(window).map(({ closedId, closedAt, title, state }) => { const url = state?.entries?.[Math.max(0, (state.index || state.entries.length) - 1)]?.url || ""; return { id: closedId, at: closedAt, title: title || showHost(url), url }; })
+        .filter((t) => /^https?:/.test(t.url)).slice(0, 12).map(colored);
+    } catch (e) { console.error("velm: closed tabs", e); return []; }
   }
 
   // ---- the equalizer: five numbers from -12 to 12. The pages read them from the shared data, those with sound are told at once (VelmChild).
@@ -261,7 +275,12 @@ Object.assign(velm, (() => {
   async function sameEngine() {
     const { SearchService: S } = lazy;
     await S.init();
-    const wanted = S.getEngineByName(VelmAddress.ENGINES[get("engine")].name);
+    const mine = VelmAddress.ENGINES[get("engine")], url = VelmAddress.searchUrl(get("engine"), "{searchTerms}").replaceAll("%7BsearchTerms%7D", "{searchTerms}"), OWN_ONE = "velm.engine.added";
+    // Not every one comes with the engine; one's own may have changed since.
+    let wanted = S.getEngineByName(mine.name);
+    const added = Services.prefs.getStringPref(OWN_ONE, "");
+    if (wanted && added.startsWith(mine.name + "\n") && added != mine.name + "\n" + url) { await S.removeEngine(wanted, S.CHANGE_REASON.USER); wanted = null; }
+    if (!wanted) { wanted = await S.addUserEngine({ name: mine.name, url }); Services.prefs.setStringPref(OWN_ONE, mine.name + "\n" + url); }
     if (wanted && S.defaultEngine != wanted) await S.setDefault(wanted, S.CHANGE_REASON.USER);
   }
 
@@ -512,6 +531,10 @@ Object.assign(velm, (() => {
   const canPut = (tab) => !secret && !velm.single && !tab.pinned && !isLeaving(tab) && /^https?:/.test(urlOf(tab));
   let putAway = null, putClock = 0;
   // A bookmark was just made or taken away: a drop says so and offers to take it back.
+  // A word in the island for a moment: that something was copied and the like.
+  velm.copy = (text) => Cc["@mozilla.org/widget/clipboardhelper;1"].getService(Ci.nsIClipboardHelper).copyString(text);
+  let said = null, saidClock = 0;
+  function tellSaid(text, more = "") { clearTimeout(saidClock); said = { id: Date.now(), text, more }; saidClock = setTimeout(() => { said = null; push(); }, 2600); push(); }
   let marked = null, markClock = 0;
   function tellMark(it) {
     clearTimeout(markClock);
@@ -838,6 +861,7 @@ Object.assign(velm, (() => {
       if (d) { const e = entry(d); list.push({ kind: "download", id: e.id, title: e.name, state: e.state, paused: e.paused, progress: active ? progress() : 1, more: Math.max(0, going().length - 1) }); }
     }
     list.splice(3);
+    if (said) list.push({ kind: "said", id: said.id, title: said.text, more: said.more });
     if (marked) list.push({ kind: "mark", id: marked.id, title: marked.title, on: marked.on });
     if (putAway) list.push({ kind: "later", id: putAway.id, title: putAway.title });
     if (shot) list.push({ kind: "shot", id: shot.id, state: shot.state, pic: shot.pic });
@@ -1353,7 +1377,7 @@ Object.assign(velm, (() => {
     hinting?.abort();
     const q = text.trim();
     // Addresses, paths and anything with a password in it are nobody's business.
-    if (secret || !get("hints") || q.length < 2 || q.length > 80 || /[/:@\\]/.test(q) || /^(localhost|\d+(\.\d*)+)$/.test(q)) return;
+    if (secret || !get("hints") || !VelmAddress.ENGINES[get("engine")].hints || q.length < 2 || q.length > 80 || /[/:@\\]/.test(q) || /^(localhost|\d+(\.\d*)+)$/.test(q)) return;
     const mine = (hinting = new AbortController());
     try {
       await new Promise((done) => setTimeout(done, 90));
@@ -1403,7 +1427,7 @@ Object.assign(velm, (() => {
       const open = new Set(all().map(urlOf)), seen = new Set();
       const items = [...search(marks, q, 4).map((i) => ({ ...i, kind: "star" })), ...search(past, q, 40).map((i) => ({ ...i, kind: "clock" }))]
         .filter((i) => !open.has(i.url) && !seen.has(i.url) && seen.add(i.url)).slice(0, q ? 4 : 6);
-      velm.emit("overlay", "found", { text, site, items: items.map(({ url, title, kind }) => ({ url, title: title || showHost(url), host: showHost(url), kind })) });
+      velm.emit("overlay", "found", { text, site, closed: closedTabs(), items: items.map(({ url, title, kind }) => ({ url, title: title || showHost(url), host: showHost(url), kind })) });
     },
     field: (rect) => { field = rect; push(); },
     library: showLibrary,
@@ -1732,6 +1756,15 @@ Object.assign(velm, (() => {
     split: () => { closePopup(); split(); },
     sleepOthers: () => { closePopup(); return sleepOthers().catch(console.error); },
     reopen: () => { closePopup(); window.undoCloseTab?.(); if (!window.undoCloseTab) ChromeUtils.importESModule("moz-src:///browser/components/sessionstore/SessionWindowUI.sys.mjs").SessionWindowUI.undoCloseTab(window); },
+    // A closed tab comes back by its number: the list may have changed since it was shown.
+    reopenOne: (id) => { closePopup(); lazy.SessionStore.undoCloseById(Number(id), secret, window); },
+    copyAnswer: (text) => { closePopup(); velm.copy(String(text).slice(0, 200)); tellSaid("Скопировано", String(text)); focusPage(); },
+    ownEngine: (it) => {
+      const own = it && VelmAddress.ownFrom(it);
+      if (it && !own) return;
+      if (own) Services.prefs.setStringPref(OWN_ENGINE, JSON.stringify(own)); else { if (get("engine") == "own") set({ key: "engine", value: "google" }); Services.prefs.clearUserPref(OWN_ENGINE); }
+      if (own) set({ key: "engine", value: "own" }); else push();
+    },
     shield: () => set({ key: "shield", value: !get("shield") }),
     // The width of the tabs at the side. While the edge is moving, the page is only shown narrower or wider, soft: it is laid out anew once, at the end.
     edge: ({ at, done, width, narrow }) => {
@@ -2228,7 +2261,7 @@ Object.assign(velm, (() => {
       translate: translation(tab), phrase: phrase && { from: phrase.from, to: phrase.to, state: phrase.state, result: phrase.result },
       shield: get("shield"), spared: spared(), shieldReady: true, feedback: fixedPref("url") ? aboutHere() : "", shieldFailed: false, stopped: popup?.kind == "guard" ? (stopped = countStopped()) : stopped, site: popup?.kind == "guard" ? siteNow() : null, extensions: !!addons().length, addons: popup?.kind == "addons" ? addonsNow() : null,
       active: idOf(tab), panes: panesOf(tab).map(idOf), seam: seamNow(), choice: choosing() && all().filter((t) => canJoin(t) && !isStart(t)).sort((a, b) => b.lastAccessed - a.lastAccessed).map(idOf), canBack: gBrowser.canGoBack, canForward: gBrowser.canGoForward, popup: popup?.kind || null,
-      accentLight: secret ? "lavender" : get("accentLight"), accentDark: secret ? "lavender" : get("accentDark"), theme: theme(), engine: get("engine"), ask: !Services.prefs.getBoolPref(PLACE, true), keep: Services.prefs.getIntPref(KEEP, 3) == 3, folder, ownFolder: ownFolder(), keys: keysNow(), usual: ACTS, mix: get("mix"), size: get("size"), themeFrom: hourOf("themeFrom"), themeTo: hourOf("themeTo"), hints: get("hints"), dark: get("dark"), motion: get("motion"), pass: get("pass"), pet: get("pet"), petWear: get("petWear"), petAt: Services.prefs.getIntPref("velm.pet.place", -1), shelfOn: get("shelfOn"), passing: !!more(tab).passing, google: get("google"), ai: get("ai"), favourites: favourites(), quick: quick(), equal: equal(), deaf: popup?.kind == "equal" && equal().some(Boolean) && !!tab.soundPlaying && more(tab).equal === false, sets: { on: setNow(), back: !!before() }, wall: !!Services.prefs.getStringPref(WALL, ""),
+      accentLight: secret ? "lavender" : get("accentLight"), accentDark: secret ? "lavender" : get("accentDark"), theme: theme(), engine: get("engine"), ownEngine: VelmAddress.own, ask: !Services.prefs.getBoolPref(PLACE, true), keep: Services.prefs.getIntPref(KEEP, 3) == 3, folder, ownFolder: ownFolder(), keys: keysNow(), usual: ACTS, mix: get("mix"), size: get("size"), themeFrom: hourOf("themeFrom"), themeTo: hourOf("themeTo"), hints: get("hints"), dark: get("dark"), motion: get("motion"), pass: get("pass"), pet: get("pet"), petWear: get("petWear"), petAt: Services.prefs.getIntPref("velm.pet.place", -1), shelfOn: get("shelfOn"), passing: !!more(tab).passing, google: get("google"), ai: get("ai"), favourites: favourites(), quick: quick(), equal: equal(), deaf: popup?.kind == "equal" && equal().some(Boolean) && !!tab.soundPlaying && more(tab).equal === false, sets: { on: setNow(), back: !!before() }, wall: !!Services.prefs.getStringPref(WALL, ""),
       isle: islandAt, corner: cornerOn, ownApps: ownApps().length, field: isStart(tab) ? field : null, compact: isCompact(), islandKey, starred: starred.has(url), trust: trust(tab), marks: marks.slice(0, 8).map((m) => ({ url: m.url, title: m.title, color: colors.get(hostOf(m.url)) || null })),
       downloads: { shown: loads.fresh, done: loads.done, progress: progress() }, tabs: all().map(describe), groups: groupsNow(), shelf: secret ? 0 : VelmLater.version,
     };
@@ -2400,7 +2433,7 @@ Object.assign(velm, (() => {
       if (tab) translateItself(tab);
       push();
     }, true);
-    const prefs = { observe: (s, t, name) => { if (name == "velm.language") speak(); if (name == "velm.engine") sameEngine().catch(console.error); if (name == WALL) showWall(); if (name == OWN_KEYS || name == SNAP) ownKeys = null; if (name == SETTINGS.size[0]) resize(); if (name.startsWith(BY_TIME.slice(0, -4))) themeByTime(); if (name == FOLDER || name == KIND) readFolder().catch(console.error); push(); } }, watched = [FOLDER, KIND, "velm.", THEME, PLACE, SETTINGS.shield[0]];
+    const prefs = { observe: (s, t, name) => { if (name == "velm.language") speak(); if (name == OWN_ENGINE) readOwn(); if (name == "velm.engine" || name == OWN_ENGINE) sameEngine().catch(console.error); if (name == WALL) showWall(); if (name == OWN_KEYS || name == SNAP) ownKeys = null; if (name == SETTINGS.size[0]) resize(); if (name.startsWith(BY_TIME.slice(0, -4))) themeByTime(); if (name == FOLDER || name == KIND) readFolder().catch(console.error); push(); } }, watched = [FOLDER, KIND, "velm.", THEME, PLACE, SETTINGS.shield[0]];
     for (const name of watched) Services.prefs.addObserver(name, prefs);
     const renewed = () => { tellNews(); push(); };
     Services.obs.addObserver(renewed, VelmUpdate.TOPIC);

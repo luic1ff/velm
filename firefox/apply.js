@@ -63,7 +63,7 @@ const patch = (file, mark, find, add) => {
   if (next !== fs.readFileSync(name, 'utf8')) fs.writeFileSync(name, next);
 };
 patch('jar.mn', 'content/browser/velm/', 'content/browser/blanktab.html', fs.readdirSync(path.join(base, 'content/velm')).map((f) => `        content/browser/velm/${f} (content/velm/${f})`));
-patch('content/browser.xhtml', 'content/velm/', '<script src="chrome://browser/content/browser-main.js">', ['  <link rel="stylesheet" href="chrome://browser/content/velm/velm.css" />', ...['lang', 'words', 'address', 'velm'].map((name) => `  <script src="chrome://browser/content/velm/${name}.js"></script>`)]);
+patch('content/browser.xhtml', 'content/velm/', '<script src="chrome://browser/content/browser-main.js">', ['  <link rel="stylesheet" href="chrome://browser/content/velm/velm.css" />', ...['lang', 'words', 'address', 'find', 'velm'].map((name) => `  <script src="chrome://browser/content/velm/${name}.js"></script>`)]);
 
 // ---- the engine's own pages (errors, extensions, settings) in the colours of Velm
 const look = path.join(source, 'toolkit/themes/shared/in-content/common-shared.css'), START = '/* Velm: from here */', was = fs.readFileSync(look, 'utf8');

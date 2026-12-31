@@ -45,6 +45,7 @@ file, You can obtain one at http://mozilla.org/MPL/2.0/. -->
   <symbol id="copy" viewBox="0 0 18 18"><rect x="6.500" y="6.500" width="8" height="8" rx="2"/><path d="M11.500 4.500A1.500 1.500 0 0 0 10 3H5a2 2 0 0 0-2 2v5a1.500 1.500 0 0 0 1.500 1.500"/></symbol>
   <symbol id="eye" viewBox="0 0 18 18"><path d="M2 9c1.700-3 4.100-4.500 7-4.500S14.300 6 16 9c-1.700 3-4.100 4.500-7 4.500S3.700 12 2 9Z"/><circle cx="9" cy="9" r="2"/></symbol>
   <symbol id="key" viewBox="0 0 18 18"><circle cx="6.500" cy="11.500" r="3"/><path d="m8.700 9.300 5.800-5.800M12 6l2 2"/></symbol>
+  <symbol id="sum" viewBox="0 0 18 18"><path d="M4.500 6.750h9M4.500 11.250h9"/></symbol>
   <symbol id="done" viewBox="0 0 18 18"><path d="m4 9.500 3.500 3.500L14 5.500"/></symbol>
   <symbol id="google" viewBox="-23.04 -23.04 302.08 308.08"><g stroke="none"><path fill="#4285f4" d="M255.878 133.451c0-10.734-.871-18.567-2.756-26.69H130.55v48.448h71.947c-1.45 12.04-9.283 30.172-26.69 42.356l-.244 1.622l38.755 30.023l2.685.268c24.659-22.774 38.875-56.282 38.875-96.027"/><path fill="#34a853" d="M130.55 261.1c35.248 0 64.839-11.605 86.453-31.622l-41.196-31.913c-11.024 7.688-25.82 13.055-45.257 13.055c-34.523 0-63.824-22.773-74.269-54.25l-1.531.13l-40.298 31.187l-.527 1.465C35.393 231.798 79.49 261.1 130.55 261.1"/><path fill="#fbbc05" d="M56.281 156.37c-2.756-8.123-4.351-16.827-4.351-25.82c0-8.994 1.595-17.697 4.206-25.82l-.073-1.73L15.26 71.312l-1.335.635C5.077 89.644 0 109.517 0 130.55s5.077 40.905 13.925 58.602z"/><path fill="#eb4335" d="M130.55 50.479c24.514 0 41.05 10.589 50.479 19.438l36.844-35.974C195.245 12.91 165.798 0 130.55 0C79.49 0 35.393 29.301 13.925 71.947l42.211 32.783c10.59-31.477 39.891-54.251 74.414-54.251"/></g></symbol>
   <symbol id="mic" viewBox="0 0 18 18"><rect x="6.500" y="2" width="5" height="8.500" rx="2.500"/><path d="M3.800 8.500a5.200 5.200 0 0 0 10.400 0M9 13.700V16"/></symbol>
@@ -267,7 +268,7 @@ file, You can obtain one at http://mozilla.org/MPL/2.0/. -->
         <button class="v-files" data-chapter="files" aria-label="Файлы" title="Файлы"><svg><use href="#down"/></svg></button>
       </div>
       <section data-part="general"><h3>Общие</h3>
-        <div class="line" data-also="language sprache idioma langue język мова"><span>Язык</span><button id="language" aria-label="Язык" aria-haspopup="listbox" aria-expanded="false"><span></span><svg><use href="#dn"/></svg></button></div>
+        <div class="line" data-also="language sprache idioma langue język мова"><span>Язык</span><button id="language" class="drops" aria-label="Язык" aria-haspopup="listbox" aria-expanded="false"><span></span><svg><use href="#dn"/></svg></button></div>
         <div class="line home" data-also="по умолчанию default" hidden><span>Основной браузер<small></small></span><button class="plain" data-cmd="main">Сделать основным</button><svg><use href="#done"/></svg></div>
         <div class="line" data-also="масштаб крупный шрифт буквы scale font size größe tamaño taille rozmiar розмір"><span>Размер Velm<small>Вкладки, меню и карточки. Сайты остаются прежними</small></span><div class="seg" role="radiogroup" aria-label="Размер Velm"><button role="radio" data-set="size" data-value="usual">Обычный</button><button role="radio" data-set="size" data-value="large">Крупнее</button><button role="radio" data-set="size" data-value="huge">Крупный</button></div></div>
         <button class="line" data-also="клавиатура сочетания снимок скриншот shortcuts hotkeys keyboard screenshot tasten teclas raccourcis skróty" data-section="keys"><span>Горячие клавиши<small>Любую можно заменить своей</small></span></button>
@@ -302,7 +303,8 @@ file, You can obtain one at http://mozilla.org/MPL/2.0/. -->
         <button class="line" data-also="нейросеть chatgpt claude ии ai" role="switch" data-set="ai"><span>ИИ-помощники<small>В «Приложениях»: ChatGPT, Claude и другие</small></span><span class="switch"><i></i></span></button>
       </section>
       <section data-part="find"><h3>Поиск</h3>
-        <div class="line" data-also="гугл яндекс search engine suche"><span>Поисковик</span><div class="seg" role="radiogroup" aria-label="Поисковик"><button role="radio" data-set="engine" data-value="duckduckgo">DuckDuckGo</button><button role="radio" data-set="engine" data-value="google">Google</button></div></div>
+        <div class="line" data-also="гугл яндекс search engine suche"><span>Поисковик<small id="short-words"></small></span><button id="engine" class="drops" aria-label="Поисковик" aria-haspopup="listbox" aria-expanded="false"><span></span><svg><use href="#dn"/></svg></button></div>
+        <form id="own-engine" class="line key-form" data-also="свой поиск адрес own custom" hidden><label><small>Название</small><input name="name" maxlength="40" spellcheck="false" autocomplete="off"></label><label><small>Короткое слово</small><input name="word" maxlength="12" spellcheck="false" autocomplete="off"></label><label class="long"><small>Адрес поиска, где вместо слов стоит %s</small><input name="url" spellcheck="false" autocomplete="off" placeholder="https://example.com/search?q=%s"></label><div class="ends"><button type="button" id="own-drop">Убрать</button><button class="main">Сохранить</button></div></form>
         <button class="line" data-also="автодополнение suggestions" role="switch" data-set="hints"><span>Подсказки поисковика<small>Он получает буквы, которые вы вводите в поиск</small></span><span class="switch"><i></i></span></button>
         <button class="line" data-also="микрофон речь voice speech mikrofon" role="switch" id="own-voice" data-cmd="ownVoice"><span>Распознавать голос на этом компьютере<small></small></span><span class="switch"><i></i></span></button>
       </section>
@@ -323,7 +325,8 @@ file, You can obtain one at http://mozilla.org/MPL/2.0/. -->
       <p class="nothing" hidden>Ничего не нашлось. Попробуйте другое слово.</p>
       </div>
     </div>
-    <div id="languages" role="listbox" aria-label="Язык" hidden></div>
+    <div id="languages" class="dropped" role="listbox" aria-label="Язык" hidden></div>
+    <div id="engines" class="dropped" role="listbox" aria-label="Поисковик" hidden></div>
     <footer><button id="add-pass" hidden>Добавить пароль</button><button id="open-folder" data-cmd="openFolder" hidden>Открыть папку загрузок</button><button id="wipe">Очистить историю</button><button id="bring-marks">Перенести из другого браузера</button></footer>
   </div>
   <div class="card welcome" role="dialog" aria-label="Экран приветствия" hidden>
@@ -336,7 +339,7 @@ file, You can obtain one at http://mozilla.org/MPL/2.0/. -->
     <section hidden>
       <header><h2>Как вам удобнее?</h2><p>Окно за этой карточкой сразу покажет, что получится.</p></header>
       <div class="tiles" role="radiogroup" aria-label="Вкладки"><button class="tile" role="radio" data-set="layout" data-value="side"><i class="mini at-side"><b></b></i><span>Вкладки сбоку</span></button><button class="tile" role="radio" data-set="layout" data-value="top"><i class="mini at-top"><b></b></i><span>Вкладки сверху</span></button><button class="tile" role="radio" data-set="layout" data-value="none"><i class="mini at-none"><b></b></i><span>Без панелей</span></button></div>
-      <div class="line"><span>Поисковик</span><div class="seg" role="radiogroup" aria-label="Поисковик"><button role="radio" data-set="engine" data-value="duckduckgo">DuckDuckGo</button><button role="radio" data-set="engine" data-value="google">Google</button></div></div>
+      <div class="line"><span>Поисковик</span><div class="seg" role="radiogroup" aria-label="Поисковик"><button role="radio" data-set="engine" data-value="google">Google</button><button role="radio" data-set="engine" data-value="duckduckgo">DuckDuckGo</button></div></div>
       <button class="line" role="switch" data-set="shield"><span>Защита<small>Прячет рекламу и трекеры</small></span><span class="switch"><i></i></span></button>
     </section>
     <section hidden>
@@ -401,6 +404,7 @@ file, You can obtain one at http://mozilla.org/MPL/2.0/. -->
 <script src="lang.js"></script>
 <script src="words.js"></script>
 <script src="address.js"></script>
+<script src="find.js"></script>
 <script src="sites.js"></script>
 <script src="apps.js"></script>
 <script src="motion.js"></script>
