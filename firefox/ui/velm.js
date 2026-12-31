@@ -272,7 +272,7 @@ Object.assign(velm, (() => {
     let name = host;
     // Cyrillic .рф names are readable; other international names stay encoded, since they can imitate known sites.
     try { const readable = Services.io.newURI(url).displayHost.replace(/^www\./, ""); if (/^[а-яё0-9.-]+\.рф$/i.test(readable)) name = readable; } catch {}
-    return url.startsWith("http:") && !/^(localhost|127\.)/.test(host) ? `${say("Не защищено")} · ${name}` : name;
+    return name; // whether the connection is safe is said by the lock, see trust
   }
   function describe(tab) {
     const start = isStart(tab), url = start ? null : urlOf(tab);
@@ -1157,12 +1157,18 @@ Object.assign(velm, (() => {
     clearTimeout(hideTimer);
     parts.overlay.el.toggleAttribute("shown", true);
     popup.from = buttonOf(kind);
+    if (kind == "guard") popup.under = shieldAt();
     pushNow();
     parts.overlay.el.focus();
     parts.overlay.win?.focus();
     velm.emit("overlay", "popup", popup);
     // The first letter was typed on the page of a new tab, not in the field.
     if (typed && parts.overlay.ready) { const input = parts.overlay.win.document.getElementById("query"); input.value = typed; input.setSelectionRange(typed.length, typed.length); input.oninput(); }
+  }
+  // With the tabs at the side the shield stands in the field with the address, and its card hangs under it.
+  function shieldAt() {
+    const el = get("layout") == "side" && parts.main.win?.document.querySelector(".url #guard"), r = el && el.getBoundingClientRect();
+    return r?.width ? parts.main.el.getBoundingClientRect().x + r.x + r.width / 2 - parts.overlay.el.getBoundingClientRect().x : 0;
   }
   // Without panels a card grows from the very button of the island that opened it: how far that is from the middle and from the bottom of the window.
   function buttonOf(kind) {
@@ -1212,6 +1218,12 @@ Object.assign(velm, (() => {
   }
 
   function spared() { try { const L = lazy.ContentBlockingAllowList, b = gBrowser.selectedBrowser; return L.canHandle(b) && L.includes(b); } catch { return false; } }
+  // The lock beside the address: "safe", "open", or nothing for what is not a site.
+  function trust(tab) {
+    const url = isStart(tab) ? "" : urlOf(tab), W = Ci.nsIWebProgressListener, how = tab.linkedBrowser?.securityUI?.state ?? 0;
+    if (!/^https?:/.test(url) || (url.startsWith("http:") && /^(localhost|127\.)/.test(hostOf(url)))) return "";
+    return url.startsWith("http:") || how & (W.STATE_CERT_USER_OVERRIDDEN | W.STATE_LOADED_MIXED_ACTIVE_CONTENT) ? "open" : "safe";
+  }
   // The site in front: is it really it, and what was it allowed.
   function siteNow() {
     const browser = gBrowser.selectedBrowser, uri = browser.currentURI, { SitePermissions: P } = lazy;
@@ -1219,7 +1231,7 @@ Object.assign(velm, (() => {
     const { state: how = 0, secInfo } = browser.securityUI ?? {}, W = Ci.nsIWebProgressListener;
     const secure = !!(how & W.STATE_IS_SECURE) && !(how & (W.STATE_CERT_USER_OVERRIDDEN | W.STATE_LOADED_MIXED_ACTIVE_CONTENT));
     const rights = P.getAllPermissionDetailsForBrowser(browser).filter((p) => p.label && [P.ALLOW, P.BLOCK].includes(p.state)).map((p) => ({ id: p.id, label: p.label, allowed: p.state == P.ALLOW }));
-    return { host: showHost(uri.spec).replace(/^.* · /, ""), secure, by: secure ? secInfo?.serverCert?.issuerOrganization || "" : "", rights };
+    return { host: showHost(uri.spec), secure, by: secure ? secInfo?.serverCert?.issuerOrganization || "" : "", rights };
   }
 
   function showSoon() { showTimer ||= setTimeout(() => { showTimer = 0; if (popup?.kind == "library" && section == "downloads") showLibrary({ section }); }, 100); }
@@ -1926,7 +1938,7 @@ Object.assign(velm, (() => {
     leaveIsland();
     const cramped = window.innerWidth < (layout == "none" ? 400 + quick().length * 36 : 40) + live.reduce((sum, i) => sum + (i.kind == "zoom" ? 150 : i.brief ? 210 : 250), 0);
     const tight = window.innerWidth < 360 + quick().length * 36 + live.length * 60; // no room for the quick buttons
-    const key = [idOf(tab), hostOf(urlOf(tab)), isCompact(), cramped, tight, quick().join("+"), gBrowser.canGoForward, finding?.n, layout, ...live.map((i) => [i.kind, i.id, i.title, i.state, i.paused, i.ringing, i.brief])].join();
+    const key = [idOf(tab), hostOf(urlOf(tab)), trust(tab), isCompact(), cramped, tight, quick().join("+"), gBrowser.canGoForward, finding?.n, layout, ...live.map((i) => [i.kind, i.id, i.title, i.state, i.paused, i.ringing, i.brief])].join();
     if (key != islandKey) { islandKey = key; islandBox = null; }
     placeIsland();
     const root = document.documentElement;
@@ -1945,7 +1957,7 @@ Object.assign(velm, (() => {
       shield: get("shield"), spared: spared(), shieldReady: true, feedback: fixedPref("url") ? aboutHere() : "", shieldFailed: false, stopped: popup?.kind == "guard" ? (stopped = countStopped()) : stopped, site: popup?.kind == "guard" ? siteNow() : null, extensions: !!addons().length, addons: popup?.kind == "addons" ? addonsNow() : null,
       active: idOf(tab), panes: panesOf(tab).map(idOf), seam: seamNow(), choice: choosing() && all().filter((t) => canJoin(t) && !isStart(t)).sort((a, b) => b.lastAccessed - a.lastAccessed).map(idOf), canBack: gBrowser.canGoBack, canForward: gBrowser.canGoForward, popup: popup?.kind || null,
       accentLight: secret ? "lavender" : get("accentLight"), accentDark: secret ? "lavender" : get("accentDark"), theme: theme(), engine: get("engine"), ask: !Services.prefs.getBoolPref(PLACE, true), keep: Services.prefs.getIntPref(KEEP, 3) == 3, folder, ownFolder: ownFolder(), hints: get("hints"), dark: get("dark"), motion: get("motion"), pass: get("pass"), pet: get("pet"), passing: !!more(tab).passing, google: get("google"), ai: get("ai"), favourites: favourites(), quick: quick(), equal: equal(), deaf: popup?.kind == "equal" && equal().some(Boolean) && !!tab.soundPlaying && more(tab).equal === false, sets: { on: setNow(), back: !!before() }, wall: !!Services.prefs.getStringPref(WALL, ""),
-      corner: cornerOn, field: isStart(tab) ? field : null, compact: isCompact(), islandKey, starred: starred.has(url), marks: marks.slice(0, 8).map((m) => ({ url: m.url, title: m.title, color: colors.get(hostOf(m.url)) || null })),
+      corner: cornerOn, field: isStart(tab) ? field : null, compact: isCompact(), islandKey, starred: starred.has(url), trust: trust(tab), marks: marks.slice(0, 8).map((m) => ({ url: m.url, title: m.title, color: colors.get(hostOf(m.url)) || null })),
       downloads: { shown: loads.fresh, progress: progress() }, tabs: all().map(describe), groups: groupsNow(), shelf: secret ? 0 : VelmLater.version,
     };
     const text = JSON.stringify(state);

@@ -257,13 +257,13 @@ const site = http.createServer((ask, reply) => {
         const layout = Services.prefs.getStringPref('velm.layout', 'side'); out.was = now(); out.weak = await set('weak'); out.on = $('overlay', '[data-preset=weak]').getAttribute('aria-pressed'); out.least = await set('least'); out.back = await set('back'); out.gone = $('overlay', '[data-preset=back]').hidden; cmd('closePopup'); await wait(450);
         const press = async (part, q) => { const el = $(part, q), w = velm.parts[part].win; el.dispatchEvent(new w.MouseEvent('contextmenu', { bubbles: true, cancelable: true, button: 2 })); await wait(500); const got = [velm.popup?.kind, shown()].join('/'); cmd('closePopup'); await wait(450); return got; };
         cmd('set', { key: 'layout', value: 'side' }); await wait(300); out.side = await press('main', 'aside .new-side'); cmd('set', { key: 'layout', value: 'none' }); await wait(500); out.isle = await press('island', '.island #address'); cmd('set', { key: 'layout', value: layout }); await wait(300); return out;`);
-      assert.deepEqual(r.view, ['tabs', 'home', 'find', 'find', 'isle', 'files', 'look']);
+      assert.deepEqual(r.view, ['tabs', 'look', 'find', 'guard', 'isle', 'files', 'look']);
       assert.equal(r.ads, 'Защита'); assert.match(r.night, /Тема/); assert.equal(r.lang, 'Пароли; Дополнительные настройки'); assert.equal(r.none, ''); assert.ok(r.said); assert.deepEqual(r.esc, ['', 'library', 'look']);
       assert.match(r.weak, /^000.0/); assert.equal(r.on, 'true'); assert.match(r.least, /none $/); assert.equal(r.back, r.was); assert.ok(r.gone);
       assert.equal(r.side, 'library/tabs'); assert.equal(r.isle, 'library/isle');
     });
     await step('язык выбирается списком', async () => {
-      const r = await run(`cmd('popup', 'library:settings'); await wait(700); const b = $('overlay', '#language'), l = $('overlay', '#languages'), out = [b.textContent.trim()]; b.click(); await wait(600);
+      const r = await run(`cmd('popup', 'library:settings/velm'); await wait(700); const b = $('overlay', '#language'), l = $('overlay', '#languages'), out = [b.textContent.trim()]; b.click(); await wait(600);
         const a = b.getBoundingClientRect(), c = l.getBoundingClientRect(), w = $('overlay', '.library').getBoundingClientRect(); out.push([...l.children].map((x) => x.textContent), Math.round(c.right - a.right), Math.round(Math.max(c.top - a.bottom, a.top - c.bottom)), c.bottom < w.bottom && c.top > w.top); return out`);
       shot('shell-languages');
       assert.equal(r[0], 'Русский'); assert.equal(r[1].length, 8); assert.deepEqual(r.slice(2), [0, 6, true]);
@@ -323,7 +323,7 @@ const site = http.createServer((ask, reply) => {
       await new Promise((done) => server.listen(0, '127.0.0.1', done));
       try {
         const real = await run(`const d = Services.prefs.getDefaultBranch('velm.feedback.'), was = ['url', 'fields'].map((n) => d.getStringPref(n, '')); d.setStringPref('url', ''); velm.push(); await wait(300); return was`); // nothing of the checks goes to the real form
-        const none = await run(`cmd('popup', 'menu'); await wait(500); const w = $('overlay', '.menu .talk').offsetWidth; cmd('closePopup'); await wait(400); return w`);
+        const none = await run(`cmd('popup', 'library:settings/velm'); await wait(500); const w = $('overlay', '#settings .talk').offsetWidth; cmd('closePopup'); await wait(400); return w`);
         const kept = await run(`const d = Services.prefs.getDefaultBranch('velm.feedback.'); d.setStringPref('url', args[0]); d.setStringPref('fields', 'a,b,c,d'); cmd('popup', 'feedback'); await until(() => !$('overlay', '.feedback').hidden); await wait(600);
           const t = $('overlay', '#say'); t.value = 'Привет & <b>'; t.dispatchEvent(new (t.ownerDocument.defaultView.Event)('input')); $('overlay', '[data-kind="Ошибка"]').click(); $('overlay', '#send-say').click(); await until(() => /Не отправилось/.test($('overlay', '#goes').textContent), 'ответ о сбое'); return t.value`, ['http://127.0.0.1:' + server.address().port + '/']);
         shot('shell-feedback'); code = 200;
@@ -437,11 +437,11 @@ const site = http.createServer((ask, reply) => {
         return { was, same: during[0] === wide, soft: during[1], after, strip, card, over, icons, dots }`);
       assert.deepEqual(r, { was: 232, same: true, soft: true, after: [292, 276], strip: [56, 40, 40, true], card: ['Страница one', new URL(home).host], over: [true, 276, true, 56], icons: 'none', dots: 'block' });
     });
-    await step('вкладки сверху не сжимаются, а прокручиваются', async () => {
-      const r = await run(`cmd('layout', 'top'); const more = []; for (let i = 0; i < 14; i++) more.push(gBrowser.addTrustedTab(args[0] + '/t' + i)); await wait(900); const l = $('main', '.tabs-top'), at = () => { const a = l.getBoundingClientRect(), b = $('main', '.tabs-top .tab.on').getBoundingClientRect(); return b.x >= a.x - 1 && b.right <= a.right + 1; };
-        const least = Math.min(...$$('main', '.tabs-top .tab').map((t) => t.offsetWidth)); gBrowser.selectedTab = more.at(-1); await wait(900); const last = at(), far = l.scrollLeft; for (let i = 0; i < 3; i++) l.dispatchEvent(new velm.parts.main.win.WheelEvent('wheel', { deltaY: -3, deltaMode: 1, bubbles: true, cancelable: true })); await wait(700); const back = l.scrollLeft;
+    await step('вкладки сверху сжимаются до значка, выбранная видна целиком', async () => {
+      const r = await run(`cmd('layout', 'top'); const more = []; for (let i = 0; i < 45; i++) more.push(gBrowser.addTrustedTab(args[0] + '/t' + i)); await wait(1500); const l = $('main', '.tabs-top'), at = () => { const a = l.getBoundingClientRect(), b = $('main', '.tabs-top .tab.on').getBoundingClientRect(); return b.x >= a.x - 1 && b.right <= a.right + 1; };
+        const least = Math.min(...$$('main', '.tabs-top .tab').map((t) => t.offsetWidth)); gBrowser.selectedTab = more.at(-1); await wait(900); const last = at() && $('main', '.tabs-top .tab.on').offsetWidth, far = l.scrollLeft; for (let i = 0; i < 3; i++) l.dispatchEvent(new velm.parts.main.win.WheelEvent('wheel', { deltaY: -3, deltaMode: 1, bubbles: true, cancelable: true })); await wait(700); const back = l.scrollLeft;
         gBrowser.selectedTab = gBrowser.tabs[0]; await wait(900); const first = at(); for (const t of more) gBrowser.removeTab(t, { animate: false }); cmd('layout', 'side'); await wait(600); return { least, last, first, wheel: back < far - 200 }`, [home]);
-      assert.deepEqual(r, { least: 160, last: true, first: true, wheel: true });
+      assert.deepEqual(r, { least: 36, last: 150, first: true, wheel: true });
     });
     await step('пустая вкладка одна, своя папка для файлов', async () => {
       await open(home + '/one');
@@ -485,6 +485,7 @@ const site = http.createServer((ask, reply) => {
       const quick = await run(`const see = () => { const i = $('island', '.isle').getBoundingClientRect(), f = velm.parts.island.el.getBoundingClientRect(); return [$$('island', '.quick-isle .ic').filter((b) => b.offsetWidth === 34).length, i.x >= 8 && i.right <= f.width - 8, i.width]; }; const was = see(); cmd('quick', 'private'); cmd('quick', 'reopen'); await wait(1200); const more = see(); Services.prefs.clearUserPref('velm.quick'); await wait(1200); const back = see();
         $('island', '.quick-isle [data-quick=history]').click(); await until(() => velm.popup?.kind === 'library:history' || velm.popup?.kind === 'library'); await wait(500); cmd('closePopup'); await wait(500); return { was, more, back }`);
       assert.deepEqual([quick.was.slice(0, 2), quick.more.slice(0, 2), quick.back.slice(0, 2)], [[5, true], [7, true], [5, true]]); assert.ok(quick.more[2] > quick.was[2] + 60, JSON.stringify(quick)); assert.ok(Math.abs(quick.back[2] - quick.was[2]) < 2, JSON.stringify(quick));
+      await hover(true); // the island was away under the library and waits for the mouse
       const wide = await run(`return $('island', '.island').offsetWidth`);
       await run(`cmd('popup', 'menu'); await wait(500)`); assert.equal((await hover(false, 300))[0], false, 'сжался под открытой карточкой'); await run(`cmd('closePopup'); await wait(900)`); assert.equal((await hover(false))[0], true, 'не сжался без курсора');
       await page('window.scrollTo(0, 900); setTimeout(() => window.scrollTo(0, 100), 200)'); await sleep(1300); // neither way of scrolling changes it

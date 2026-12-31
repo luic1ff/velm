@@ -4,6 +4,11 @@
 
 // Words only this Velm needs, in the order of lang.js: Russian (the key), Ukrainian, English, German, Spanish, French, Polish.
 for (const line of `
+Эта страница|Ця сторінка|This page|Diese Seite|Esta página|Cette page|Ta strona
+Кнопки|Кнопки|Buttons|Knöpfe|Botones|Boutons|Przyciski
+Защита и пароли|Захист і паролі|Protection and passwords|Schutz und Passwörter|Protección y contraseñas|Protection et mots de passe|Ochrona i hasła
+Назад к настройкам|Назад до налаштувань|Back to settings|Zurück zu den Einstellungen|Volver a los ajustes|Retour aux réglages|Wróć do ustawień
+Ниже ещё вкладки: {n}|Нижче ще вкладки: {n}|More tabs below: {n}|Weitere Tabs unten: {n}|Más pestañas abajo: {n}|Autres onglets plus bas : {n}|Więcej kart poniżej: {n}
 Velm обновлён: {n}|Velm оновлено: {n}|Velm updated: {n}|Velm aktualisiert: {n}|Velm actualizado: {n}|Velm mis à jour : {n}|Velm zaktualizowany: {n}
 Установить сейчас|Встановити зараз|Install now|Jetzt installieren|Instalar ahora|Installer maintenant|Zainstaluj teraz
 У вас последняя версия: {n}|У вас остання версія: {n}|You have the latest version: {n}|Sie haben die neueste Version: {n}|Tienes la última versión: {n}|Vous avez la dernière version : {n}|Masz najnowszą wersję: {n}
@@ -177,7 +182,7 @@ Velm скопирует выбранное к себе. В другом брау
 Островок|Острівець|Island|Insel|Isla|Îlot|Wysepka
 Файлы|Файли|Files|Dateien|Archivos|Fichiers|Pliki
 Настройки вкладок|Налаштування вкладок|Tab settings|Tab-Einstellungen|Ajustes de pestañas|Réglages des onglets|Ustawienia kart
-Найти настройку: тема, реклама, папка…|Знайти налаштування: тема, реклама, папка…|Find a setting: theme, ads, folder…|Einstellung suchen: Design, Werbung, Ordner …|Buscar un ajuste: tema, anuncios, carpeta…|Trouver un réglage : thème, publicité, dossier…|Znajdź ustawienie: motyw, reklamy, folder…
+Найти настройку|Знайти налаштування|Find a setting|Einstellung suchen|Buscar un ajuste|Chercher un réglage|Znajdź ustawienie
 Ничего не нашлось. Попробуйте другое слово.|Нічого не знайшлося. Спробуйте інше слово.|Nothing found. Try another word.|Nichts gefunden. Versuchen Sie ein anderes Wort.|No se encontró nada. Prueba con otra palabra.|Rien trouvé. Essayez un autre mot.|Nic nie znaleziono. Spróbuj innego słowa.
 Окно Velm. Нажмите на то, что хотите настроить|Вікно Velm. Натисніть на те, що хочете налаштувати|The Velm window. Press what you want to set up|Das Velm-Fenster. Klicken Sie auf das, was Sie einstellen möchten|La ventana de Velm. Pulsa lo que quieras ajustar|La fenêtre de Velm. Cliquez sur ce que vous voulez régler|Okno Velm. Kliknij to, co chcesz ustawić
 Готовые наборы|Готові набори|Ready sets|Fertige Sets|Conjuntos listos|Ensembles prêts|Gotowe zestawy

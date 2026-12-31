@@ -12,6 +12,8 @@ window.VelmSettings = (() => {
   // Letters with signs are found without them: "е" finds "ё", "o" finds "ö".
   const plain = (text) => text.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
   function show(name = chapter, asked = '') {
+    const start = name === 'home'; // the new tab has its lines in "Look"
+    if (start) name = 'look';
     const words = plain(asked).split(/\s+/).filter(Boolean), was = chapter;
     if ($('[data-part=' + name + ']', root())) chapter = name;
     let found = 0;
@@ -26,6 +28,8 @@ window.VelmSettings = (() => {
       part.hidden = words.length ? !some : part.dataset.part !== chapter;
     }
     root().classList.toggle('asked', !!words.length);
+    $('.view', root()).hidden = !!words.length || chapter !== 'look';
+    title();
     $('.nothing', root()).hidden = !words.length || !!found;
     for (const b of root().querySelectorAll('[data-chapter]')) {
       const on = !words.length && b.dataset.chapter === chapter;
@@ -35,11 +39,13 @@ window.VelmSettings = (() => {
     flow($('.chapters', root()), $('.chapters .on', root()));
     for (const seg of lines().querySelectorAll('.seg')) if (seg.offsetWidth) flow(seg, $('[aria-checked=true]', seg)); // while it was hidden there was nowhere to put the highlight
     if (was !== chapter || words.length) lines().scrollTop = 0;
+    if (start) $('#wall-off').closest('.line').scrollIntoView({ block: 'center' });
     if (was !== chapter && !words.length) {
-      const order = [...root().querySelectorAll('[data-chapter]')].map((b) => b.dataset.chapter), way = $('.library').classList.contains('rested') ? Math.sign(order.indexOf(chapter) - order.indexOf(was)) : 0;
-      move(lines(), [{ opacity: 0, translate: way ? way * 22 + 'px 0' : '0 8px' }, { opacity: 1, translate: '0 0' }], { duration: 340, easing: settling() });
+      const order = [...root().querySelectorAll('.chapters [data-chapter]')].map((b) => b.dataset.chapter), way = $('.library').classList.contains('rested') ? Math.sign(order.indexOf(chapter) - order.indexOf(was)) : 0;
+      move(lines(), [{ opacity: 0, translate: way ? '0 ' + way * 18 + 'px' : '0 8px' }, { opacity: 1, translate: '0 0' }], { duration: 340, easing: settling() });
     }
   }
+  const title = () => { if (!root().hidden) $('.library nav h2').textContent = root().classList.contains('asked') ? say('Настройки') : $('.chapters [data-chapter=' + chapter + ']', root()).textContent.trim(); };
   function start(find) {
     for (const b of root().querySelectorAll('[data-chapter]')) b.onclick = () => { find.value = ''; show(b.dataset.chapter); };
     for (const b of root().querySelectorAll('[data-preset]')) b.onclick = () => send('preset', b.dataset.preset);
@@ -59,6 +65,7 @@ window.VelmSettings = (() => {
     } catch { canvas.hidden = true; }
   }
   function draw() {
+    title();
     const view = $('.view', root()), { sets } = state, open = state.popup === 'library' && !root().hidden;
     Object.assign(view.dataset, { layout: state.layout, narrow: state.side.narrow, mark: state.mark, live: state.liveOn, google: state.google, ai: state.ai, shield: state.shield, pet: state.pet });
     $('.v-field span', view).textContent = state.engine === 'google' ? 'Google' : 'DuckDuckGo';

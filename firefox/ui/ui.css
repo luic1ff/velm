@@ -17,13 +17,13 @@ file, You can obtain one at http://mozilla.org/MPL/2.0/. */
   --settle:linear(0,0.00537,0.02021,0.04277,0.07152,0.10512,0.1424,0.18237,0.22415,0.267,0.31029,0.35351,0.3962,0.43802,0.47868,0.51794,0.55564,0.59164,0.62585,0.65821,0.68871,0.71733,0.74408,0.76902,0.79217,0.81361,0.83338,0.85157,0.86826,0.88352,0.89743,0.91007,0.92152,0.93188,0.9412,0.94957,0.95706,0.96374,0.96968,0.97497,0.9798,0.98411,0.98788,0.99112,0.99382,0.99604,0.99781,0.99918,1.00019,1.0009,1.00136,1.00161,1.0017,1.00167,1.00154,1.00136,1.00115,1.00092,1.0007,1.00049,1.00032,1.00018,1.00008,1.00002,1);
   --h:192;--s:30%;--l:89%;--ink:#0e1d25;--quiet:#33454e;
   --soft:rgba(255,255,255,.34);--hover:rgba(14,29,37,.07);--raised:rgba(255,255,255,.7);--field:rgba(255,255,255,.62);--edge:rgba(255,255,255,.85);
-  --card:#fff;--sheet:hsl(var(--h) var(--s) 95%);--press:rgba(14,29,37,.08);--rule:rgba(14,29,37,.1);--accent:hsl(var(--h) calc(var(--s) * 1.25) 27%);--mark:color-mix(in srgb,var(--accent) 13%,transparent);--off:#74858d;
+  --card:#fff;--sheet:hsl(var(--h) var(--s) 95%);--press:rgba(14,29,37,.08);--rule:rgba(14,29,37,.1);--accent:hsl(var(--h) calc(var(--s) * 1.25) 27%);--mark:color-mix(in srgb,var(--accent) 13%,transparent);--off:#74858d;--warn:#8f4f00;
   --warm:rgba(255,226,194,.62);--cool:rgba(84,137,154,.3);--glass:.58;--shade:rgba(10,34,44,.34);--rim:rgba(14,40,50,.2);--pick:rgba(255,255,255,.74);--lift:inset 0 0 0 1px rgba(255,255,255,.95)
 }
 @media (prefers-color-scheme:dark){:root{
   --l:13%;--ink:#e8eff2;--quiet:#a9bac1;
   --soft:rgba(255,255,255,.05);--hover:rgba(255,255,255,.08);--raised:rgba(255,255,255,.14);--field:rgba(255,255,255,.08);--edge:rgba(255,255,255,.13);
-  --card:hsl(var(--h) calc(var(--s) * .45) 15%);--sheet:hsl(var(--h) calc(var(--s) * .55) 15%);--press:rgba(255,255,255,.09);--rule:rgba(255,255,255,.1);--accent:hsl(var(--h) calc(var(--s) * 1.1) 52%);--mark:color-mix(in srgb,var(--accent) 26%,transparent);--off:#5d6e76;
+  --card:hsl(var(--h) calc(var(--s) * .45) 15%);--sheet:hsl(var(--h) calc(var(--s) * .55) 15%);--press:rgba(255,255,255,.09);--rule:rgba(255,255,255,.1);--accent:hsl(var(--h) calc(var(--s) * 1.1) 52%);--mark:color-mix(in srgb,var(--accent) 26%,transparent);--off:#5d6e76;--warn:#f0b45a;
   --warm:rgba(196,132,84,.16);--cool:rgba(40,110,132,.3);--glass:.6;--shade:rgba(0,0,0,.55);--rim:rgba(0,0,0,.4);--pick:rgba(255,255,255,.15);--lift:inset 0 0 0 1px rgba(255,255,255,.17)
 }
 .dot{--shown:oklch(from var(--dot) max(l,.68) c h)}}
@@ -52,7 +52,20 @@ button,.tab,.tabs-side,.tabs-top,.drop{-moz-window-dragging:no-drag}
 header{height:48px;flex:none;display:flex;align-items:center;gap:2px;padding-left:8px}
 .middle{flex:1;min-width:0;display:flex;align-items:center;justify-content:center;gap:2px;padding:0 6px}
 .address{max-width:100%;height:34px;padding:0 18px;border-radius:11px;font-weight:500;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
-.address:empty{visibility:hidden}
+/* The field with the address: a lock, the site, the shield and the star. On an empty tab there is the big one instead. */
+.url{display:flex;align-items:center;width:min(480px,100%);height:36px;padding:0 1px;border-radius:12px;background:var(--field);box-shadow:var(--lift);-moz-window-dragging:no-drag;transition:opacity .25s,background-color .15s}
+.url.none{opacity:0;visibility:hidden}
+.url .address{flex:1;min-width:0;padding:0 6px;text-align:left}
+.url .address:hover{background:none}
+.url:has(.address:hover){background-color:var(--pick)}
+.url .ic{color:var(--quiet)}
+.url .ic:hover{color:var(--ink)}
+.url svg{width:17px;height:17px}
+.open-lock .lock,.open-lock .lock:hover,.bare{color:var(--warn)}
+.starred #mark{color:var(--accent)}
+.starred #mark svg{fill:currentColor}
+.middle{container-type:inline-size}
+@container (max-width:230px){.url .ic:not(.lock){display:none}}
 .controls{display:flex;align-self:stretch;margin-left:8px;flex:none}
 .controls button{width:42px;display:grid;place-items:center}
 .controls svg{width:12px;height:12px;stroke-width:1}
@@ -62,15 +75,32 @@ header{height:48px;flex:none;display:flex;align-items:center;gap:2px;padding-lef
 .body{flex:1;min-height:0;display:flex;gap:8px;padding:0 8px 8px}
 aside{position:relative;width:216px;flex:none;display:flex;flex-direction:column;gap:2px;min-height:0}
 .tabs-side,.tabs-top{position:relative}
-.tabs-side{display:flex;flex-direction:column;gap:2px;overflow-y:auto;min-height:0}
+.tabs-side{display:flex;flex-direction:column;gap:2px;overflow-y:auto;overflow-anchor:none;min-height:0}
 aside .tabs-side{margin:-8px;padding:8px}
 .new-side{position:relative;z-index:1}
-.tabs-top{display:flex;gap:2px;min-width:0;flex:0 1 auto;overflow:auto hidden;scrollbar-width:none;margin:-7px 0;padding:7px 0}
+.tabs-top{display:flex;gap:2px;min-width:0;flex:0 1 auto;overflow:auto hidden;overflow-anchor:none;scrollbar-width:none;margin:-7px 0;padding:7px 0}
 .tabs-top.before{mask:linear-gradient(90deg,transparent,#000 26px)}
 .tabs-top.after{mask:linear-gradient(-90deg,transparent,#000 26px)}
 .tabs-top.before.after{mask:linear-gradient(90deg,transparent,#000 26px,#000 calc(100% - 26px),transparent)}
 .tab{display:flex;align-items:center;border-radius:11px;flex:none;min-width:0}
-.tabs-top .tab{flex:0 1 200px;width:200px;min-width:160px}
+/* Many tabs at the top get narrower down to their icons, as in every browser; the chosen one can always be read. */
+.tabs-top .tab{flex:0 1 200px;width:200px;min-width:36px;container-type:inline-size}
+.tabs-top .tab.on{min-width:150px}
+@container (max-width:104px){.tabs-top .tab :is(.shut,.aside,.moon){display:none!important}}
+@container (max-width:62px){.tabs-top .tab .name{display:none}.tabs-top .tab .open{padding-left:9px}.mark-dots .tabs-top .tab .open{padding-left:14px}}
+@container (max-width:170px){.tabs-top .tab.on .shut{position:absolute;right:0;top:0}.tabs-top .tab.on .open{padding-right:11px}.tabs-top .tab.on:hover .name{mask:linear-gradient(-90deg,transparent 18px,#000 36px)}}
+.bare{display:none;width:15px;height:15px;flex:none;margin-right:-4px}
+.tabs-top .tab.on.unsafe .bare,.open-lock .island .bare{display:block}
+.crowd .quick-top .ic:is([data-quick=bookmarks],[data-quick=history],[data-quick=downloads],[data-quick=settings],[data-quick=private],[data-quick=extensions]){display:none}
+/* More tabs than fit at the side: the edge melts, and the number of those below stands beside "New". */
+aside .tabs-side.up{mask:linear-gradient(180deg,transparent 8px,#000 40px)}
+aside .tabs-side.down{mask:linear-gradient(0deg,transparent 8px,#000 36px)}
+aside .tabs-side.up.down{mask:linear-gradient(180deg,transparent 8px,#000 40px,#000 calc(100% - 36px),transparent calc(100% - 8px))}
+aside .tab,aside .group{scroll-margin:34px 0}
+.below{position:absolute;right:0;z-index:1;display:flex;align-items:center;gap:5px;height:28px;padding:0 9px;border-radius:9px;font-size:13px;color:var(--quiet);-moz-window-dragging:no-drag}
+.below[hidden],.narrow aside .below{display:none}
+.below:hover{background-color:var(--hover);color:var(--ink)}
+.below svg{width:13px;height:13px}
 .tab.pane-on{background-color:var(--soft)}
 .tab.on{font-weight:500}
 .tab:not(.on):not(.held){color:color-mix(in srgb,var(--ink) 78%,var(--quiet))}
@@ -238,7 +268,7 @@ aside :is(.name,.new-side span,.moon){transition:opacity .16s}
 .retry{height:40px;padding:0 18px;border-radius:12px;background:var(--raised);font-weight:500}
 .retry:hover{background-color:color-mix(in srgb,var(--raised) 94%,var(--ink))}
 
-.layout-side .tabs-top,.layout-side .new-top,.layout-top aside,.layout-none aside,.layout-top header .address{display:none}
+.layout-side .tabs-top,.layout-side .new-top,.layout-top aside,.layout-none aside,.layout-top .url{display:none}
 .layout-top .middle{justify-content:flex-start;padding-right:36px} /* a place to take the window by, however many tabs there are */
 .layout-none .glass header{height:12px;visibility:hidden}
 
@@ -472,9 +502,13 @@ body:not(.wall) .wall-tools .ic,body.wall .wall-tools .add,.private .wall-tools{
 .translate.beside{max-height:calc(100% - var(--y) - 16px)}
 .menu{transform-origin:17px -26px;left:80px;top:50px;width:max-content;min-width:272px;max-width:calc(100% - 24px);white-space:nowrap}
 .menu>button{display:flex;align-items:center;gap:12px;width:100%;height:38px;padding:0 12px;text-align:left}
-.menu hr{margin:6px 12px;border:0;border-top:1px solid var(--rule)}
-.menu>.seg{margin-bottom:6px}
-body:not(.layout-none) .only-none{display:none}
+.menu h3{margin:10px 12px 4px;font-size:12.5px;font-weight:600;color:var(--quiet)}
+.menu>h3:first-of-type{margin-top:6px}
+.menu>.seg{margin-top:4px}
+body:not(.layout-none,.slim) .only-none,body:not(.slim) .only-slim{display:none}
+/* Tabs at the top of a very narrow window need the room: these buttons are in the menu then. */
+.slim header :is(.quick-top,.to-menu),.slim .menu [data-value=guard]{display:none}
+.slim .tabs-top .tab.on{min-width:120px}
 .veil,.only-private{display:none}
 .private .veil{display:flex;align-items:center;gap:7px;height:28px;margin-left:6px;padding:0 12px 0 9px;border-radius:14px;background:var(--raised);font-size:13px;font-weight:500;white-space:nowrap;flex:none}
 .veil svg{width:16px;height:16px}
@@ -513,6 +547,7 @@ body:not(.layout-none) .only-none{display:none}
 .equal p{margin:6px 12px 8px;font-size:13px;color:var(--quiet)}
 .quick .ic.lit,.quick .ic.lit:hover{color:var(--accent)}
 
+.guard.under{right:auto;left:var(--x)}
 .guard{transform-origin:calc(100% - 55px) -26px;right:134px;top:50px;width:288px;padding:8px}
 .guard button{display:flex;align-items:center;justify-content:space-between;width:100%;height:40px;padding:0 12px;font-weight:600}
 .guard p{margin:2px 12px 8px;font-size:13px;color:var(--quiet)}
@@ -670,6 +705,22 @@ body.layout-none:not(.at-field) #results button{border-radius:14px}
 .tabs-side,.apps,#results,#list{scrollbar-width:none}
 
 .library{top:50%;left:50%;translate:-50% -50%;width:calc(100% - 32px);max-width:640px;height:min(716px,calc(100% - 40px));padding:14px;border-radius:20px;display:flex;flex-direction:column}
+/* The settings: chapters and search on the left, what is set on the right. What they lead to opens in the same card, with a way back. */
+.library.apart{max-width:780px}
+.library.apart nav{align-items:center;height:42px}
+.library.apart nav button:not(.close,.to-settings),.library:not(.apart) nav :is(h2,.to-settings),.library.sett .to-settings{display:none}
+.library nav .to-settings{padding:0}
+.library nav h2{margin:0;padding-left:6px;font-size:17px;font-weight:600}
+.library.sett nav h2{padding-left:13px}
+.library.apart nav .drop{display:none}
+.library.sett:not([hidden]){display:grid;grid-template:auto minmax(0,1fr)/200px minmax(0,1fr);column-gap:16px;row-gap:8px}
+.sett nav{grid-area:1/2}
+.library.sett #find{grid-area:1/1;margin:0}
+.library.sett .lens{left:27px;top:26px}
+.library.apart:not(.sett) .lens{top:78px}
+.sett #settings{display:contents}
+.sett .chapters{grid-area:2/1}
+.sett .lines{grid-area:2/2}
 .library nav{position:relative;display:flex;gap:2px;flex:none}
 .library nav button{height:34px;padding:0 13px;color:var(--quiet)}
 .library nav .on,.library nav .on:hover{background:none;color:var(--ink);font-weight:500}
@@ -760,12 +811,21 @@ body.layout-none:not(.at-field) #results button{border-radius:14px}
 .lines button.line:not([role=switch])>kbd{margin-right:-8px}
 .lines .missed{display:none!important}
 .nothing{margin:0;padding:52px 40px;text-align:center;color:var(--quiet)}
-.chapters{position:relative;display:flex;flex-wrap:wrap;flex:none;gap:0;margin:10px 0 4px}
-.chapters button{position:relative;z-index:1;height:32px;padding:0 10px;border-radius:16px;color:var(--quiet);transition:color .2s}
+.chapters{position:relative;display:flex;flex-direction:column;gap:2px;min-height:0;overflow-y:auto;scrollbar-width:none}
+.chapters button{position:relative;z-index:1;display:flex;align-items:center;gap:12px;flex:none;height:38px;padding:0 12px;border-radius:11px;color:var(--quiet);text-align:left;transition:color .2s,background-color .15s}
 .chapters button:hover{color:var(--ink)}
-.chapters .on,.chapters .on:hover{background:none;color:#fff;font-weight:500}
-.chapters .drop{border-radius:16px;background:var(--accent)}
-@media (prefers-color-scheme:dark){.chapters .on,.chapters .on:hover{color:#0d1417}}
+.chapters .on,.chapters .on:hover{background:none;color:var(--ink);font-weight:500}
+.chapters .drop{border-radius:11px;background:var(--pick);box-shadow:var(--lift)}
+@media (max-width:700px){
+  .library.sett:not([hidden]){grid-template:auto auto auto minmax(0,1fr)/minmax(0,1fr)}
+  .sett nav{grid-area:1/1}
+  .library.sett #find{grid-area:2/1}
+  .library.sett .lens{top:76px}
+  .sett .chapters{grid-area:3/1;flex-flow:row wrap}
+  .sett .chapters button{height:32px;padding:0 10px}
+  .sett .chapters svg{display:none}
+  .sett .lines{grid-area:4/1}
+}
 .sets{padding:9px 13px 7px}
 .sets>span>small{display:block;font-size:13px;color:var(--quiet)}
 .sets>div{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:9px 0 2px}
@@ -777,7 +837,7 @@ body.layout-none:not(.at-field) #results button{border-radius:14px}
 .sets>.plain{margin-top:8px}
 
 /* The small window: every part of it opens its chapter and changes together with the big one. */
-.view{--l0:128px;--t0:26px;--r0:7px;--b0:7px;position:relative;flex:none;height:152px;border-radius:16px;overflow:hidden;isolation:isolate;box-shadow:inset 0 0 0 1px var(--rule)}
+.view{--l0:128px;--t0:26px;--r0:7px;--b0:7px;position:relative;height:152px;margin-bottom:12px;border-radius:16px;overflow:hidden;isolation:isolate;box-shadow:inset 0 0 0 1px var(--rule)}
 .view[data-narrow=true]{--l0:38px}
 .view[data-layout=top]{--l0:7px;--t0:30px}
 .view[data-layout=none]{--l0:0px;--t0:0px;--r0:0px;--b0:0px}
@@ -785,7 +845,9 @@ body.layout-none:not(.at-field) #results button{border-radius:14px}
 .view button:hover{box-shadow:0 0 0 2px color-mix(in srgb,var(--accent) 50%,transparent)}
 .view .on,.view .on:hover{box-shadow:0 0 0 2px var(--accent)}
 .view .v-back{inset:0;border-radius:16px;background:linear-gradient(135deg,hsl(var(--h) var(--s) 86%),hsl(var(--h) var(--s) 74%))!important}
-.view .v-back:is(.on,:hover){box-shadow:inset 0 0 0 2px var(--accent)}
+.view[hidden]{display:none}
+.view .v-back.on{box-shadow:none}
+.view .v-back:hover{box-shadow:inset 0 0 0 2px var(--accent)}
 .view .v-page{left:var(--l0);top:var(--t0);right:var(--r0);bottom:var(--b0);background:hsl(var(--h) var(--s) 96%)!important;overflow:hidden}
 .view[data-layout=none] .v-page{inset:4px;border-radius:12px}
 .v-page canvas{display:block;width:100%;height:100%;object-fit:cover}
@@ -1016,7 +1078,7 @@ body.layout-none:not(.at-field) #results .drop{border-radius:14px}
 #languages [aria-checked=true] svg{opacity:1}
 /* A window a site opened for itself: no tabs, only where it is. */
 .single aside,.single .tabs-top,.single .new-top,.single header>.ic{display:none!important}
-.single header .address{display:block!important}
+.single .url :is(#guard,#mark){display:none}
 .plain{height:36px;padding:0 14px;background:var(--press)}
 #folder>span:first-child{min-width:0}
 #folder small{overflow:hidden;white-space:nowrap;text-overflow:ellipsis;direction:rtl;text-align:left} /* the end of a long path tells more than its beginning */
