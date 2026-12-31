@@ -710,9 +710,9 @@ body.layout-none:not(.at-field) #results button{border-radius:14px}
 .at-field .palette input{height:calc(58px + var(--o)*6px);padding:0 calc(54px + var(--o)*10px) 0 calc(22px + var(--o)*10px);font-size:17px;letter-spacing:0}
 .at-field #results{margin:0 8px 8px;max-height:calc(100vh - var(--y) - 58px - 24px)}
 /* Rostok sits on the field of the new tab (pet.js). What is behind the field is cut off at its edge, so he can hide behind clear glass too. */
-.sprout{--hue:212;--k:.075;--up:0;--rosy:#f2a58c}
+.sprout{--hue:212;--k:.075;--up:0;--rosy:#f2a58c;--toy:#e58f6d;--bind:#b9674a}
 .pet{position:relative;flex:none;width:100%;max-width:540px;height:0;z-index:1;pointer-events:none;color:#10242b;fill:currentColor;container-type:inline-size;--hue:212;--k:.075;--up:0;--rosy:#f2a58c;--toy:#e58f6d;--bind:#b9674a}
-/* His whole palette comes from one hue (pet.js, color) with the same lightness everywhere, so no colour shouts. Cheeks and things in his hands are chosen to go with it. */
+/* His whole palette comes from one hue (pet.js, color) with the same lightness everywhere, so no colour shouts. The things he holds and wears are chosen to go with it. */
 :is(.pet,.sprout)[data-shade=mint]{--rosy:oklch(.81 .1 35)}
 :is(.pet,.sprout)[data-shade=sky]{--rosy:oklch(.81 .1 10)}
 :is(.pet,.sprout)[data-shade=lavender]{--rosy:oklch(.81 .12 348);--toy:oklch(.81 .11 75);--bind:oklch(.62 .1 65)}
@@ -720,22 +720,26 @@ body.layout-none:not(.at-field) #results button{border-radius:14px}
 :is(.pet,.sprout)[data-shade=peach]{--rosy:oklch(.6 .17 28);--toy:oklch(.62 .08 205);--bind:oklch(.5 .07 205)}
 :is(.pet,.sprout)[data-shade=sand]{--rosy:oklch(.67 .16 40);--toy:oklch(.6 .08 215);--bind:oklch(.49 .07 215)}
 :is(.pet,.sprout)[data-shade=graphite]{--rosy:oklch(.79 .075 30)}
+.pet-self{position:absolute;inset:0}
 .pet svg{position:absolute;right:46px;width:108px;overflow:visible;fill:currentColor;stroke:none}
-.pet-back{bottom:0;height:75px;clip-path:inset(-60px -90px 0)}
+.pet-back{bottom:0;height:75px;clip-path:inset(-600px -400px 0)}
 .pet-front{top:0;height:45px}
-.pet-legs{position:absolute;right:46px;top:0;width:108px;height:0}
-.pet-face{position:absolute;right:46px;bottom:0;width:108px;height:75px;clip-path:inset(-60px -90px 0)}
+.pet-face{position:absolute;right:46px;bottom:0;width:108px;height:75px;clip-path:inset(-600px -400px 0)}
 .pet-face>div{height:100%;transform-origin:54px 78px}
 /* An eye is a small picture: a box of this size comes out with square corners. */
-.pet-face i{position:absolute;left:-4px;top:-7px;width:8px;height:14px;background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='8' height='14'%3E%3Cpath fill='%2310242b' d='M1 4a3 3 0 0 1 6 0v6a3 3 0 0 1-6 0Z'/%3E%3C/svg%3E") 0 0/100% 100%;will-change:transform}
-.pet-legs i{position:absolute;left:-4.5px;top:0;width:9px;height:18px;border-radius:4.5px;background:var(--d);transform-origin:50% 0;will-change:transform}
-.pet :is(.pet-b,.pet-d,.pet-l1,.pet-l2,.pet-cheek,.pet-toy,.pet-handle,.pet-cover){transition:fill .5s ease,stroke .5s ease}
-.pet-legs i{transition:background-color .5s ease}
-.pet-who{pointer-events:auto;cursor:pointer}
+.pet-face i{position:absolute;left:-4px;top:-7px;width:8px;height:14px;background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='32' height='56' viewBox='0 0 8 14'%3E%3Crect x='.25' y='.25' width='7.5' height='13.5' rx='3.75' fill='%2310242b'/%3E%3C/svg%3E") 0 0/100% 100%;will-change:transform}
+.pet :is(.pet-b,.pet-d,.pet-l1,.pet-l2,.pet-rosy,.pet-toy,.pet-bind,.pet-handle,.pet-cover){transition:fill .5s ease,stroke .5s ease}
+.pet-who{pointer-events:auto;cursor:grab;touch-action:none}.pet.held .pet-who{cursor:grabbing}
 .pet-b{fill:light-dark(oklch(calc(.63 + var(--up)) var(--k) var(--hue)),oklch(calc(.71 + var(--up)*.6) var(--k) var(--hue)))}
 .pet,.sprout{--d:light-dark(oklch(calc(.54 + var(--up)) calc(var(--k)*.95) var(--hue)),oklch(calc(.59 + var(--up)) calc(var(--k)*.95) var(--hue)))}
 .pet-d{fill:var(--d)}
-.pet-cheek{fill:var(--rosy);opacity:.62}.pet-toy{fill:var(--toy)}
+.pet-rosy{fill:var(--rosy)}.pet-toy{fill:var(--toy)}.pet-bind{fill:var(--bind)}
+.pet .pet-sheet{fill:#fffaf0;stroke:var(--bind);stroke-width:1.3;stroke-linejoin:round}.pet .pet-arrow{fill:none;stroke:var(--toy);stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.worn-glass{fill:rgba(255,255,255,.22);stroke:var(--rim,#10242b);stroke-width:var(--rim-w,1.4)}
+/* What he wears. For New Year he puts on his cap and scarf only when nothing else was chosen for him. */
+[data-worn]{display:none}
+:is([data-wear=glasses] [data-worn=glasses],[data-wear=bow] [data-worn=bow],[data-wear=cap] [data-worn=cap],[data-wear=scarf] [data-worn=scarf]){display:inline}
+.pet:not([data-wear=season]) .pet-feast{display:none}
 .pet-l1{fill:light-dark(oklch(calc(.46 + var(--up)*.6) calc(var(--k)*.9) var(--hue)),oklch(.82 calc(var(--k)*.9) var(--hue)))}
 .pet-l2{fill:light-dark(oklch(calc(.75 + var(--up)*.5) calc(var(--k)*.72) var(--hue)),oklch(.62 var(--k) var(--hue)))}
 .pet :is(.pet-line,.pet-rod,.pet-band,.pet-string,.pet-steam,.pet-z){fill:none;stroke:currentColor;stroke-linecap:round}
@@ -762,7 +766,7 @@ body.layout-none:not(.at-field) #results button{border-radius:14px}
 .pet.festive~:is(.marks,.only-private){margin-top:32px}
 .pet.festive~.marks:empty~.shelf{--sink:32px}
 .pet-lights.one i:last-child,.pet-lights.two i:first-child{opacity:.45}
-@container (max-width:330px){.pet :is(svg,.pet-legs,.pet-face,.pet-lights){display:none}}
+@container (max-width:330px){.pet :is(.pet-self,.pet-lights){display:none}}
 .pane.asking .ask{visibility:hidden;transition:visibility 0s .18s} /* the open field comes up over it and melts back into it */
 .still .pane.asking .ask{transition:none!important}
 .ask{position:relative;flex:none}
@@ -974,7 +978,6 @@ body.layout-none:not(.at-field) #results button{border-radius:14px}
 .sprout .s-all{transform-origin:36px 52px;transition:translate .4s var(--settle)}
 .view[data-pet=false] .s-all{translate:0 46px}
 .sprout .s-eyes{transform-origin:36px 37px}
-.sprout .s-mouth{transform-origin:36px 44.500px;scale:0}
 .sprout .s-shield{transform-origin:36px 42px;scale:0}
 .s-shield path:first-child{fill:var(--accent);stroke:var(--card);stroke-width:1.6}
 .s-shield path:last-child{fill:none;stroke:var(--card);stroke-width:2.8;stroke-linecap:round;stroke-linejoin:round}
@@ -982,6 +985,10 @@ body.layout-none:not(.at-field) #results button{border-radius:14px}
 @media (max-height:600px){.view{display:none}}
 .line{display:flex;align-items:center;justify-content:space-between;gap:20px;width:100%;min-height:56px;padding:7px 13px;text-align:left}
 .line small{display:block;font-size:13px;color:var(--quiet)}
+.outfits{display:flex;gap:4px;margin-right:-4px}
+.outfits button{display:grid;place-items:center;width:40px;height:40px;border-radius:11px;transition:scale .3s var(--spring),background-color .15s}
+.outfits button[aria-checked=true]{background:var(--pick);box-shadow:var(--lift)}
+.outfits svg{width:18px;height:18px}.outfits .thing{width:28px;height:24px;fill:none;stroke:none;--toy:#e58f6d;--bind:#b9674a;--rim:var(--ink);--rim-w:2.4}
 .swatches{display:flex;gap:4px;margin-right:-4px}
 .swatches button{width:32px;height:32px;padding:5px;border-radius:50%;border:2px solid transparent;background-clip:content-box!important}
 .swatches button::before{content:"";display:block;width:100%;height:100%;border-radius:50%;background:hsl(var(--sw) 72%);box-shadow:inset 0 0 0 .5px rgba(0,0,0,.18)}

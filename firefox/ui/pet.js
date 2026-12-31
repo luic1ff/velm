@@ -9,38 +9,43 @@
   const NS = 'http://www.w3.org/2000/svg', CHANGE = 60e3, TIRED = 4 * 60e3, DEEP = 12 * 60e3, PEEK = .32, STOP = {};
   let root = null, parts = {}, bits = null;
   let mood = 'sit', before = 'sit', sound = false, secret = false, ducked = false, covered = false, waiting = false, calm = null, swift = false;
+  let wear = '', place = null, held = null, dropped = 0, playing = false, greeted = 0, flew = 0, caught = -1, woke = '', clock = null; // what he wears, where he sits, who holds him, and what he has done already
+  const moth = { x: 0, y: 0, r: 0, beat: 48 }, hour = () => clock ?? new Date().getHours(), isNight = () => hour() >= 22 || hour() < 6;
   let festive = false, forced = null, fresh = false; // New Year: see dress()
-  let pull = 0, turn = 0, pace = 16, beat = 0, odd = false; // how fast the body goes, softened: a push must not throw the legs and petals over in one frame
+  let pull = 0, turn = 0, pace = 16, beat = 0, odd = false; // how fast the body goes, softened: a push must not throw the petals over in one frame
   let scene = 0, timer = 0, frame = 0, last = 0, drive = null, since = 0, moved = Date.now(), was = false, did = '';
   const met = new Set();
 
   // ---- springs
   const P = {};
-  const spring = (k, c, ...names) => names.forEach((n) => { P[n] = { x: 0, v: 0, to: 0, k, c, fine: /^(sq|lid|joy|oh|smile|duck|book|mug|phones|rod|spark|sip|warm|page|fish)$/.test(n) ? .002 : .02 }; });
-  spring(190, 17, 'y', 'rot', 'sq'); spring(150, 9, 'la', 'lb'); spring(160, 24, 'l1', 'l2'); spring(230, 26, 'ex', 'ey');
-  spring(1500, 72, 'lid'); spring(420, 38, 'joy', 'oh', 'smile'); spring(210, 21, 'ax', 'ay', 'bx', 'by'); spring(170, 20, 'duck');
+  const spring = (k, c, ...names) => names.forEach((n) => { P[n] = { x: 0, v: 0, to: 0, k, c, fine: /^(sq|lid|joy|oh|duck|book|mug|phones|rod|spark|sip|warm|page|fish|pad|file|wing|wear|night)$/.test(n) ? .002 : .02 }; });
+  spring(190, 17, 'y', 'rot', 'sq'); spring(150, 9, 'la', 'lb'); spring(230, 26, 'ex', 'ey');
+  spring(1500, 72, 'lid'); spring(420, 38, 'joy', 'oh'); spring(210, 21, 'ax', 'ay', 'bx', 'by'); spring(170, 20, 'duck');
   spring(240, 22, 'book', 'mug', 'phones', 'rod', 'spark'); spring(110, 17, 'sip', 'warm', 'page'); spring(130, 12, 'cast'); spring(120, 9, 'bob', 'swing'); spring(200, 24, 'fish');
-  const HOME = { y: 0, rot: 0, sq: 0, la: 0, lb: 0, l1: 0, l2: 0, ex: 0, ey: 0, lid: 1, joy: 0, oh: 0, smile: 1, ax: 17, ay: 42, bx: 55, by: 42, book: 0, mug: 0, phones: 0, rod: 0, spark: 0, sip: 0, warm: 0, page: 0, cast: 0, bob: 0, swing: 0, fish: 0 };
+  spring(220, 22, 'pad'); spring(150, 19, 'file', 'fall'); spring(130, 23, 'wing'); spring(240, 13, 'wear'); spring(210, 17, 'night'); spring(190, 21, 'px');
+  const HOME = { y: 0, rot: 0, sq: 0, la: 0, lb: 0, ex: 0, ey: 0, lid: 1, joy: 0, oh: 0, ax: 17, ay: 42, bx: 55, by: 42, book: 0, mug: 0, phones: 0, rod: 0, spark: 0, sip: 0, warm: 0, page: 0, cast: 0, bob: 0, swing: 0, fish: 0, pad: 0, file: 0, fall: 0, wing: 0, night: 0 };
   const POSE = {
-    sit: {}, read: { ax: 21.5, ay: 49, bx: 50.5, by: 49, book: 1, ey: 1.8, smile: .8 }, tea: { mug: 1, bx: 58, by: 43.5 },
-    fish: { rod: 1, ax: 19, ay: 42, ex: -1.8, ey: 1 }, music: { phones: 1, smile: 1.3 }, sleep: { lid: 0, la: -30, lb: 32, rot: 4, sq: -.05, ay: 44, by: 44, smile: .6 },
+    sit: {}, read: { ax: 21.5, ay: 49, bx: 50.5, by: 49, book: 1, ey: 1.8 }, tea: { mug: 1, bx: 58, by: 43.5 },
+    fish: { rod: 1, ax: 19, ay: 42, ex: -1.8, ey: 1 }, music: { phones: 1 }, play: { pad: 1, ax: 24, ay: 46, bx: 48, by: 46, ey: 1.8 }, sleep: { lid: 0, la: -30, lb: 32, rot: 4, sq: -.05, ay: 44, by: 44 },
   };
-  const TOOL = { read: 'book', tea: 'mug', fish: 'rod', music: 'phones' };
+  const TOOL = { read: 'book', tea: 'mug', fish: 'rod', music: 'phones', play: 'pad' };
+  const REST = [17, 42, 55, 42]; // where the paws are while they do nothing, and then nobody sees them
   const go = (t) => { for (const k in t) P[k].to = t[k]; wake(); };
   const kick = (t) => { for (const k in t) P[k].v += t[k]; wake(); };
   const set = (t) => { for (const k in t) { P[k].x = P[k].to = t[k]; P[k].v = 0; } wake(); };
-  const pose = (more) => go({ ...HOME, ...POSE[mood], ...more });
+  const pose = (more) => go({ ...HOME, ...POSE[mood], night: +(mood === 'sleep' && isNight()), ...more });
 
   // ---- drawing
   const cap = (v, most) => Math.max(-most, Math.min(most, v)), unit = (v) => Math.max(0, Math.min(1, v)), f = (n) => n.toFixed(2);
   const tilt = (n) => (Math.abs(n) < .02 ? '.02' : f(n)); // never quite straight: a shape that stands straight is moved to whole pixels by the engine, and at the end of every movement he jumped aside by one
   const put = (name, key, value) => { const it = parts[name]; value = String(value); if (it[key] !== value) { it[key] = value; it.el.setAttribute(key, value); } };
-  // The legs and the eyes are plain boxes and not a drawing: the engine draws a picture in steps of a quarter of a pixel, and their slow last swing showed it.
+  // The eyes are plain boxes and not a drawing: the engine draws a picture in steps of a quarter of a pixel, and their slow last move showed it.
   const style = (name, key, value) => { const it = parts[name]; value = String(value); if (it[key] !== value) { it[key] = value; it.el.style[key] = value; } };
   const at = (name, x, y, r = 0, sx = 1, sy = sx) => put(name, 'transform', `translate(${f(x)} ${f(y)}) rotate(${tilt(r)}) scale(${f(sx)} ${f(sy)})`);
   const around = (name, x, y, r, s = 1, first = '', then = '') => put(name, 'transform', `${first}translate(${f(x)} ${f(y)}) rotate(${f(r)}) scale(${f(s)}) translate(${-x} ${-y})${then}`);
 
   function draw() {
+    style('self', 'transform', `translateX(${P.px.x.toFixed(2)}px)`);
     const v = (k) => P[k].x, up = v('duck') * 17 - v('y'), sq = v('sq') + cap(pull * .0007, .07);
     const lying = tilt(v('rot')), wide = f(1 - sq * .8), tall = f(1 + sq), all = `translate(0 ${f(up)}) translate(36 52) rotate(${lying}) scale(${wide} ${tall}) translate(-36 -52)`;
     put('body', 'transform', all);
@@ -55,14 +60,14 @@
     put('arcs', 'opacity', !secret && (shut || joy) ? 1 : 0);
     put('arcs', 'd', joy ? 'M26.5 38.5q3-4 6 0M39.5 38.5q3-4 6 0' : 'M26.5 37.5q3 2.4 6 0M39.5 37.5q3 2.4 6 0');
     put('shades', 'opacity', secret ? 1 : 0);
-    for (const [name, x] of [['e1', 44.25], ['e2', 63.75]]) style(name, 'transform', `translate(${(x + v('ex') * 1.5).toFixed(3)}px,${((37 + v('ey')) * 1.5).toFixed(3)}px) scaleY(${f(lid)})`);
-    put('mouth', 'd', `M33.8 42.5q2.2 ${f(2.2 * v('smile'))} 4.4 0`);
-    put('mouth', 'opacity', o > .25 ? 0 : 1);
-    put('oh', 'rx', f(2.3 * o));
-    put('oh', 'ry', f(2.9 * o));
-
+    // He has no mouth: what surprises him is seen in his eyes. Over a book or a mug they look out a little higher.
+    const open = 1 + .22 * o, high = 37 + v('ey') - Math.max(v('book'), v('pad')) * .8;
+    for (const [name, x] of [['e1', 44.25], ['e2', 63.75]]) style(name, 'transform', `translate(${(x + v('ex') * 1.5).toFixed(3)}px,${(high * 1.5).toFixed(3)}px) scale(${f(open)},${f(lid * open)})`);
     const sip = v('sip'), page = unit(v('page')), grown = (n) => Math.max(.01, .4 + .6 * n);
     at('a1', v('ax'), v('ay'));
+    const busy = Math.max(v('book'), v('mug'), v('rod'), v('spark'), v('pad')), paw = (x, y, at) => f(unit(Math.max(busy, (Math.hypot(v(x) - REST[at], v(y) - REST[at + 1]) - 3) / 3)));
+    put('a1', 'opacity', paw('ax', 'ay', 0));
+    put('a2', 'opacity', paw('bx', 'by', 2));
     // The mug hangs on its handle in his right paw: paw and mug go and turn as one. Warming himself he has it before him in both.
     const warm = v('warm'), mx = -4 - sip * 8 - warm * 13, my = 2 - sip * 1.5, tip = -20 * sip, turned = tip * Math.PI / 180;
     at('a2', v('bx') - sip * 8 - warm * 13 + 9 * (Math.cos(turned) - 1), v('by') - sip * 1.5 + 9 * Math.sin(turned), tip);
@@ -94,13 +99,22 @@
       at('catch', fx, fy + 2, cap(P.swing.v * .5, 30) - v('swing') * 3);
     }
 
-    // The legs hang on the body: wherever it leans or stretches, the hips go along. Only behind the field they stay at its edge.
-    const hid = unit(v('duck') * 3.4), fling = cap(pull * .1, 16), short = 1 - hid, slope = v('rot') * Math.PI / 180;
-    style('legs', 'opacity', hid < 1 ? 1 : 0);
-    for (const [name, x, turned] of [['g1', 30, v('l1') + fling], ['g2', 42, v('l2') - fling]]) {
-      const dx = (x - 36) * (1 - sq * .8), dy = -3 * (1 + sq);
-      const px = 36 + dx * Math.cos(slope) - dy * Math.sin(slope), py = Math.min(49.6, 52 + up + dx * Math.sin(slope) + dy * Math.cos(slope)) - 50;
-      style(name, 'transform', `translate(${(px * 1.5).toFixed(3)}px,${(py * 1.5).toFixed(3)}px) rotate(${tilt(turned)}deg) scaleY(${f(short)})`);
+    // What he wears stands behind his things. For the night it makes room for the night cap, and under the headphones there is no room on his head.
+    const w = v('wear'), night = unit(v('night') * 1.6 - .2), head = (1 - night) * (wear === 'cap' ? 1 - unit(v('phones') * 1.5) : 1) * (secret && wear === 'glasses' ? 0 : 1);
+    put('worn', 'opacity', f(unit(w * 2) * head));
+    around('worn', 36, 38, 0, Math.max(.01, .55 + .45 * w));
+    put('hat', 'opacity', f(1 - night));
+    put('nightcap', 'opacity', f(night));
+    at('nightcap', 38 + lean * .1, 25.5 - (1 - v('night')) * 14, 6 + lean * .4, Math.max(.01, .6 + .4 * v('night')));
+    // The gamepad and the butterfly are in front of him and do not lie down with him.
+    put('pad', 'opacity', f(unit(v('pad') * 1.6 - .2)));
+    if (v('pad') > .01) at('pad', (v('ax') + v('bx')) / 2, (v('ay') + v('by')) / 2 + 3.5 + up, (v('by') - v('ay')) * 1.6, Math.max(.01, .4 + .48 * v('pad')));
+    put('file', 'opacity', f(unit(v('file') * 1.5)));
+    if (v('file') > .01) at('file', (v('ax') + v('bx')) / 2, (v('ay') + v('by')) / 2 + v('fall') + .5, (v('by') - v('ay')) * 1.5, .7 + .3 * v('file'));
+    put('moth', 'opacity', f(unit(v('wing'))));
+    if (v('wing') > .01) {
+      at('moth', moth.x, moth.y, moth.r);
+      for (const name of ['w1', 'w2']) put(name, 'transform', `scale(${f(.3 + .7 * Math.abs(Math.sin(performance.now() / moth.beat)))} 1)`);
     }
   }
   let weak = false;
@@ -166,19 +180,24 @@
   // ---- scenes. A new one breaks off the one before; the springs carry over, so nothing jumps.
   async function act(run, fast = false) {
     const me = ++scene;
+    playing = true;
     swift = fast;
     clearTimeout(timer);
     drive = null;
+    if (P.wing.to || P.file.to) go({ wing: 0, file: 0 }); // these belong to the scene before
     const wait = (ms) => new Promise((ok, no) => setTimeout(() => (me === scene && root.isConnected ? ok() : no(STOP)), ms));
     try { await run(wait); } catch (e) { if (e !== STOP) throw e; return; }
-    if (me === scene) later();
+    if (me !== scene) return;
+    playing = false;
+    later();
   }
   // Without animations he simply is where he should be.
   function settle() {
     scene++;
+    playing = false;
     clearTimeout(timer);
     drive = null;
-    set({ ...HOME, ...POSE[mood], duck: ducked ? PEEK : 0 });
+    set({ ...HOME, ...POSE[mood], night: +(mood === 'sleep' && isNight()), duck: ducked ? PEEK : 0 });
     later();
   }
   const any = (list, not) => { const rest = list.filter((x) => x !== not); return rest[Math.floor(Math.random() * rest.length)] || list[0]; };
@@ -212,10 +231,11 @@
   };
   const ACTS = {
     sit: {
-      swing: async (wait) => { wave(2600, (k, e) => { const s = Math.sin(k * Math.PI * 6) * 21 * e; go({ l1: s, l2: -s, rot: s * .09 }); }); await wait(2650); pose(); },
+      sway: async (wait) => { wave(2600, (k, e) => { const s = Math.sin(k * Math.PI * 6) * e; go({ rot: s * 5, la: -s * 10, lb: -s * 10 }); }); await wait(2650); pose(); },
+      hello: async (wait) => { kick({ y: 60 }); go({ rot: 0, la: 0, lb: 0, joy: 1 }); for (let i = 0; i < 3; i++) { go({ bx: 61, by: 27 }); await wait(150); go({ bx: 56, by: 29 }); await wait(150); } pose(); await wait(300); },
       look: async (wait) => { go({ ex: -2.5, rot: -3 }); await wait(850); blink(); go({ ex: 2.5, rot: 3 }); await wait(950); pose(); },
       leaves: async (wait) => { kick({ la: -190 }); await wait(140); kick({ lb: 190 }); go({ ey: -1.8 }); await wait(600); pose(); },
-      stretch: async (wait) => { go({ sq: -.07, lid: 0 }); await wait(280); go({ sq: .13, la: -20, lb: 20, ax: 14, ay: 35, bx: 58, by: 35, l1: 14, l2: -14, oh: .5 }); await wait(900); pose(); kick({ sq: -1 }); },
+      stretch: async (wait) => { go({ sq: -.07, lid: 0 }); await wait(280); go({ sq: .13, la: -20, lb: 20, ax: 14, ay: 35, bx: 58, by: 35, oh: .5 }); await wait(900); pose(); kick({ sq: -1 }); },
     },
     read: {
       lines: async (wait) => { for (let i = 0; i < 3; i++) { go({ ex: -1.9, ey: 1.5 + i * .3 }); await wait(190); go({ ex: 1.9 }); await wait(620); } pose(); },
@@ -232,7 +252,7 @@
     },
     fish: {
       bobbing: async (wait) => { for (let i = 0; i < 2; i++) { go({ bob: 2.2 }); await wait(620); go({ bob: -.8 }); await wait(620); } go({ bob: 0 }); },
-      empty: async (wait) => { go({ cast: 17 }); await wait(620); go({ smile: -.6, ey: .4 }); kick({ swing: 20 }); await wait(900); go({ cast: 0 }); await wait(300); splash(2); pose(); },
+      empty: async (wait) => { go({ cast: 17 }); await wait(620); go({ ey: .4 }); kick({ swing: 20 }); await wait(900); go({ cast: 0 }); await wait(300); splash(2); pose(); },
       bite: async (wait) => {
         kick({ bob: 90 }); go({ ey: 1.8, ex: -2.6 }); await wait(420); kick({ bob: 120, la: -150, lb: 150 }); go({ oh: .45 }); await wait(420);
         splash(4); go({ fish: 1, oh: 0, cast: 26, rot: 7, sq: .05, lid: 1 }); kick({ swing: 70 }); await wait(620); go({ joy: 1 }); kick({ y: 70 }); await wait(300); kick({ swing: -60 }); await wait(750);
@@ -241,15 +261,45 @@
     },
     music: {
       nod: async (wait) => {
-        wave(3200, (k, e) => { const s = Math.sin(k * Math.PI * 10) * Math.min(1, e * 3); go({ rot: s * 4.5, l1: Math.max(0, s) * 18, l2: Math.min(0, s) * 18, sq: -Math.abs(s) * .03 }); });
+        wave(3200, (k, e) => { const s = Math.sin(k * Math.PI * 10) * Math.min(1, e * 3); go({ rot: s * 4.5, sq: -Math.abs(s) * .03 }); });
         for (let i = 0; i < 3; i++) { bit('note', i % 2 ? 6 : 64, 18, i % 2 ? -5 : 6, -13, 1500); await wait(1050); }
         await wait(80); pose();
       },
       feel: async (wait) => { go({ joy: 1 }); wave(2600, (k, e) => { const s = Math.sin(k * Math.PI * 4) * e; go({ rot: s * 7, la: s * 9, lb: s * 9 }); }); bit('note', 64, 18, 6, -13, 1500); await wait(2650); pose(); },
     },
+    play: {
+      press: async (wait) => { for (let i = 0; i < 9; i++) { kick(i % 2 ? { ay: 34 } : { by: 34 }); go({ ex: [-1.8, 1.4, 0][i % 3], rot: [-4, 4, 0][i % 3] }); await wait(190); } pose(); },
+      bend: async (wait) => { go({ rot: 9, ex: 2.2, oh: .5 }); await wait(620); go({ rot: -8, ex: -2 }); kick({ ay: 34 }); await wait(560); pose(); },
+      win: async (wait) => {
+        for (let i = 0; i < 6; i++) { kick(i % 2 ? { ay: 40 } : { by: 40 }); await wait(130); }
+        go({ rot: 0, joy: 1, ax: 14, ay: 31, bx: 58, by: 31, pad: 0 }); kick({ y: 185 }); for (let i = 0; i < 5; i++) bit('glint', 14 + i * 11, 14, (i - 2) * 6, -13, 900);
+        await wait(480); kick({ y: 130, sq: -1.5 }); await wait(900); pose();
+      },
+    },
     sleep: {
       breathe: async (wait) => { go({ sq: .035 }); bit('z', 52, 18, 7, -13, 2300); await wait(1300); go({ sq: -.05 }); bit('z', 57, 14, 8, -15, 2300); await wait(1300); },
-      dream: async (wait) => { kick({ l1: 120 }); await wait(260); kick({ l1: 90, la: 60 }); go({ smile: 1.3 }); await wait(800); pose(); },
+      dream: async (wait) => { kick({ la: 60 }); await wait(260); kick({ la: 90, lb: -50 }); await wait(800); pose(); },
+    },
+  };
+  // The rare ones. A butterfly comes on a warm day, lands on his petal and goes; he waves after it.
+  const mix = (a, b, k) => { k = unit(k); return a + (b - a) * k * k * (3 - 2 * k); };
+  const VISIT = {
+    butterfly: async (wait) => {
+      const tip = () => 6.5 - P.y.x;
+      flew = Date.now();
+      Object.assign(moth, { x: -150, y: -14, r: 14, beat: 48 }); go({ wing: 1 });
+      wave(2600, (k) => { Object.assign(moth, { x: mix(-150, 25, k), y: -14 + Math.sin(k * 11) * 9 * (1 - k) + (tip() + 14) * mix(0, 1, k), r: Math.cos(k * 9) * 14 * (1 - k) }); go({ ex: Math.max(-2.7, Math.min(0, (moth.x - 36) / 22)), ey: -1.8 }); });
+      await wait(2620); go({ la: -10, ex: -1.6, ey: -2.2 }); kick({ la: -60 });
+      wave(2200, () => Object.assign(moth, { x: 24, y: tip() + 1, r: -12, beat: 330 })); await wait(700); go({ joy: 1 }); await wait(1500); go({ joy: 0, la: 0 }); kick({ la: 60 });
+      wave(2000, (k) => { Object.assign(moth, { x: mix(24, 105, k), y: mix(tip(), -62, k) + Math.sin(k * 10) * 6, r: 16, beat: 48 }); go({ ex: mix(-1.6, 2.7, k), ey: -2 }); });
+      await wait(1100); for (let i = 0; i < 3; i++) { go({ bx: 62, by: 27 }); await wait(170); go({ bx: 57 }); await wait(170); }
+      go({ wing: 0 }); await wait(250); pose();
+    },
+    // A file has come: he catches it over his head.
+    file: async (wait) => {
+      go({ ...HOME, phones: POSE[mood].phones || 0, ey: -2.5, oh: .4 }); set({ fall: -30 }); await wait(320); go({ ax: 25, ay: 20, bx: 47, by: 20, la: -46, lb: 46, file: 1, oh: .6 }); await wait(230);
+      go({ fall: 0 }); await wait(260); kick({ sq: -3.2 }); go({ oh: 0 }); await wait(260); go({ joy: 1 }); kick({ y: 105 }); await wait(420); kick({ y: 80 }); await wait(1100);
+      go({ joy: 0, file: 0, rot: 6, ex: 2.4, ey: 1.5 }); await wait(420); pose();
     },
   };
   const rest = () => (weak || navigator.hardwareConcurrency <= 4 ? 2.2 : 1); // on a small computer, or without a video card, he is lazier
@@ -263,11 +313,17 @@
       if (!seen()) return;
       const now = Date.now();
       if (mood !== 'music' && mood !== 'sleep') {
-        if (now - moved > TIRED) return change('sleep');
-        if (now - since > CHANGE) return change(any(['sit', 'read', 'tea', 'fish'], mood));
+        if (now - moved > (isNight() ? TIRED / 3 : TIRED)) return change('sleep');
+        // The first one who comes in the morning finds him stretching, and then he has his tea.
+        const today = new Date().toDateString();
+        if (mood === 'sit' && hour() >= 6 && hour() < 11 && woke !== today) { woke = today; return act(async (wait) => { await ACTS.sit.stretch(wait); change('tea'); }); }
+        if (now - since > CHANGE) return change(any(['sit', 'read', 'tea', ...(isNight() ? [] : ['fish']), ...(Math.random() < .5 ? ['play'] : [])], mood));
+        const month = new Date().getMonth();
+        if (mood === 'sit' && !festive && month > 2 && month < 10 && !isNight() && now - flew > 10 * 60e3 && Math.random() < .3) return act(VISIT.butterfly);
       }
       if (Math.random() < .45) blink();
-      const list = festive && mood === 'sit' ? { ...ACTS.sit, ...FEAST } : ACTS[mood];
+      const list = { ...ACTS[mood], ...(festive && mood === 'sit' ? FEAST : {}) };
+      delete list.hello; // only for the mouse
       did = festive && fresh && mood === 'sit' ? 'snow' : any(Object.keys(list), did);
       if (mood === 'sit') fresh = false;
       act(list[did]);
@@ -284,8 +340,9 @@
     act(async (wait) => {
       if (from === 'sleep') await getUp(wait);
       if (TOOL[from]) { go({ [TOOL[from]]: 0, ax: 19, ay: 46, bx: 53, by: 46, ex: 0, ey: 1.5, fish: 0, cast: 0, sip: 0, warm: 0, joy: 0, page: 0 }); await wait(300); }
+      if (from === 'sleep') go({ night: 0 });
       mood = next;
-      if (next === 'sleep') { await yawn(wait); pose(); return wait(700); }
+      if (next === 'sleep') { await yawn(wait); if (isNight()) { go({ lid: 1, ey: -2, ax: 24, ay: 26, bx: 50, by: 26 }); await wait(250); go({ night: 1 }); await wait(420); } pose(); return wait(700); }
       if (next === 'music') { go({ ey: -2, la: -20, lb: 20 }); await wait(260); }
       else if (TOOL[next]) { const side = next === 'fish' ? -1 : 1; go({ rot: 5 * side, ex: 2.3 * side, ey: 1.8 }); await wait(330); } // he takes it from beside him
       pose();
@@ -318,6 +375,7 @@
   }
   function hide() {
     if (mood === 'sleep') mood = 'sit';
+    if (held) { held = null; root.classList.remove('held'); go({ px: spot() }); }
     if (still.matches) return settle();
     act(async (wait) => { go({ ...HOME, sq: -.05, duck: PEEK }); await wait(300); go({ sq: 0 }); }, true);
   }
@@ -334,9 +392,61 @@
   }
 
   // ---- the mouse
+  // Taken by the mouse he hangs from it one to one, and lets himself fall where it lets go. Where he sits is kept as a share of the field, for windows of any width.
+  const room = () => Math.max(0, root.offsetWidth - 150), spot = () => {
+    if (place === null || place < 0) return 0;
+    const px = 20 - place / 100 * room(), name = root.parentNode?.querySelector('h1');
+    if (!name) return px;
+    // Not in front of the name of Velm: he sits down beside it, on the nearer side.
+    const all = document.createRange();
+    all.selectNodeContents(name);
+    const { left, right } = all.getBoundingClientRect(), zero = root.getBoundingClientRect().right - 100, near = [left - 38 - zero, right + 38 - zero].filter((v) => v <= 20 && v >= 20 - room());
+    return zero + px < left - 38 || zero + px > right + 38 || !near.length ? px : near.sort((a, b) => Math.abs(a - px) - Math.abs(b - px))[0];
+  };
+  function grab(event) {
+    if (event.button || ducked || covered) return;
+    held = { x: event.clientX, y: event.clientY, px: P.px.x, at: event.timeStamp, was: event.clientX, speed: 0, on: false };
+    event.currentTarget.setPointerCapture(event.pointerId);
+  }
+  function drag(event) {
+    if (!held) return;
+    const dx = event.clientX - held.x, dy = held.y - event.clientY;
+    if (!held.on) {
+      if (Math.hypot(dx, dy) < 5) return;
+      held.on = playing = swift = true;
+      scene++;
+      clearTimeout(timer);
+      drive = null;
+      if (mood === 'sleep') mood = 'sit';
+      root.classList.add('held');
+      go({ ...HOME, y: P.y.x, phones: POSE[mood].phones || 0, oh: .7, ax: 14, ay: 36, bx: 58, by: 36 });
+    }
+    const ms = Math.max(1, event.timeStamp - held.at);
+    held.speed += ((event.clientX - held.was) / ms - held.speed) * Math.min(1, ms / 60);
+    held.at = event.timeStamp;
+    held.was = event.clientX;
+    set({ px: Math.max(20 - room() - 60, Math.min(80, held.px + dx)), y: Math.max(0, dy / 1.5) });
+    const lean = still.matches ? 0 : cap(held.speed * 16, 24);
+    go({ rot: lean, la: -14 - lean, lb: 14 - lean });
+    clearTimeout(back);
+    back = setTimeout(() => { if (held?.on) { held.speed = 0; go({ rot: 0, la: -14, lb: 14 }); } }, 90);
+  }
+  function letGo() {
+    const it = held;
+    held = null;
+    if (!it?.on) return;
+    clearTimeout(back);
+    root.classList.remove('held');
+    dropped = Date.now();
+    place = Math.round(Math.max(0, Math.min(100, (20 - P.px.x) / (room() || 1) * 100)));
+    window.velm.send('set', { key: 'petAt', value: place });
+    if (still.matches) { set({ px: spot() }); return settle(); }
+    P.px.v = it.speed * 500;
+    act(async (wait) => { go({ px: spot(), y: 0, rot: 0, oh: 0, la: 0, lb: 0, ax: 17, ay: 42, bx: 55, by: 42 }); await wait(190); kick({ sq: -2.4, la: -140, lb: 140 }); await wait(420); blink(); await wait(250); pose(); await wait(300); }, true);
+  }
   let pats = 0, patted = 0, strokes = 0, stroked = 0, back = 0;
   function pat() {
-    if (ducked || still.matches) return;
+    if (ducked || still.matches || Date.now() - dropped < 300) return;
     if (mood === 'sleep') return change('sit');
     pats = Date.now() - patted < 1100 ? pats + 1 : 1;
     patted = Date.now();
@@ -352,7 +462,7 @@
     act(async (wait) => { go({ joy: 1, la: -17, lb: 17, sq: -.13 }); bit('heart', 55, 18, 4, -13); await wait(110); go({ sq: .05 }); kick({ y: 172 }); await wait(330); go({ sq: 0 }); kick({ sq: -1.2 }); await wait(650); pose(); }, true);
   }
   function stroke(event) {
-    if (ducked || mood === 'sleep' || still.matches) return;
+    if (ducked || held || mood === 'sleep' || still.matches) return;
     const now = Date.now(), side = event.movementX > 0 ? 4 : -4;
     strokes = now - stroked < 260 ? strokes + Math.abs(event.movementX) : 0;
     stroked = now;
@@ -363,13 +473,19 @@
   document.addEventListener('mousemove', (event) => {
     const rested = Date.now() - moved > DEEP;
     moved = Date.now();
+    if (held) return;
     if (!root?.isConnected || ducked || covered || mood === 'sleep' || still.matches) return rested && later();
-    const r = root.getBoundingClientRect(), x = event.clientX - (r.right - 100), y = event.clientY - (r.bottom - 20), far = Math.hypot(x, y) || 1;
+    const r = root.getBoundingClientRect(), x = event.clientX - (r.right - 100 + P.px.x), y = event.clientY - (r.bottom - 20), far = Math.hypot(x, y) || 1;
     if (far > (mood === 'sit' || mood === 'music' ? 420 : 150)) return;
     const k = Math.min(1, far / 60);
     go({ ex: x / far * k * 2.6, ey: y / far * k * 2 });
+    if (mood === 'sit' && !playing) {
+      // With empty paws he turns to the mouse as a whole, and greets it when it comes close: once in a while, not every time.
+      if (far < 95 && Date.now() - greeted > 4 * 60e3 && window.parent.document.hasFocus()) { greeted = Date.now(); clearTimeout(back); return act(ACTS.sit.hello); }
+      if (!weak) go({ rot: x / far * k * 6, la: x / far * k * 9, lb: x / far * k * 9 });
+    }
     clearTimeout(back);
-    back = setTimeout(() => { if (!ducked && mood !== 'sleep') go({ ex: POSE[mood].ex || 0, ey: POSE[mood].ey || 0 }); }, 1400);
+    back = setTimeout(() => { if (!ducked && mood !== 'sleep') go({ ex: POSE[mood].ex || 0, ey: POSE[mood].ey || 0, ...(mood === 'sit' && !playing ? { rot: 0, la: 0, lb: 0 } : {}) }); }, 1400);
   }, { passive: true });
   window.parent.addEventListener('activate', () => { moved = Date.now(); later(); });
   window.velm.on('typed', read);
@@ -402,11 +518,21 @@
     wake();
   }
 
+  // What he wears is chosen in the settings. A new thing jumps onto him.
+  function putOn(next) {
+    if (next === wear) return;
+    const first = !wear;
+    wear = root.dataset.wear = next;
+    if (first || still.matches) return set({ wear: 1 });
+    set({ wear: 0 }); go({ wear: 1 }); kick({ y: 95 });
+  }
+  addEventListener('resize', () => { if (root?.isConnected && !held) set({ px: spot() }); });
+
   function make() {
     root = document.getElementById('t-pet').content.firstElementChild.cloneNode(true);
     for (const el of root.querySelectorAll('[data-p]')) parts[el.dataset.p] = { el };
     bits = root.querySelector('.pet-bits');
-    for (const who of root.querySelectorAll('.pet-who')) { who.addEventListener('click', pat); who.addEventListener('mousemove', stroke); }
+    for (const who of root.querySelectorAll('.pet-who')) { who.addEventListener('click', pat); who.addEventListener('mousemove', stroke); who.addEventListener('pointerdown', grab); who.addEventListener('pointermove', drag); who.addEventListener('pointerup', letGo); who.addEventListener('pointercancel', letGo); }
     paint();
   }
 
@@ -423,6 +549,10 @@
     if (secret !== state.private) { secret = state.private; wake(); }
     if (root.nextElementSibling !== field) field.before(root);
     dress();
+    putOn(state.petWear);
+    if (!held && place !== state.petAt) { const from = place; place = state.petAt; if (from === null) set({ px: spot() }); else if (from !== place) go({ px: spot() }); }
+    const came = caught >= 0 && state.downloads.done > caught;
+    caught = state.downloads.done;
 
     if (!was) { // from a site to a new tab: on a fresh one he climbs up, on a known one he already sits
       ducked = asking;
@@ -453,8 +583,9 @@
       ducked = asking;
       moved = Date.now();
       if (asking) hide(); else rise(!!state.tabs.find((t) => t.id === state.active)?.loading);
-    } else if (shut && !covered) later();
+    } else if (came && seen() && !held && mood !== 'sleep') act(VISIT.file, true);
+    else if (shut && !covered) later();
   }
 
-  window.VelmPet = { tell, color, shadeOf, get mood() { return mood; }, get ducked() { return ducked; }, get busy() { return !!frame; }, change, dress, get festive() { return festive; }, act: (name) => act(ACTS[mood][name] || FEAST[name]), enter };
+  window.VelmPet = { tell, color, shadeOf, get mood() { return mood; }, get ducked() { return ducked; }, get busy() { return !!frame; }, change, dress, get festive() { return festive; }, act: (name) => act(ACTS[mood][name] || FEAST[name] || VISIT[name]), enter, at: (name) => P[name].x, get tone() { return look; }, set clock(hours) { clock = hours; } };
 })();

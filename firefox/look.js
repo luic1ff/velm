@@ -114,29 +114,46 @@ const site = http.createServer((ask, reply) => {
       const r = await run(`const w = velm.parts.main.win, pet = w.VelmPet, out = {}, at = (n) => $('main', '.pet [data-p=' + n + ']');
         await until(() => $('main', '.pane.start .pet') && !pet.ducked, 'сидит'); await wait(2800);
         const seat = $('main', '.pet').getBoundingClientRect(), field = $('main', '.pane.start .search').getBoundingClientRect(); out.seat = Math.abs(seat.y - field.y) + Math.abs(seat.right - field.right);
-        cmd('address'); await until(() => velm.popup); await wait(900); out.hid = pet.ducked && +at('legs').style.opacity === 0; cmd('closePopup'); await wait(1500); out.back = !pet.ducked && +at('legs').style.opacity === 1;
-        cmd('split'); await until(() => $('main', '.pane.choosing')); await wait(900); cmd('address'); await until(() => velm.popup?.kind === 'palette'); await wait(900); out.beside = !pet.ducked && +at('legs').style.opacity === 1; cmd('closePopup'); cmd('unchoose'); await until(() => !$('main', '.pane.choosing')); await wait(1200);
-        for (const m of ['read', 'tea', 'fish', 'music']) { pet.change(m); await wait(1900); out[m] = +at({ read: 'book', tea: 'mug', fish: 'rod', music: 'phones' }[m]).getAttribute('opacity'); }
+        cmd('address'); await until(() => velm.popup); await wait(900); out.hid = pet.ducked && pet.at('duck') > .2; cmd('closePopup'); await wait(1500); out.back = !pet.ducked && Math.abs(pet.at('duck')) < .02;
+        cmd('split'); await until(() => $('main', '.pane.choosing')); await wait(900); cmd('address'); await until(() => velm.popup?.kind === 'palette'); await wait(900); out.beside = !pet.ducked && Math.abs(pet.at('duck')) < .02; cmd('closePopup'); cmd('unchoose'); await until(() => !$('main', '.pane.choosing')); await wait(1200);
+        for (const m of ['read', 'tea', 'fish', 'play', 'music']) { pet.change(m); await wait(1900); out[m] = +at({ read: 'book', tea: 'mug', fish: 'rod', play: 'pad', music: 'phones' }[m]).getAttribute('opacity'); }
         return out`);
       assert.ok(r.seat < 1, 'мимо строки ' + r.seat); assert.ok(r.hid && r.back, JSON.stringify(r)); assert.ok(r.beside, 'прячется от поиска в соседнем экране');
-      for (const m of ['read', 'tea', 'fish', 'music']) assert.ok(r[m] > .95, m + ' ' + r[m]);
+      for (const m of ['read', 'tea', 'fish', 'play', 'music']) assert.ok(r[m] > .95, m + ' ' + r[m]);
     });
     await step('Росток не дёргается, рисуется раз за кадр, выключается', async () => {
       const r = await run(`const w = velm.parts.main.win, pet = w.VelmPet, out = {}, at = (n) => $('main', '.pet [data-p=' + n + ']'); pet.change('music'); await wait(800);
         // However much a scene asks for, one frame is drawn once.
         let n = 0; const real = w.requestAnimationFrame; w.requestAnimationFrame = (f) => { n++; return real.call(w, f); };
         let frames = 0, on = true; real.call(w, function f() { frames++; if (on) real.call(w, f); }); pet.act('nod'); await wait(1500); on = false; w.requestAnimationFrame = real; out.once = n / frames;
-        // A click: he hops, and no leg may jump from one frame to the next.
-        pet.change('sit'); await wait(1800); const turns = []; let film = true; real.call(w, function f() { turns.push(+at('g1').style.transform.split('rotate(')[1].split('deg')[0]); if (film) real.call(w, f); });
+        // A click: he hops, and no petal may jump from one frame to the next.
+        pet.change('sit'); await wait(1800); const turns = []; let film = true; real.call(w, function f() { turns.push(+at('la').getAttribute('transform').split('rotate(')[1].split(')')[0]); if (film) real.call(w, f); });
         $('main', '.pet-who').dispatchEvent(new w.MouseEvent('click')); await wait(1500); film = false; out.jerk = Math.max(...turns.slice(1).map((v, i) => Math.abs(v - turns[i])));
         cmd('set', { key: 'accentLight', value: 'rose' }); cmd('set', { key: 'accentDark', value: 'rose' }); await wait(500); out.shade = $('main', '.pet').dataset.shade; cmd('set', { key: 'accentLight', value: 'auto' }); cmd('set', { key: 'accentDark', value: 'auto' }); await wait(400); out.own = $('main', '.pet').dataset.shade;
         cmd('set', { key: 'pet', value: false }); await wait(400); out.off = !$('main', '.pet'); cmd('set', { key: 'pet', value: true }); await wait(400); out.on = !!$('main', '.pet');
-        cmd('set', { key: 'motion', value: false }); await wait(500); out.still = !pet.busy && +at('legs').style.opacity === 1; cmd('set', { key: 'motion', value: true }); await wait(300); pet.change('sit'); await wait(1500); return out`);
+        cmd('set', { key: 'motion', value: false }); await wait(500); out.still = !pet.busy && pet.at('duck') === 0; cmd('set', { key: 'motion', value: true }); await wait(300); pet.change('sit'); await wait(1500); return out`);
       assert.deepEqual([r.shade, r.own], ['rose', 'sea'], 'цвет не вместе с окном');
       assert.ok(r.off && r.on && r.still, JSON.stringify(r));
-      assert.ok(r.jerk < 6, 'нога прыгает на ' + r.jerk);
+      assert.ok(r.jerk < 6, 'лепесток прыгает на ' + r.jerk);
       assert.ok(r.once < 1.2, 'рисуется ' + r.once + ' раз за кадр');
       return r.once.toFixed(2) + ' за кадр';
+    });
+    await step('Росток: мышь берёт и пересаживает, место запоминается, логотип не закрыт', async () => {
+      const r = await run(`if (!$('main', '.pane.start')) cmd('new'); await wait(2600); const w = velm.parts.main.win, pet = w.VelmPet, out = {}, f = velm.parts.main.el.getBoundingClientRect(); pet.change('sit'); await wait(1200);
+        const box = () => $('main', '.pet .pet-b').getBoundingClientRect(), mid = () => { const b = box(); return [f.x + b.x + b.width / 2, f.y + b.y + b.height / 2]; }, m = (t, x, y, on = 0) => window.synthesizeMouseEvent(t, x, y, { button: 0, buttons: on, clickCount: t === 'mousemove' ? 0 : 1, inputSource: 1 }, { ignoreRootScrollFrame: true });
+        const was = Services.prefs.getIntPref('velm.pet.place', -1), name = $('main', '.pane.start h1'), range = name.ownerDocument.createRange(); range.selectNodeContents(name); const logo = range.getBoundingClientRect(), [x, y] = mid(), to = f.x + logo.x + logo.width / 2;
+        m('mousedown', x, y, 1); for (let i = 1; i <= 20; i++) { m('mousemove', x + (to - x) * i / 20, y - i * 3, 1); await wait(12); } await wait(60); const [hx, hy] = mid(); out.follows = Math.abs(hx - to) < 6 && Math.abs(hy - (y - 60)) < 8; m('mouseup', to, y - 60); await wait(1500);
+        const b = box(); out.clear = b.right < logo.x || b.x > logo.right; out.sits = pet.at('y') === 0; out.kept = Services.prefs.getIntPref('velm.pet.place', -1) !== was; out.quiet = pet.at('joy') === 0;
+        Services.prefs.setIntPref('velm.pet.place', was); velm.push(); await wait(900); out.home = Math.abs(mid()[0] - x) < 1.5; return out`);
+      assert.deepEqual(r, { follows: true, clear: true, sits: true, kept: true, quiet: true, home: true }, JSON.stringify(r));
+    });
+    await step('Росток: наряды, колпак ночью, ловит файл, бабочка, лапки видны только за делом', async () => {
+      const r = await run(`const w = velm.parts.main.win, pet = w.VelmPet, out = {}, at = (n) => $('main', '.pet [data-p=' + n + ']'), op = (n) => +at(n).getAttribute('opacity'), wear = Services.prefs.getStringPref('velm.pet.wear', 'season'); pet.dress(false); pet.change('sit'); await wait(1500);
+        out.paws = [op('a1'), op('a2')]; pet.act('hello'); await wait(350); out.waves = op('a2'); await wait(1500);
+        out.worn = []; for (const k of ['glasses', 'bow', 'cap', 'scarf', 'none']) { cmd('set', { key: 'petWear', value: k }); await wait(350); out.worn.push([...w.document.querySelectorAll('.pet [data-worn]')].filter((u) => w.getComputedStyle(u).display !== 'none').map((u) => u.dataset.worn).join()); }
+        cmd('set', { key: 'petWear', value: wear }); pet.clock = 23; pet.change('sleep'); await wait(3300); out.night = op('nightcap'); pet.clock = 14; pet.change('sit'); await wait(1900); out.day = op('nightcap');
+        pet.act('file'); await wait(900); out.file = op('file'); await wait(2400); out.gone = op('file'); pet.act('butterfly'); await wait(1500); out.moth = op('moth'); pet.change('read'); await wait(1600); out.away = op('moth'); pet.change('sit'); pet.clock = null; pet.dress(null); await wait(1500); return out`);
+      assert.deepEqual(r, { paws: [0, 0], waves: 1, worn: ['glasses', 'bow', 'cap', 'scarf', ''], night: 1, day: 0, file: 1, gone: 0, moth: 1, away: 0 }, JSON.stringify(r));
     });
     await step('Росток в новогоднем наряде, и снимает его', async () => {
       const r = await run(`if (!$('main', '.pane.start')) cmd('new'); await wait(2500); const w = velm.parts.main.win, pet = w.VelmPet, seen = (s) => { const e = $('main', '.pet ' + s); return !!e && w.getComputedStyle(e).display !== 'none' && e.getBoundingClientRect().width > 0; }, out = {};
@@ -309,6 +326,7 @@ const site = http.createServer((ask, reply) => {
       const text = await page('const c = document.querySelector("net-error-card"); return c?.shadowRoot ? [...c.shadowRoot.querySelectorAll("h1,h2,h3,p,li,button,moz-button,a")].map((e) => e.innerText || e.label || "").join(" ") : document.body.innerText'); assert.ok(/[а-яё]{4}/i.test(text), text.slice(0, 200)); assert.ok(!/firefox|mozilla/i.test(text), text.slice(0, 400));
       // It counts down, and opens the site by itself as soon as it answers.
       const seen = () => page('const b = document.querySelector(".velm-box"); return b ? [b.querySelector("h1").textContent, b.querySelector(".velm-sign b").textContent, getComputedStyle(document.querySelector("net-error-card")).display] : null');
+      assert.ok(await page('const s = document.querySelector(".velm-seat .rostok"), b = document.querySelector(".velm-seat .main"); return !!s && Math.abs(s.getBoundingClientRect().bottom - b.getBoundingClientRect().top) < 1'), 'Росток не на кнопке');
       const a = await seen(); assert.match(a[0], /^Ждём ответа от 127/); assert.ok(Number(a[1]) > 0 && Number(a[1]) <= 8, a[1]); assert.equal(a[2], 'none');
       let asked = 0; const late = http.createServer((q, s) => { asked++; s.setHeader('content-type', 'text/html'); s.end('<title>came</title><form method="post" action="http://127.0.0.1:9192/"><input name="a" value="1"></form>'); });
       await new Promise((done) => late.listen(9191, '127.0.0.1', done));

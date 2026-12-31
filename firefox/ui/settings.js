@@ -66,6 +66,8 @@ window.VelmSettings = (() => {
   }
   function draw() {
     title();
+    $('.sprout', root()).dataset.wear = state.petWear;
+    $('.only-pet', root()).hidden = !state.pet;
     const view = $('.view', root()), { sets } = state, open = state.popup === 'library' && !root().hidden;
     Object.assign(view.dataset, { layout: state.layout, narrow: state.side.narrow, mark: state.mark, live: state.liveOn, google: state.google, ai: state.ai, shield: state.shield, pet: state.pet });
     $('.v-field span', view).textContent = state.engine === 'google' ? 'Google' : 'DuckDuckGo';
@@ -74,7 +76,7 @@ window.VelmSettings = (() => {
     $('[data-preset=back]', root()).hidden = !sets.back;
     if (!open) { seen = null; wallAsked = false; return; }
     if (!wallAsked || seen?.wall !== state.wall) { wallAsked = true; send('viewWall'); }
-    const now = { dark: matchMedia('(prefers-color-scheme:dark)').matches, colours: state.accentLight + state.accentDark, layout: state.layout, narrow: state.side.narrow, shield: state.shield, live: state.liveOn, pet: state.pet, wall: state.wall, engine: state.engine, hints: state.hints, motion: state.motion, set: sets.on };
+    const now = { dark: matchMedia('(prefers-color-scheme:dark)').matches, colours: state.accentLight + state.accentDark, layout: state.layout, narrow: state.side.narrow, shield: state.shield, live: state.liveOn, pet: state.pet, wear: state.petWear, wall: state.wall, engine: state.engine, hints: state.hints, motion: state.motion, set: sets.on };
     if (seen && state.pet) {
       const other = Object.keys(now).filter((k) => now[k] !== seen[k]);
       if (other.length) react(other, now);
@@ -95,7 +97,6 @@ window.VelmSettings = (() => {
     if (is('pet')) go('all', [{ translate: '0 46px' }, { translate: '0 0' }], 520, spring());
     else if (is('dark') && now.dark) { // a yawn
       blink(1700, true);
-      go('mouth', [{ scale: '0 0' }, { scale: '1 1.15', offset: 0.35 }, { scale: '1 1', offset: 0.65 }, { scale: '0 0' }], 1700);
       go('all', [{ scale: '1 1' }, { scale: '.96 1.08', offset: 0.4 }, { scale: '1.02 .97', offset: 0.8 }, { scale: '1 1' }], 1700);
     } else if (is('dark')) { blink(420); hop(); }
     else if (is('shield') && now.shield) {
@@ -104,7 +105,7 @@ window.VelmSettings = (() => {
     } else if (is('shield')) { go('shield', [{ scale: '1', translate: '0 0', rotate: '0deg' }, { scale: '.9', translate: '6px 26px', rotate: '50deg' }], 520, 'ease-in'); look(1.5, 3); }
     else if (is('live') && now.live) go('all', [{ rotate: '0deg' }, { rotate: '-7deg' }, { rotate: '7deg' }, { rotate: '-7deg' }, { rotate: '7deg' }, { rotate: '0deg' }], 1300);
     else if (is('layout') || is('narrow')) look(now.layout === 'none' ? 0 : -3.4, now.layout === 'none' ? 3 : now.layout === 'top' ? -3 : 0);
-    else if (is('colours') || is('wall') || is('set')) hop();
+    else if (is('colours') || is('wall') || is('set') || is('wear')) hop();
     else blink(260);
   }
   // He has the colour of the big one.

@@ -128,7 +128,7 @@ Object.assign(velm, (() => {
     layout: ["velm.layout", ["side", "top", "none"]], language: ["velm.language", ["auto", "ru", "uk", "en", "de", "es", "fr", "pl"]], engine: ["velm.engine", ["google", "duckduckgo"]],
     accentLight: ["velm.accent.light", ACCENTS], accentDark: ["velm.accent.dark", ACCENTS],
     mark: ["velm.tabs.mark", ["icons", "dots"]], narrow: ["velm.side.narrow", YES],
-    motion: ["velm.motion", YES], pass: ["velm.pass", YES], pet: ["velm.pet", YES], shelfOn: ["velm.shelf", YES], live: ["velm.live", YES], google: ["velm.google", YES], ai: ["velm.ai", YES], hints: ["velm.hints", YES],
+    motion: ["velm.motion", YES], pass: ["velm.pass", YES], pet: ["velm.pet", YES], petWear: ["velm.pet.wear", ["season", "none", "glasses", "bow", "cap", "scarf"]], shelfOn: ["velm.shelf", YES], live: ["velm.live", YES], google: ["velm.google", YES], ai: ["velm.ai", YES], hints: ["velm.hints", YES],
     shield: ["privacy.trackingprotection.enabled", YES], dark: ["velm.dark", YES], renew: ["velm.update.auto", YES],
   };
   const THEME = "ui.systemUsesDarkTheme", PLACE = "browser.download.useDownloadDir", KEEP = "browser.startup.page"; // 3: the tabs of the last time, 1: a new tab
@@ -172,6 +172,7 @@ Object.assign(velm, (() => {
       if (value == "system") Services.prefs.clearUserPref(THEME);
       else Services.prefs.setIntPref(THEME, value == "dark" ? 1 : 0);
     } else if (key == "ask") Services.prefs.setBoolPref(PLACE, !value);
+    else if (key == "petAt") { if (Number.isInteger(value) && value >= 0 && value <= 100) Services.prefs.setIntPref("velm.pet.place", value); }
     else if (key == "keep") Services.prefs.setIntPref(KEEP, value ? 3 : 1);
     else if (SETTINGS[key]?.[1].includes(value)) {
       const [name, values] = SETTINGS[key];
@@ -667,7 +668,7 @@ Object.assign(velm, (() => {
   }
 
   // ---- downloads
-  const loads = { list: [], ids: new Map(), next: 1, fresh: false, last: null, loaded: false };
+  const loads = { list: [], ids: new Map(), next: 1, fresh: false, last: null, loaded: false, done: 0 };
   function entry(d) {
     if (!loads.ids.has(d)) loads.ids.set(d, loads.next++);
     const partial = d.canceled && d.hasPartialData;
@@ -687,6 +688,7 @@ Object.assign(velm, (() => {
       onDownloadAdded: (d) => { loads.list.unshift(d); was.set(d, d.stopped); if (loads.loaded) { loads.fresh = true; changed(); } },
       onDownloadChanged: (d) => {
         if (d.stopped && was.get(d) === false && (d.succeeded || d.error) && !d.canceled) {
+          if (d.succeeded) loads.done++;
           // It says what came, waits for a moment and goes; under the cursor it stays.
           const last = (loads.last = { d }), gone = () => { if (loads.last != last) return; if (parts.island.win?.document.querySelector("[data-kind=download]:hover")) return void setTimeout(gone, 1000); loads.last = null; changed(); };
           setTimeout(gone, d.succeeded ? 8000 : 20000);
@@ -1977,9 +1979,9 @@ Object.assign(velm, (() => {
       translate: translation(tab), phrase: phrase && { from: phrase.from, to: phrase.to, state: phrase.state, result: phrase.result },
       shield: get("shield"), spared: spared(), shieldReady: true, feedback: fixedPref("url") ? aboutHere() : "", shieldFailed: false, stopped: popup?.kind == "guard" ? (stopped = countStopped()) : stopped, site: popup?.kind == "guard" ? siteNow() : null, extensions: !!addons().length, addons: popup?.kind == "addons" ? addonsNow() : null,
       active: idOf(tab), panes: panesOf(tab).map(idOf), seam: seamNow(), choice: choosing() && all().filter((t) => canJoin(t) && !isStart(t)).sort((a, b) => b.lastAccessed - a.lastAccessed).map(idOf), canBack: gBrowser.canGoBack, canForward: gBrowser.canGoForward, popup: popup?.kind || null,
-      accentLight: secret ? "lavender" : get("accentLight"), accentDark: secret ? "lavender" : get("accentDark"), theme: theme(), engine: get("engine"), ask: !Services.prefs.getBoolPref(PLACE, true), keep: Services.prefs.getIntPref(KEEP, 3) == 3, folder, ownFolder: ownFolder(), hints: get("hints"), dark: get("dark"), motion: get("motion"), pass: get("pass"), pet: get("pet"), shelfOn: get("shelfOn"), passing: !!more(tab).passing, google: get("google"), ai: get("ai"), favourites: favourites(), quick: quick(), equal: equal(), deaf: popup?.kind == "equal" && equal().some(Boolean) && !!tab.soundPlaying && more(tab).equal === false, sets: { on: setNow(), back: !!before() }, wall: !!Services.prefs.getStringPref(WALL, ""),
+      accentLight: secret ? "lavender" : get("accentLight"), accentDark: secret ? "lavender" : get("accentDark"), theme: theme(), engine: get("engine"), ask: !Services.prefs.getBoolPref(PLACE, true), keep: Services.prefs.getIntPref(KEEP, 3) == 3, folder, ownFolder: ownFolder(), hints: get("hints"), dark: get("dark"), motion: get("motion"), pass: get("pass"), pet: get("pet"), petWear: get("petWear"), petAt: Services.prefs.getIntPref("velm.pet.place", -1), shelfOn: get("shelfOn"), passing: !!more(tab).passing, google: get("google"), ai: get("ai"), favourites: favourites(), quick: quick(), equal: equal(), deaf: popup?.kind == "equal" && equal().some(Boolean) && !!tab.soundPlaying && more(tab).equal === false, sets: { on: setNow(), back: !!before() }, wall: !!Services.prefs.getStringPref(WALL, ""),
       corner: cornerOn, ownApps: ownApps().length, field: isStart(tab) ? field : null, compact: isCompact(), islandKey, starred: starred.has(url), trust: trust(tab), marks: marks.slice(0, 8).map((m) => ({ url: m.url, title: m.title, color: colors.get(hostOf(m.url)) || null })),
-      downloads: { shown: loads.fresh, progress: progress() }, tabs: all().map(describe), groups: groupsNow(), shelf: secret ? 0 : VelmLater.version,
+      downloads: { shown: loads.fresh, done: loads.done, progress: progress() }, tabs: all().map(describe), groups: groupsNow(), shelf: secret ? 0 : VelmLater.version,
     };
     const text = JSON.stringify(state);
     for (const [name, it] of Object.entries(parts)) {
@@ -2225,7 +2227,7 @@ Object.assign(velm, (() => {
   // The words for the page of a site which did not open: it stands in another process and has none of its own.
   const WAIT = ["Ждём ответа от {name}", "Velm попробует ещё раз через {n} с и откроет сайт сам", "Пробуем ещё раз…", "Нет интернета", "Velm откроет сайт сам, как только связь появится", "Сайт {name} не отвечает", "Возможно, он сейчас не работает. Попробуйте позже.",
     "Сайт {name} не нашёлся", "Проверьте, нет ли в адресе ошибки", "Страница не открылась", "Попробовать сейчас", "Найти в {name}", "Подробности"];
-  const waiting = () => ({ words: Object.fromEntries(WAIT.map((w) => [w, say(w)])), engine: VelmAddress.ENGINES[get("engine")].name, search: VelmAddress.ENGINES[get("engine")].search });
+  const waiting = () => ({ words: Object.fromEntries(WAIT.map((w) => [w, say(w)])), engine: VelmAddress.ENGINES[get("engine")].name, search: VelmAddress.ENGINES[get("engine")].search, pet: get("pet") ? { ...parts.main.win?.VelmPet?.tone, moves: get("motion"), secret } : null });
 
   return { start, speak, commands, waiting, placeAt, listen, arrived, heard, dragFile, push };
 })());

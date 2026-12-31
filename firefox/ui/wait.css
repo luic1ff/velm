@@ -18,7 +18,7 @@
 .quiet .velm-sign{display:none}
 .velm-box h1{margin:0;font-size:24px;line-height:1.3;font-weight:600;letter-spacing:-.01em;overflow-wrap:anywhere;max-width:26em}
 .velm-box p{margin:0;max-width:46ch;color:var(--quiet);font-variant-numeric:tabular-nums}
-.velm-row{display:flex;flex-wrap:wrap;justify-content:center;gap:8px;margin-top:16px}
+.velm-row{display:flex;align-items:flex-end;flex-wrap:wrap;justify-content:center;gap:8px;margin-top:16px}
 .velm-box button{appearance:none;min-width:0;min-height:0;margin:0;height:40px;padding:0 18px;border:0;border-radius:12px;background:light-dark(rgba(14,29,37,.08),rgba(255,255,255,.1));color:inherit;font:500 14px/1 inherit;font-family:inherit;transition:scale .2s cubic-bezier(.2,.9,.3,1.2),background-color .15s}
 .velm-box button:hover{background:light-dark(rgba(14,29,37,.13),rgba(255,255,255,.16))}
 .velm-box button:active{scale:.97}
@@ -27,4 +27,22 @@
 .velm-box .main:hover{background:color-mix(in srgb,var(--accent) 88%,light-dark(#000,#fff))}
 .velm-box button:disabled{opacity:.55}
 .velm-box .velm-more{margin-top:10px;height:32px;padding:0 12px;background:none;color:var(--quiet);font-weight:400;font-size:13px}
-@media (prefers-reduced-motion:reduce){.velm-sign .way,.velm-box button{transition:none}}
+/* Rostok sits on the button and mends the wire. His colours are those of the window (pet.js). */
+.velm-seat{position:relative}
+.velm-seat.taken{margin-top:58px}
+.rostok{--hue:212;--k:.075;--up:0;--d:light-dark(oklch(calc(.54 + var(--up)) calc(var(--k)*.95) var(--hue)),oklch(calc(.59 + var(--up)) calc(var(--k)*.95) var(--hue)));position:absolute;left:50%;bottom:100%;width:108px;height:75px;margin-left:-54px;overflow:visible;clip-path:inset(-30px -30px 0);pointer-events:none;fill:#10242b;stroke-linecap:round;stroke-linejoin:round}
+.r-b{fill:light-dark(oklch(calc(.63 + var(--up)) var(--k) var(--hue)),oklch(calc(.71 + var(--up)*.6) var(--k) var(--hue)))}
+.r-l1{fill:light-dark(oklch(calc(.46 + var(--up)*.6) calc(var(--k)*.9) var(--hue)),oklch(.82 calc(var(--k)*.9) var(--hue)))}
+.r-l2{fill:light-dark(oklch(calc(.75 + var(--up)*.5) calc(var(--k)*.72) var(--hue)),oklch(.62 var(--k) var(--hue)))}
+.r-d{fill:var(--d)}.r-toy{fill:#e58f6d}.r-pin{fill:none;stroke:#8b949a;stroke-width:1.5}.r-socket{fill:#fffaf0;stroke:#b9674a;stroke-width:1.2}
+.r-wire{fill:none;stroke:light-dark(#33454e,#a9bac1);stroke-width:1.7}
+.r-glad,.r-spark,.r-bar{fill:none;stroke:#10242b;stroke-width:1.7}.r-spark{stroke:light-dark(#f0a52c,#ffd35c)}
+.r-glad,.r-spark,.r-shades,.secret .r-eyes{opacity:0}.secret .r-shades{opacity:1}
+.r-all{transform-origin:36px 52px}.r-eyes{transform-origin:36px 36px}.r-left,.r-right{transition:translate .22s cubic-bezier(.2,.9,.3,1.1)}
+.trying .r-left{animation:r-left 2.6s ease-in-out}.trying .r-right{animation:r-right 2.6s ease-in-out}.trying .r-all{animation:r-all 2.6s ease-in-out}.trying .r-eyes{animation:r-eyes 2.6s ease-in-out}
+.busy .r-left{translate:9.8px 0}.busy .r-right{translate:-9.8px 0}.busy .rostok:not(.secret) :is(.r-glad),.busy .r-spark{opacity:1}.busy .r-eyes{opacity:0}
+@keyframes r-left{0%,100%{translate:0 0}14%,18%{translate:7.4px .6px}26%{translate:-2px -.8px}40%{translate:0 0}54%,58%{translate:7.8px -.6px}66%{translate:-2.4px .6px}82%{translate:0 0}}
+@keyframes r-right{0%,100%{translate:0 0}14%,18%{translate:-7.4px -.6px}26%{translate:2px .8px}40%{translate:0 0}54%,58%{translate:-7.8px .6px}66%{translate:2.4px -.6px}82%{translate:0 0}}
+@keyframes r-all{0%,20%,100%{rotate:0deg}28%{rotate:-3deg}42%,58%{rotate:0deg}68%{rotate:3deg}84%{rotate:0deg}}
+@keyframes r-eyes{0%,100%{translate:0 0;scale:1 1}8%,72%{translate:0 1.6px;scale:1 1}80%{translate:0 1.6px;scale:1 .12}88%{translate:0 -.6px;scale:1 1}}
+@media (prefers-reduced-motion:reduce){.velm-sign .way,.velm-box button,.r-left,.r-right{transition:none}.trying *{animation:none!important}}
