@@ -1650,13 +1650,16 @@ const colorOf = (t) => [t.color, t.theme].find(vivid) || null;
 
 // Hue and saturation. "auto" follows the site.
 const ACCENTS = { mint: [156, 0.4], sea: [192, 0.42], sky: [214, 0.55], lavender: [262, 0.46], rose: [342, 0.5], peach: [20, 0.55], sand: [42, 0.48], graphite: [210, 0.05] };
+const accentOf = (name) => (/^h\d+$/.test(name) ? [+name.slice(1), 0.5] : ACCENTS[name]); // "h188": any hue, from the strip in the settings
+// The second colour of the gradient: a neighbour on the circle. From orange and yellow it goes back to the red, forward would be a muddy green.
+const pairOf = (h) => { const at = (h % 360 + 360) % 360; return h + (at > 8 && at < 75 ? -38 : 48); };
 const darkMedia = matchMedia('(prefers-color-scheme:dark)');
 darkMedia.addEventListener('change', () => { if (state) tint(colorOf(state.tabs.find((t) => t.id === state.active) || {})); });
 
 let hue = 192;
 
 function tint(hex) {
-  const own = ACCENTS[darkMedia.matches ? state.accentDark : state.accentLight];
+  const own = accentOf(darkMedia.matches ? state.accentDark : state.accentLight);
   document.documentElement.classList.toggle('own', !!own);
   const [h, s] = own || (hex ? rgbToHsl(hex) : [192, 0.3]);
   hue += ((Math.round(h) - hue) % 360 + 540) % 360 - 180; // the short way round the circle
@@ -1664,9 +1667,8 @@ function tint(hex) {
   if (part === 'main') window.VelmPet.color(h, s);
   else if (part === 'overlay') window.VelmSettings.colour(h, s);
   document.documentElement.style.setProperty('--s', Math.round(Math.min(s, 0.55) * 100) + '%');
-  const second = ACCENTS[state?.mix]; // the glass flows into it
-  document.documentElement.classList.toggle('mixed', !!second);
-  if (second) { document.documentElement.style.setProperty('--h2', second[0]); document.documentElement.style.setProperty('--s2', second[1] * 100 + '%'); }
+  document.documentElement.classList.toggle('mixed', !!own);
+  document.documentElement.style.setProperty('--h2', pairOf(hue));
   if (part === 'main') send('tint', { h: hue, s: Math.round(Math.min(s, 0.55) * 100) + '%', own: !!own });
 }
 

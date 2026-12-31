@@ -329,9 +329,6 @@ Velm скопирует сохранённый пароль|Velm скопіює 
 Конец|Кінець|End|Ende|Fin|Fin|Koniec|Sfârșit
 Раньше|Раніше|Earlier|Früher|Antes|Plus tôt|Wcześniej|Mai devreme
 Позже|Пізніше|Later|Später|Después|Plus tard|Później|Mai târziu
-Второй цвет|Другий колір|Second colour|Zweite Farbe|Segundo color|Seconde couleur|Drugi kolor|A doua culoare
-Окно переливается из одного цвета в другой|Вікно переливається з одного кольору в інший|The window flows from one colour into the other|Das Fenster geht von einer Farbe in die andere über|La ventana pasa de un color al otro|La fenêtre passe d’une couleur à l’autre|Okno przechodzi z jednego koloru w drugi|Fereastra trece lin de la o culoare la alta
-Без второго цвета|Без другого кольору|No second colour|Keine zweite Farbe|Sin segundo color|Sans seconde couleur|Bez drugiego koloru|Fără a doua culoare
 Нажмите на строку, а затем новое сочетание клавиш.|Натисніть на рядок, а потім нове сполучення клавіш.|Press a line, then the new keys.|Klicken Sie auf eine Zeile und drücken Sie dann die neuen Tasten.|Pulsa una línea y luego las teclas nuevas.|Cliquez sur une ligne, puis appuyez sur les nouvelles touches.|Kliknij wiersz, a potem naciśnij nowy skrót.|Apăsați pe un rând, apoi noua combinație de taste.
 Вернуть обычные клавиши|Повернути звичайні клавіші|Restore the usual keys|Übliche Tasten wiederherstellen|Restaurar las teclas habituales|Rétablir les touches habituelles|Przywróć zwykłe klawisze|Restabilește tastele obișnuite
 Вернуть {name}|Повернути {name}|Back to {name}|Zurück zu {name}|Volver a {name}|Revenir à {name}|Wróć do {name}|Revino la {name}
@@ -467,6 +464,8 @@ Velm скопирует номер карты|Velm скопіює номер к�
 Ниже 30 % вкладки засыпают раньше, Росток спит|Нижче 30 % вкладки засинають раніше, Паросток спить|Below 30% tabs fall asleep sooner and the sprout sleeps|Unter 30 % schlafen Tabs früher ein, der Keimling schläft|Por debajo del 30 % las pestañas se duermen antes y el brote duerme|Sous 30 %, les onglets s’endorment plus tôt et la petite pousse dort|Poniżej 30% karty zasypiają wcześniej, a kiełek śpi|Sub 30 % filele adorm mai devreme, iar Rostok doarme
 Закрепить рядом с «Приложениями»|Закріпити поруч із «Застосунками»|Pin next to “Apps”|Neben „Apps“ anheften|Fijar junto a «Aplicaciones»|Épingler à côté de « Applications »|Przypnij obok „Aplikacji”|Fixează lângă „Aplicații”
 Закрепить можно не больше трёх|Закріпити можна не більше трьох|You can pin up to three|Höchstens drei lassen sich anheften|Se pueden fijar hasta tres|Trois au maximum|Można przypiąć najwyżej trzy|Se pot fixa cel mult trei
+Потяните точку|Потягніть точку|Drag the dot|Punkt ziehen|Arrastra el punto|Glissez le point|Przeciągnij punkt|Trage punctul
+Любой цвет|Будь-який колір|Any colour|Beliebige Farbe|Cualquier color|N’importe quelle couleur|Dowolny kolor|Orice culoare
 `.trim().split("\n")) {
   const row = line.split("|");
   VelmLang.words.set(row[0], row);

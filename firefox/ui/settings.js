@@ -61,9 +61,20 @@ window.VelmSettings = (() => {
   function start(find) {
     for (const b of root().querySelectorAll('[data-chapter]')) b.onclick = () => { find.value = ''; show(b.dataset.chapter); };
     for (const b of root().querySelectorAll('[data-preset]')) b.onclick = () => send('preset', b.dataset.preset);
+    for (const strip of root().querySelectorAll('[data-hue]')) {
+      let asked = 0; // the window follows the point, but not more often than it is drawn
+      strip.oninput = () => { point(strip, strip.value, .55); asked ||= requestAnimationFrame(() => { asked = 0; send('set', { key: strip.dataset.hue, value: 'h' + strip.value }); }); };
+    }
     window.velm.on('view', paper);
     lines().addEventListener('scroll', rolled, { passive: true });
     for (const name of ['wheel', 'pointerdown', 'keydown']) lines().addEventListener(name, () => { goal = ''; }, { passive: true });
+  }
+
+  const point = (strip, h, s) => strip.style.setProperty('--now', `hsl(${h} ${Math.round(s * 100)}% 62%)`);
+  // The point stands at the colour the window has now, a ready one or that of the site too. In the hand it is led by the hand.
+  function strips(h, s) {
+    h = (Math.round(h) % 360 + 360) % 360;
+    for (const strip of root().querySelectorAll('[data-hue]')) if (!strip.matches(':active')) { strip.value = h; point(strip, h, Math.min(s, .55)); }
   }
 
   // ---- the small window
@@ -123,7 +134,7 @@ window.VelmSettings = (() => {
     else blink(260);
   }
   // He has the colour of the big one.
-  function colour(h, s) {
+  function colour(h, s) { strips(h, s);
     const pet = $('.sprout', root()), { hue, k, up, shade } = window.VelmPet.shadeOf(h, s);
     pet.dataset.shade = shade;
     for (const [name, value] of [['--hue', hue.toFixed(1)], ['--k', k.toFixed(4)], ['--up', up.toFixed(3)]]) pet.style.setProperty(name, value);

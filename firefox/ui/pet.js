@@ -229,7 +229,17 @@
 
   // ---- scenes. A new one breaks off the one before; the springs carry over, so nothing jumps.
   // `air`: a flight, which brings him home itself. Any other scene which finds him away from his place brings him there first: else he stays hanging where the flight was broken off.
-  let flying = false;
+  let flying = false, late = false;
+  // Asked to hide while he is on his way (a search was opened): the way comes first. Home, he hides if the search is still there.
+  const away = () => held?.on || flying || P.y.x > 24 || P.y.x < -8;
+  function arrived() {
+    flying = false;
+    if (!late) return false;
+    late = false;
+    ducked = true;
+    hide();
+    return true;
+  }
   async function land(wait) {
     const x = spot(), dx = Math.abs(P.px.x - x), y = P.y.x;
     if (dx < 2 && Math.abs(y) < 24) return;
@@ -248,13 +258,14 @@
     drive = null;
     for (const k of ['wing', 'file', 'leaf', 'rope', 'dizzy', 'ball', 'splat']) if (P[k].to) go({ [k]: 0 }); // these belong to the scene before
     const wait = (ms) => new Promise((ok, no) => setTimeout(() => (me === scene && root.isConnected ? ok() : no(STOP)), ms));
-    try { if (lost) { await land(wait); flying = false; } await run(wait); } catch (e) { if (e !== STOP) throw e; return; }
+    try { if (lost) { await land(wait); if (arrived()) return; } await run(wait); } catch (e) { if (e !== STOP) throw e; return; }
     if (me !== scene) return;
-    playing = flying = false;
-    later();
+    playing = false;
+    if (!arrived()) later();
   }
   // Without animations he simply is where he should be.
   function settle() {
+    if (late) { late = false; ducked = true; }
     scene++;
     playing = below = flying = false;
     clearTimeout(timer);
@@ -659,11 +670,11 @@
         const vx = await VISIT.fly(wait, it.speed * most * 1000, it.up * most * 1000 / 1.5);
         keep(); // he comes down where he flew to
         await (P.y.x > 24 ? VISIT.float(wait, vx) : P.y.x < 0 ? VISIT.climb(wait) : go({ px: spot(), y: 0, rot: 0, la: 0, lb: 0, oh: 0 }));
-        await wait(300); flying = false; await after(wait);
+        await wait(300); if (!arrived()) await after(wait);
       }, true, true);
     }
-    if (P.y.x > 24) return act(async (wait) => { await VISIT.float(wait); await wait(260); flying = false; await after(wait); }, true, true);
-    if (P.y.x < -8) return act(async (wait) => { await VISIT.climb(wait); await wait(260); flying = false; await after(wait); }, true, true);
+    if (P.y.x > 24) return act(async (wait) => { await VISIT.float(wait); await wait(260); if (!arrived()) await after(wait); }, true, true);
+    if (P.y.x < -8) return act(async (wait) => { await VISIT.climb(wait); await wait(260); if (!arrived()) await after(wait); }, true, true);
     P.px.v = it.speed * 500;
     act(async (wait) => { go({ px: spot(), y: 0, rot: 0, oh: 0, la: 0, lb: 0, ax: 17, ay: 42, bx: 55, by: 42 }); await wait(190); kick({ sq: -2.4, la: -140, lb: 140 }); await wait(420); if (it.dizzy) return VISIT.dizzy(wait); blink(); await wait(250); pose(); await wait(300); }, true, true);
   }
@@ -804,11 +815,13 @@
       if (loud) before = mood === 'sleep' ? 'sit' : mood;
       if (loud || mood === 'music') change(loud ? 'music' : before);
     }
-    if (ducked !== asking) {
+    if (!asking) late = false;
+    if (asking && !ducked && away()) late = true;
+    else if (ducked !== asking) {
       ducked = asking;
       moved = Date.now();
       if (asking) hide(); else rise(!!state.tabs.find((t) => t.id === state.active)?.loading);
-    } else if (came && seen() && !held && Math.abs(P.y.x) < 1 && mood !== 'sleep') act(VISIT.file, true);
+    } else if (came && seen() && !late && !held && Math.abs(P.y.x) < 1 && mood !== 'sleep') act(VISIT.file, true);
     else if (shut && !covered) later();
   }
 

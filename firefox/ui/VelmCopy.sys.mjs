@@ -14,7 +14,7 @@ ChromeUtils.defineESModuleGetters(lazy, {
 const ON = "velm.copy.on", AT = "velm.copy.at", LOCK = "velm.copy.lock", DIR = "velm.copy.dir"; // the last one is only for the checks
 const WEEK = 7 * 864e5, OURS = /^Velm \d{4}-\d\d-\d\d\.json$/, MOST = 60e6, ROUNDS = 600000;
 // Nothing else is taken from a file: it may have come from someone else.
-const KEPT = ["accent.dark", "accent.light", "accent.mix", "ai", "apps", "dark", "engine", "engine.own", "equal", "favourites", "google", "hints", "keys", "language", "layout", "live", "motion", "pass", "pet", "pet.wear", "pins", "quick", "saver", "shelf", "side.narrow", "side.width", "size", "snap.key", "tabs.mark", "theme.from", "theme.time", "theme.to", "translate.always", "update.auto"].map((n) => "velm." + n);
+const KEPT = ["accent.dark", "accent.light", "ai", "apps", "dark", "engine", "engine.own", "equal", "favourites", "google", "hints", "keys", "language", "layout", "live", "motion", "pass", "pet", "pet.wear", "pins", "quick", "saver", "shelf", "side.narrow", "side.width", "size", "snap.key", "tabs.mark", "theme.from", "theme.time", "theme.to", "translate.always", "update.auto"].map((n) => "velm." + n);
 
 const P = Services.prefs, code = new TextEncoder(), read = new TextDecoder();
 const pack = (bytes) => { let s = ""; bytes = new Uint8Array(bytes); for (let i = 0; i < bytes.length; i += 32768) s += String.fromCharCode(...bytes.subarray(i, i + 32768)); return btoa(s); };

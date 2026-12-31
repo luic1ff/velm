@@ -172,6 +172,18 @@ const site = http.createServer((ask, reply) => {
       Object.assign(r, await call(`const out = {}, [x, y] = mid(); m('mousedown', x, y, 1); for (let i = 0; i < 60; i++) { m('mousemove', x + Math.sin(i * .75) * 45, y - 20, 1); await wait(12); } await wait(120); m('mouseup', x, y - 20); await wait(1200); out.dizzy = pet.at('dizzy') > .8; await wait(3000); out.sober = pet.at('dizzy') < .05; Services.prefs.setIntPref('velm.pet.place', ${was}); velm.push(); await wait(700); pet.dress(null); return out`));
       assert.deepEqual(r, { floats: true, caught: true, folded: true, rope: true, unhooked: true, whole: true, flies: true, alone: true, arrived: true, lands: true, dizzy: true, sober: true }, JSON.stringify(r));
     });
+    await step('Росток в пути: поиск его не дёргает, прячется уже дома', async () => {
+      const help = `const w = velm.parts.main.win, pet = w.VelmPet, f = velm.parts.main.el.getBoundingClientRect(), mid = () => { const b = $('main', '.pet .pet-b').getBoundingClientRect(); return [f.x + b.x + b.width / 2, f.y + b.y + b.height / 2]; }, m = (t, x, y, on = 0) => window.synthesizeMouseEvent(t, x, y, { button: 0, buttons: on, clickCount: t === 'mousemove' ? 0 : 1, inputSource: 1 }, { ignoreRootScrollFrame: true }),
+        drop = async (dx, dy) => { const [x, y] = mid(); m('mousemove', x, y); m('mousedown', x, y, 1); for (let i = 1; i <= 15; i++) { m('mousemove', x + dx * i / 15, y + dy * i / 15, 1); await wait(12); } await wait(130); m('mouseup', x + dx, y + dy); },
+        // the biggest step between two looks, while the search is opened and until he is home
+        way = async (stop) => { let y = pet.at('y'), x = pet.at('px'), t = w.performance.now(), top = 0, early = false; const end = t + 9000; while (w.performance.now() < end) { await new Promise((d) => w.requestAnimationFrame(d)); const n = w.performance.now(), ny = pet.at('y'), nx = pet.at('px'); top = Math.max(top, Math.hypot(ny - y, nx - x) / Math.max(8, n - t)); if (pet.ducked && Math.abs(ny) > 8) early = true; y = ny; x = nx; t = n; if (stop()) break; } return { calm: top < 1.6, early, top }; };`, call = (code) => run(help + code), r = {};
+      const was = await call(`if (!$('main', '.pane.start')) cmd('new'); await wait(2600); pet.dress(false); pet.change('sit'); await wait(1000); return Services.prefs.getIntPref('velm.pet.place', -1)`);
+      for (const [name, dx, dy] of [['сверху', -160, -230], ['снизу', -120, 170]]) r[name] = await call(`await drop(${dx}, ${dy}); await wait(700); const from = Math.abs(pet.at('y')); cmd('popup', 'palette'); const it = await way(() => pet.ducked); await wait(700); const out = [from > 24, it.calm || it.top, it.early, pet.ducked, Math.abs(pet.at('duck') - .32) < .08, velm.popup?.kind]; cmd('closePopup'); await wait(1300); return [...out, pet.ducked, Math.abs(pet.at('duck')) < .05]`);
+      // closed again before he is home: he does not hide at all
+      r['закрыт'] = await call(`await drop(-160, -230); await wait(500); cmd('popup', 'palette'); await wait(500); cmd('closePopup'); let hid = false; const it = await way(() => (hid ||= pet.ducked, pet.at('y') === 0)); await wait(900); Services.prefs.setIntPref('velm.pet.place', ${was}); velm.push(); await wait(500); pet.dress(null); return [it.calm || it.top, hid || pet.ducked, Math.abs(pet.at('duck')) < .05]`);
+      const home = [true, true, false, true, true, 'palette', false, true];
+      assert.deepEqual(r, { 'сверху': home, 'снизу': home, 'закрыт': [true, false, true] }, JSON.stringify(r));
+    });
     await step('Росток: снежок, прятки, салют в новый год, ничего не остаётся', async () => {
       const help = `const w = velm.parts.main.win, pet = w.VelmPet, out = {}, q = (s) => $('main', '.pet ' + s);`, r = {};
       Object.assign(r, await run(`${help} if (!$('main', '.pane.start')) cmd('new'); await wait(2600); pet.change('sit'); await wait(900); pet.act('snowball'); await wait(1100); out.ball = pet.at('ball') > .9; await wait(1400); out.splat = pet.at('splat') > .9; await wait(2600); out.melted = pet.at('splat') === 0; return out`));
@@ -448,6 +460,17 @@ const site = http.createServer((ask, reply) => {
         for (const [act, ms] of [['snow', 900], ['cheer', 1300]]) { p.change('sit'); await wait(1200); p.act(act); await wait(ms); const had = left(), r = $('main', '.pet .pet-b').getBoundingClientRect(), f = velm.parts.main.el.getBoundingClientRect(), x = f.x + r.x + r.width / 2, y = f.y + r.y + r.height / 2; M('mousemove', x, y); await wait(30); M('mousedown', x, y, 1); for (let i = 1; i <= 6; i++) { M('mousemove', x - i * 10, y - i * 18, 1); await wait(12); } M('mouseup', x - 60, y - 110); await wait(550); out.push([had[0] + had[1] > 0, left().every((n) => !n) || left().join()]); await until(() => p.at('y') === 0, 'дома', 12000); await wait(500); }
         p.dress(false); out.push(Math.abs(p.at('y')) < 1); return out`);
       assert.deepEqual(r, [[true, true], [true, true], true], JSON.stringify(r));
+    });
+    await step('любой цвет: полоска с точкой, градиент подбирается сам', async () => {
+      const r = await run(`const out = {}, o = (s) => $('overlay', s), W = velm.parts.overlay.win, main = part('main').documentElement;
+        cmd('set', { key: 'theme', value: 'light' }); cmd('set', { key: 'accentLight', value: 'peach' }); cmd('popup', 'library:settings/look'); await until(() => o('.only-light .hue')?.offsetWidth); await wait(700); const strip = o('.only-light .hue');
+        out.ready = [strip.value, main.classList.contains('mixed'), main.style.getPropertyValue('--h2')].join(); out.dark = !o('.hues.only-dark').offsetWidth;
+        const b = strip.getBoundingClientRect(), f = velm.parts.overlay.el.getBoundingClientRect(), y = f.y + b.y + b.height / 2, at = (k) => f.x + b.x + b.width * k, M = (t, x, down) => window.synthesizeMouseEvent(t, x, y, { button: 0, buttons: down, clickCount: t === 'mousemove' ? 0 : 1, pressure: 0, inputSource: 1 }, { ignoreRootScrollFrame: true });
+        M('mousemove', at(.055), 0); M('mousedown', at(.055), 1); for (let k = .1; k <= .7; k += .05) { M('mousemove', at(k), 1); await wait(20); } M('mouseup', at(.7), 0); await wait(700);
+        const h = +strip.value; out.moved = h > 235 && h < 268; out.kept = Services.prefs.getStringPref('velm.accent.light') === 'h' + h; out.window = Math.round(((+main.style.getPropertyValue('--h') % 360) + 360) % 360) === h; out.pair = Math.round(+main.style.getPropertyValue('--h2') - +main.style.getPropertyValue('--h'));
+        out.none = !o('.only-light .swatches [aria-checked=true]'); cmd('set', { key: 'accentLight', value: 'h360' }); cmd('set', { key: 'accentLight', value: 'x' }); await wait(200); out.safe = Services.prefs.getStringPref('velm.accent.light') === 'h' + h;
+        o('.only-light .sw-auto').click(); await wait(500); out.site = !main.classList.contains('mixed'); cmd('closePopup'); await wait(400); return out`);
+      assert.deepEqual(r, { ready: '20,true,-18', dark: true, moved: true, kept: true, window: true, pair: 48, none: true, safe: true, site: true }, JSON.stringify(r));
     });
     await step('после закладок и истории остальные карточки живы', async () => {
       await open(home + '/one');

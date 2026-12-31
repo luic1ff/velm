@@ -10,7 +10,7 @@ file, You can obtain one at http://mozilla.org/MPL/2.0/. */
 @property --h{syntax:"<number>";inherits:true;initial-value:192}
 @property --s{syntax:"<percentage>";inherits:true;initial-value:30%}
 @property --l{syntax:"<percentage>";inherits:true;initial-value:85%}
-.in-main,.in-island{transition:--h .5s ease,--s .5s ease,--l .35s ease}
+.in-main,.in-island{transition:--h .5s ease,--h2 .5s ease,--s .5s ease,--l .35s ease}
 :root{
   color-scheme:light dark;
   --spring:linear(0,0.00743,0.02817,0.06,0.10087,0.14889,0.20233,0.25965,0.31945,0.38052,0.44178,0.50232,0.56137,0.61828,0.67255,0.72375,0.7716,0.81588,0.85647,0.8933,0.92638,0.95577,0.98158,1.00395,1.02304,1.03906,1.05221,1.06271,1.0708,1.0767,1.08064,1.08284,1.08353,1.08291,1.08118,1.07852,1.07511,1.0711,1.06663,1.06175,1.05621,1.05026,1.04413,1.03803,1.03215,1.02662,1.02155,1.01701,1.01304,1.00965,1.00684,1.00456,1.00279,1.00146,1.00052,0.99991,0.99955,0.9994,0.99939,0.99948,0.99961,0.99976,0.99988,0.99997,1);
@@ -27,10 +27,10 @@ file, You can obtain one at http://mozilla.org/MPL/2.0/. */
   --warm:rgba(196,132,84,.16);--cool:rgba(40,110,132,.3);--glass:.6;--shade:rgba(0,0,0,.55);--rim:rgba(0,0,0,.4);--pick:rgba(255,255,255,.15);--lift:inset 0 0 0 1px rgba(255,255,255,.17)
 }
 .dot{--shown:oklch(from var(--dot) max(l,.68) c h)}}
-/* Two colours: the second one comes from the far corner. */
-@property --h2{syntax:"<number>";inherits:true;initial-value:192}
-.mixed .glass{background-image:linear-gradient(150deg,transparent 18%,hsla(var(--h2),calc(var(--s2)*1.15),calc(var(--l) - 5%),.94) 92%),radial-gradient(60% 75% at 96% 0,var(--warm),transparent)}
-@media (prefers-color-scheme:dark){.mixed .glass{background-image:linear-gradient(150deg,transparent 18%,hsla(var(--h2),calc(var(--s2)*.62),calc(var(--l) + 10%),.94) 92%),radial-gradient(60% 75% at 96% 0,var(--warm),transparent)}}
+/* A colour of one's own flows into its neighbour, which Velm picks itself (pairOf in ui.js): each has its corner. */
+@property --h2{syntax:"<number>";inherits:true;initial-value:240}
+.mixed .glass{background-image:linear-gradient(120deg,hsla(var(--h),calc(var(--s)*1.45),calc(var(--l) - 6%),.94) 4%,hsla(var(--h2),calc(var(--s)*1.4),calc(var(--l) - 6%),.94) 96%)}
+@media (prefers-color-scheme:dark){.mixed .glass{background-image:linear-gradient(120deg,hsla(var(--h),calc(var(--s)*.72),calc(var(--l) + 9%),.94) 4%,hsla(var(--h2),calc(var(--s)*.72),calc(var(--l) + 9%),.94) 96%)}}
 /* A colour of one's own: the whole glass is made of it. "Under the site" keeps the usual dawn. */
 .own{--warm:hsla(calc(var(--h) + 16),calc(var(--s) * 1.5),86%,.6);--cool:hsla(calc(var(--h) - 14),var(--s),50%,.32)}
 @media (prefers-color-scheme:dark){.own{--l:14%;--gs:calc(var(--s) * .5);--warm:hsla(calc(var(--h) + 16),calc(var(--s) * .7),55%,.15);--cool:hsla(calc(var(--h) - 8),calc(var(--s) * .75),42%,.28)}}
@@ -1095,6 +1095,12 @@ body.layout-none:not(.at-field) #results button{border-radius:14px}
 .outfits button[aria-checked=true]{background:var(--pick);box-shadow:var(--lift)}
 .outfits svg{width:18px;height:18px}.outfits .thing{width:28px;height:24px;fill:none;stroke:none;--toy:#e58f6d;--bind:#b9674a;--rim:var(--ink);--rim-w:2.4}
 .swatches{display:flex;gap:4px;margin-right:-4px}
+/* Any colour: a strip with a point, under the ready ones. */
+.line.hues{flex-wrap:wrap;row-gap:4px;padding-bottom:12px}.hues>span{flex:1;min-width:0}
+.hue{appearance:none;flex:none;width:100%;height:28px;margin:0;background:none;cursor:pointer;border-radius:14px}
+.hue::-moz-range-track{height:18px;border-radius:9px;background:linear-gradient(90deg in hsl longer hue,hsl(0 55% 62%),hsl(359 55% 62%));box-shadow:inset 0 0 0 .5px rgba(0,0,0,.18)}
+.hue::-moz-range-thumb{box-sizing:border-box;width:26px;height:26px;border-radius:50%;background:var(--now,#fff);border:3px solid #fff;box-shadow:0 1px 5px rgba(0,0,0,.35);transition:scale .3s var(--spring)}
+.hue:hover::-moz-range-thumb{scale:1.08}.hue:active::-moz-range-thumb{scale:1.16}
 .swatches button{width:32px;height:32px;padding:5px;border-radius:50%;border:2px solid transparent;background-clip:content-box!important}
 .swatches button::before{content:"";display:block;width:100%;height:100%;border-radius:50%;background:hsl(var(--sw) 72%);box-shadow:inset 0 0 0 .5px rgba(0,0,0,.18)}
 .swatches button{transition:scale .4s var(--spring),border-color .2s}
