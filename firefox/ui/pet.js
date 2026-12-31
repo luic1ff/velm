@@ -218,27 +218,39 @@
   const splash = (n) => { for (let i = 0; i < n; i++) bit('drop', P.swing.x + (way > 0 ? -14 : 86) + (i - n / 2) * 1.5, 64, (i - (n - 1) / 2) * 5, 2, 520); };
 
   // ---- scenes. A new one breaks off the one before; the springs carry over, so nothing jumps.
-  async function act(run, fast = false) {
-    const me = ++scene;
+  // `air`: a flight, which brings him home itself. Any other scene which finds him away from his place brings him there first: else he stays hanging where the flight was broken off.
+  let flying = false;
+  async function land(wait) {
+    const x = spot(), dx = Math.abs(P.px.x - x), y = P.y.x;
+    if (dx < 2 && Math.abs(y) < 24) return;
+    if (y < -8) await VISIT.climb(wait);
+    else if (y > 24 || dx > 160) await VISIT.float(wait);
+    else { go({ px: x, y: 0, rot: 0 }); return wait(350); }
+    below = false;
+    await wait(260);
+  }
+  async function act(run, fast = false, air = false) {
+    const me = ++scene, lost = !air && (flying || Math.abs(P.px.to - spot()) > 2);
+    flying = air || lost;
     playing = true;
     swift = fast;
     clearTimeout(timer);
     drive = null;
     for (const k of ['wing', 'file', 'leaf', 'rope', 'dizzy', 'ball', 'splat']) if (P[k].to) go({ [k]: 0 }); // these belong to the scene before
     const wait = (ms) => new Promise((ok, no) => setTimeout(() => (me === scene && root.isConnected ? ok() : no(STOP)), ms));
-    try { await run(wait); } catch (e) { if (e !== STOP) throw e; return; }
+    try { if (lost) { await land(wait); flying = false; } await run(wait); } catch (e) { if (e !== STOP) throw e; return; }
     if (me !== scene) return;
-    playing = false;
+    playing = flying = false;
     later();
   }
   // Without animations he simply is where he should be.
   function settle() {
     scene++;
-    playing = below = false;
+    playing = below = flying = false;
     clearTimeout(timer);
     drive = null;
     if (mood === 'fish') aim();
-    set({ ...HOME, ...stand(), night: +(mood === 'sleep' && isNight()), duck: ducked ? PEEK : 0 });
+    set({ ...HOME, ...stand(), px: spot(), night: +(mood === 'sleep' && isNight()), duck: ducked ? PEEK : 0 });
     later();
   }
   const any = (list, not) => { const rest = list.filter((x) => x !== not); return rest[Math.floor(Math.random() * rest.length)] || list[0]; };
@@ -534,8 +546,10 @@
   }
   function hide() {
     if (mood === 'sleep') mood = 'sit';
-    if (held) { held = null; root.classList.remove('held'); go({ px: spot() }); }
+    if (held) { held = null; root.classList.remove('held'); }
+    flying = below = false;
     if (still.matches) return settle();
+    go({ px: spot() });
     act(async (wait) => { go({ ...HOME, sq: -.05, duck: PEEK }); await wait(300); go({ sq: 0 }); }, true);
   }
   function rise(glad) {
@@ -575,6 +589,7 @@
   }
   function lift() {
     held.on = playing = swift = true;
+    flying = false;
     scene++;
     clearTimeout(timer);
     drive = null;
@@ -630,18 +645,19 @@
         const vx = await VISIT.fly(wait, it.speed * most * 1000, it.up * most * 1000 / 1.5);
         keep(); // he comes down where he flew to
         await (P.y.x > 24 ? VISIT.float(wait, vx) : P.y.x < 0 ? VISIT.climb(wait) : go({ px: spot(), y: 0, rot: 0, la: 0, lb: 0, oh: 0 }));
-        await wait(300); await after(wait);
-      }, true);
+        await wait(300); flying = false; await after(wait);
+      }, true, true);
     }
-    if (P.y.x > 24) return act(async (wait) => { await VISIT.float(wait); await wait(260); await after(wait); }, true);
-    if (P.y.x < -8) return act(async (wait) => { await VISIT.climb(wait); await wait(260); await after(wait); }, true);
+    if (P.y.x > 24) return act(async (wait) => { await VISIT.float(wait); await wait(260); flying = false; await after(wait); }, true, true);
+    if (P.y.x < -8) return act(async (wait) => { await VISIT.climb(wait); await wait(260); flying = false; await after(wait); }, true, true);
     P.px.v = it.speed * 500;
-    act(async (wait) => { go({ px: spot(), y: 0, rot: 0, oh: 0, la: 0, lb: 0, ax: 17, ay: 42, bx: 55, by: 42 }); await wait(190); kick({ sq: -2.4, la: -140, lb: 140 }); await wait(420); if (it.dizzy) return VISIT.dizzy(wait); blink(); await wait(250); pose(); await wait(300); }, true);
+    act(async (wait) => { go({ px: spot(), y: 0, rot: 0, oh: 0, la: 0, lb: 0, ax: 17, ay: 42, bx: 55, by: 42 }); await wait(190); kick({ sq: -2.4, la: -140, lb: 140 }); await wait(420); if (it.dizzy) return VISIT.dizzy(wait); blink(); await wait(250); pose(); await wait(300); }, true, true);
   }
   let pats = 0, patted = 0, strokes = 0, stroked = 0, back = 0;
   function pat() {
     if (ducked || still.matches || Date.now() - dropped < 300) return;
     if (mood === 'sleep') return change('sit');
+    if (flying) return bit('heart', 55, 18, 4, -13); // glad, but he flies on
     pats = Date.now() - patted < 1100 ? pats + 1 : 1;
     patted = Date.now();
     if (pats === 4) {
@@ -662,6 +678,7 @@
     stroked = now;
     if (strokes < 130) return;
     strokes = -400;
+    if (flying) return bit('heart', 52, 18, 5, -13);
     act(async (wait) => { go({ joy: 1, sq: -.05, la: -20, lb: 20, rot: side }); bit('heart', 52, 18, 5, -13); await wait(1300); pose(); });
   }
   document.addEventListener('mousemove', (event) => {

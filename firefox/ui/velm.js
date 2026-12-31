@@ -1999,6 +1999,12 @@ Object.assign(velm, (() => {
     const f = parts.island.el.getBoundingClientRect(), r = el.getBoundingClientRect();
     return cursor.x >= f.x + r.x - 6 && cursor.x <= f.x + r.right + 6 && cursor.y >= f.y + r.y - 6 && (!islandAt.up && !islandAt.lift || cursor.y <= f.y + r.bottom + 6);
   }
+  // Open it stays until the mouse is well away from it (the author's choice): a hand which slips off by a little loses nothing.
+  const AWAY = 90;
+  function besideIsland() {
+    const { x, y, w, h } = cursor ? capsule() : {};
+    return !!w && Math.hypot(Math.max(0, Math.abs(cursor.x - x) - w / 2), Math.max(0, Math.abs(cursor.y - y) - h / 2)) <= AWAY;
+  }
   const islandWanted = () => get("layout") == "none" || !!finding || live.length > 0;
   // No longer needed: its place is kept until it has gone down, whoever notices it first.
   function leaveIsland() {
@@ -2040,7 +2046,7 @@ Object.assign(velm, (() => {
     const now = Date.now();
     cursor = { x, y };
     // Passing over it on the way elsewhere, or with a button held, does not open it.
-    if (now > restUntil && !carrying && overIsland()) { if (near) islandUntil = Math.max(islandUntil, now + 350); else if (!buttons) dwell ||= setTimeout(() => { dwell = 0; if (overIsland()) { islandUntil = Math.max(islandUntil, Date.now() + 350); watch(); } }, 60); }
+    if (now > restUntil && !carrying) { if (near) { if (besideIsland()) islandUntil = Math.max(islandUntil, now + 200); } else if (!buttons && overIsland()) dwell ||= setTimeout(() => { dwell = 0; if (overIsland()) { islandUntil = Math.max(islandUntil, Date.now() + 350); watch(); } }, 60); }
     if (y <= STRIP || (y < 38 && x > window.innerWidth - 64) || (cornerOn && y < 50 && x > window.innerWidth - 160)) cornerUntil = now + 400;
     watch();
   }
@@ -2050,7 +2056,7 @@ Object.assign(velm, (() => {
     clearTimeout(watching);
     if (near || cornerOn) watching = setTimeout(() => {
       // Resting on the island keeps it open: no new movement comes then.
-      if (!carrying && Date.now() > restUntil && overIsland()) islandUntil = Math.max(islandUntil, Date.now() + 300);
+      if (near && !carrying && Date.now() > restUntil && besideIsland()) islandUntil = Math.max(islandUntil, Date.now() + 200);
       if (parts.corner.el.matches(":hover")) cornerUntil = Date.now() + 300;
       watch();
     }, 120);

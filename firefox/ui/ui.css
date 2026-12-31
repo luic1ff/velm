@@ -385,17 +385,22 @@ body:not(.wall) .wall-tools .ic,body.wall .wall-tools .add,.private .wall-tools{
 /* The island: everything shrinks by its children, so the capsule follows smoothly. */
 .isle{position:fixed;left:0;right:0;bottom:20px;margin:auto;width:max-content;max-width:calc(100vw - 32px);display:flex;align-items:center;gap:10px}
 .island{flex:0 1 auto;min-width:0;height:46px;padding:0 6px;display:flex;align-items:center;justify-content:center;gap:2px;border-radius:23px;overflow:hidden;transition:height .42s var(--ease),padding .42s var(--ease),border-radius .42s var(--ease);--ease:var(--spring)}
-.island .ic{transition:width .42s var(--settle),opacity .18s,scale .3s var(--spring),background-color .15s,rotate 0s .3s;border-radius:17px;overflow:hidden}
+.island .ic{transition:width .42s var(--settle) var(--late,0s),opacity .18s var(--late,0s),scale .3s var(--spring),background-color .15s,rotate 0s .3s;border-radius:17px;overflow:hidden}
 .island .address{display:flex;align-items:center;gap:9px;min-width:0;height:34px;padding:0 12px;border-radius:17px;font-size:14px;transition:font-size .34s var(--settle),padding .42s var(--settle),height .42s var(--settle),scale .3s var(--spring)}
 .island .address span{overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
 .island .address .dot{transition:width .3s var(--ease),margin .3s var(--ease),opacity .18s}
 .island .ic:hover,.island .address:hover{background-color:var(--press)}
-.island #count{display:grid;place-items:center;min-width:19px;height:19px;padding:0 4px;border:1.5px solid;border-radius:6px;font-size:11px;font-weight:600;line-height:1}
+/* Two cards one behind the other, with the number on the front one. */
+.deck{position:relative}
+.deck svg{width:22px;height:22px}
+.deck path{transition:translate .3s var(--spring)}
+.deck:hover path{translate:1px -1px}
+.deck:active path{translate:-1px 1px}
+.deck #count{position:absolute;left:8.250px;top:11.750px;width:14px;height:14px;display:grid;place-items:center;font-size:10px;font-weight:600;line-height:1;letter-spacing:-.02em;font-variant-numeric:tabular-nums}
+.deck #count.two{font-size:9px;letter-spacing:-.04em}
 .island.loading .dot{animation:pulse 1s steps(12) infinite alternate}
 .island.compact{height:28px;padding:0;border-radius:14px}
 .island.compact .ic{width:0;opacity:0}
-.island.compact .ic:has(#count){width:25px;height:28px;margin-left:-5px;opacity:1}
-.island.compact #count{min-width:16px;height:16px;padding:0 3px;border-width:1.25px;border-radius:5px;font-size:10px;color:var(--quiet)}
 .island.compact .address{height:28px;padding:0 10px;font-size:12.5px}
 .island.compact .address .dot{width:0;margin-right:-9px;opacity:0;border-width:0}
 

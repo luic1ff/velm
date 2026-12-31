@@ -161,8 +161,12 @@ const site = http.createServer((ask, reply) => {
       // Let go far to the side, he keeps his paws: they never leave his body for the rope.
       Object.assign(r, await call(`const out = {}; let most = 0; await drop(-520, 330, 15, 130); for (let i = 0; i < 40; i++) { await wait(60); most = Math.max(most, Math.hypot(pet.at('ax') - 36, pet.at('ay') - 38), Math.hypot(pet.at('bx') - 36, pet.at('by') - 38)); } out.whole = most < 32; await down(); await wait(500); return out`));
       Object.assign(r, await call(`const out = {}; await drop(-130, -70, 5, 0); let top = 0; for (let i = 0; i < 25; i++) { await wait(20); top = Math.max(top, pet.at('y')); } out.flies = top > 90; await down(); await wait(900); return out`));
+      // Stroked in the air he flies on; whatever else begins there, he comes home first. Broken off, he stayed hanging in the air.
+
+      Object.assign(r, await call(`const out = {}; await drop(-300, -200, 15, 130); await wait(700); const from = pet.at('y'); let hearts = 0; for (let i = 0; i < 60; i++) { const [x, y] = mid(); m('mousemove', x + (i % 2 ? 22 : -22), y); hearts += $$('main', '.pet path[fill="#e8806a"]').length; await wait(16); } out.loved = from > 24 && hearts > 0 && pet.at('leaf') > .5; await down(); await wait(1500); out.arrived = Math.abs(pet.at('y')) < 1 && $('main', '.pet .pet-b').getBoundingClientRect().bottom > $('main', '.pane.start .search').getBoundingClientRect().y - 30 && $('main', '.pet .pet-b').getBoundingClientRect().x > $('main', '.pane.start .search').getBoundingClientRect().x - 10; return out`));
+      Object.assign(r, await call(`const out = {}; await drop(-300, -200, 15, 130); await wait(500); const high = pet.at('y'); pet.change('tea'); await down(); await wait(1600); const b = $('main', '.pet .pet-b').getBoundingClientRect(), field = $('main', '.pane.start .search').getBoundingClientRect(); out.lands = high > 24 && b.x > field.x - 10 && b.right < field.right + 10 && pet.mood === 'tea'; pet.change('sit'); await wait(900); return out`));
       Object.assign(r, await call(`const out = {}, [x, y] = mid(); m('mousedown', x, y, 1); for (let i = 0; i < 60; i++) { m('mousemove', x + Math.sin(i * .75) * 45, y - 20, 1); await wait(12); } await wait(120); m('mouseup', x, y - 20); await wait(1200); out.dizzy = pet.at('dizzy') > .8; await wait(3000); out.sober = pet.at('dizzy') < .05; Services.prefs.setIntPref('velm.pet.place', ${was}); velm.push(); await wait(700); pet.dress(null); return out`));
-      assert.deepEqual(r, { floats: true, caught: true, folded: true, rope: true, unhooked: true, whole: true, flies: true, dizzy: true, sober: true }, JSON.stringify(r));
+      assert.deepEqual(r, { floats: true, caught: true, folded: true, rope: true, unhooked: true, whole: true, flies: true, loved: true, arrived: true, lands: true, dizzy: true, sober: true }, JSON.stringify(r));
     });
     await step('Росток: снежок, прятки, салют в новый год, ничего не остаётся', async () => {
       const help = `const w = velm.parts.main.win, pet = w.VelmPet, out = {}, q = (s) => $('main', '.pet ' + s);`, r = {};
@@ -930,6 +934,12 @@ const site = http.createServer((ask, reply) => {
       assert.equal(there.low, 88, all); assert.ok(Math.abs(there.x - back.W / 2) < 2, all);
       assert.deepEqual([back.kept.top, back.kept.x], [r.left.top, r.left.x], all); assert.deepEqual([back.right.low, back.gap], [88, 16], all);
       assert.deepEqual([back.home.low, back.pref, back.pressed], [88, '{}', 'menu'], all); assert.ok(Math.abs(back.home.x - back.W / 2) < 2, all);
+    });
+    await step('островок сжимается, только когда мышь ушла подальше, на маленьком одно имя', async () => {
+      const r = await run(`const I = $('island', '.island'), el = velm.parts.island.el, box = () => { const r = I.getBoundingClientRect(), b = el.getBoundingClientRect(); return { x: b.x + r.x + r.width / 2, y: b.y + r.y, h: r.height }; }, m = (x, y) => window.synthesizeMouseEvent('mousemove', x, y, { button: 0, buttons: 0, clickCount: 0, inputSource: 1 }, { ignoreRootScrollFrame: true }), big = () => !I.classList.contains('compact'), out = {};
+        cmd('layout', 'none'); m(300, 200); await wait(1300); out.name = [...I.children].filter((e) => e.offsetWidth > 1 && getComputedStyle(e).opacity > 0).every((e) => e.id === 'address' || !e.textContent.trim() && !e.querySelector('.ic')) || [...I.querySelectorAll('.ic')].every((e) => e.offsetWidth === 0);
+        const b = box(); m(b.x - 3, b.y + b.h / 2); m(b.x, b.y + b.h / 2); await wait(900); out.open = big(); m(b.x, box().y - 60); await wait(1500); out.near = big(); m(b.x, box().y - 130); await wait(600); out.far = big(); await wait(500); cmd('layout', 'side'); await wait(500); return out`);
+      assert.deepEqual(r, { name: true, open: true, near: true, far: false }, JSON.stringify(r));
     });
     await step('своя клавиша для снимка: занятую и простую не берёт, новая работает, обычная возвращается', async () => {
       await open(home + '/long');

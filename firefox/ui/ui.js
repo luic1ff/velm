@@ -241,6 +241,15 @@ function drawStar(current) {
   document.body.classList.toggle('starred', state.starred);
 }
 
+// A new number comes from above when there is one more and from below when there is one less.
+function drawCount() {
+  const el = $('#count'), was = Number(el.textContent), now = Math.min(99, state.tabs.length);
+  if (was === now) return;
+  el.textContent = now;
+  el.classList.toggle('two', now > 9);
+  if (was && !still.matches && !state.compact) el.animate([{ opacity: 0, transform: `translateY(${now > was ? -6 : 6}px)` }, { opacity: 1, transform: 'none' }], { duration: 220, easing: 'cubic-bezier(.2,.9,.3,1)' });
+}
+
 function drawIsland(current) {
   const island = $('.island'), isle = $('.isle'), host = current?.host || say('Поиск или адрес');
   document.body.classList.toggle('open-lock', state.trust === 'open');
@@ -252,8 +261,11 @@ function drawIsland(current) {
   drawStar(current);
   $('.quick-isle').hidden = state.tight;
   drawQuick();
-  $('#count').textContent = state.tabs.length > 99 ? '99' : state.tabs.length;
+  drawCount();
   if (island.classList.contains('compact') !== state.compact) {
+    // The buttons come out of the name one after another, and go back into it the same way.
+    const all = [...island.querySelectorAll('.ic, .address')].filter((b) => !b.matches('.none') && !b.closest('[hidden]')), mid = all.findIndex((b) => b.matches('.address')), far = Math.max(mid, all.length - 1 - mid);
+    all.forEach((b, i) => { const n = Math.abs(i - mid); if (n) b.style.setProperty('--late', Math.round(state.compact ? (far - n) * Math.min(14, 84 / far) : (n - 1) * Math.min(24, 144 / far)) + 'ms'); });
     island.classList.toggle('compact', state.compact);
     squeeze(island, state.compact ? 0.96 : 1.05, state.compact ? 1.08 : 0.9);
   }
