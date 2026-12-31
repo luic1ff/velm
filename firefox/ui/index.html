@@ -130,7 +130,7 @@ file, You can obtain one at http://mozilla.org/MPL/2.0/. -->
 </template>
 
 <template id="t-side">
-  <div class="hint" hidden><b></b><span></span></div>
+  <div class="hint" hidden><div class="look"><img alt=""></div><b></b><span></span></div>
 </template>
 
 <template id="t-start">
@@ -254,6 +254,7 @@ file, You can obtain one at http://mozilla.org/MPL/2.0/. -->
     <div class="hits" hidden></div>
     <button class="new-side" data-cmd="new"><svg><use href="#plus"/></svg>Новая</button>
   </div>
+  <div class="card flip" role="listbox" aria-label="Недавние вкладки" hidden></div>
   <div class="card library" role="dialog" aria-label="Библиотека" hidden>
     <nav>
       <button data-section="bookmarks">Закладки</button><button data-section="later">Потом</button><button data-section="history">История</button><button data-section="downloads">Загрузки</button><button data-section="passwords">Пароли</button>

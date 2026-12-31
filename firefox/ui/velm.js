@@ -102,6 +102,7 @@ Object.assign(velm, (() => {
   ChromeUtils.defineESModuleGetters(lazy, {
     ContextualIdentityService: "moz-src:///toolkit/components/contextualidentity/ContextualIdentityService.sys.mjs",
     ContentBlockingAllowList: "moz-src:///toolkit/components/antitracking/ContentBlockingAllowList.sys.mjs",
+    PageThumbs: "resource://gre/modules/PageThumbs.sys.mjs",
     DownloadHistory: "resource://gre/modules/DownloadHistory.sys.mjs",
     Downloads: "resource://gre/modules/Downloads.sys.mjs",
     BrowserUtils: "resource://gre/modules/BrowserUtils.sys.mjs",
@@ -510,7 +511,55 @@ Object.assign(velm, (() => {
   const groupsNow = () => gBrowser.tabGroups.map((g) => ({ id: g.id, name: g.label || "", color: g.color, folded: !!g.collapsed, count: g.tabs.filter((t) => !t.closing && !isChoosing(t)).length })).filter((g) => g.count);
   const whole = (tab) => tab.splitview || tab; // a pair goes everywhere together
   const canGroup = (tab) => !!tab && !tab.pinned && !tab.closing && !isLeaving(tab) && !panesOf(tab).some(isChoosing);
-  let naming = false;
+  let naming = false, hintTurn = 0;
+  // ---- how the page of a tab looks: a small picture, taken when it is asked for and kept for a while. Without a video card there is none.
+  const canLook = (tab) => (velm.looks ?? !document.documentElement.hasAttribute("velm-weak")) && /* the checks are drawn without a video card and ask for pictures by hand */ !!tab.linkedPanel && !tab.hasAttribute("pending") && !isStart(tab) && !tab.hasAttribute("busy");
+  async function lookOf(tab) {
+    const kept = more(tab).look, url = urlOf(tab);
+    if (kept && kept.url == url && Date.now() - kept.at < 15000) return kept.src;
+    try {
+      const canvas = document.createElementNS("http://www.w3.org/1999/xhtml", "canvas"), dense = Math.min(2, window.devicePixelRatio);
+      canvas.width = Math.round(264 * dense); canvas.height = Math.round(150 * dense);
+      if (!(await lazy.PageThumbs.captureTabPreviewThumbnail(tab.linkedBrowser, canvas))) return "";
+      const src = canvas.toDataURL("image/jpeg", 0.82);
+      more(tab).look = { url, src, at: Date.now() };
+      return src;
+    } catch (e) { if (tab.isConnected && !tab.closing) console.warn("velm: picture of a tab", e?.message); return ""; }
+  }
+
+  // ---- Ctrl+Tab: the tabs in the order they were last seen. A short press goes back to the last one, a held Ctrl shows the cards.
+  let flip = null;
+  function flipBy(by) {
+    if (!flip) {
+      const front = gBrowser.selectedTab, list = all().filter((t) => !isChoosing(t) && !isLeaving(t) && !t.closing).sort((a, b) => (b == front) - (a == front) || b.lastAccessed - a.lastAccessed).slice(0, 10);
+      if (list.length < 2) return;
+      if (popup) closePopup();
+      flip = { list, at: 0, clock: setTimeout(showFlip, 160) };
+    }
+    flip.at = (flip.at + by + flip.list.length) % flip.list.length;
+    if (flip.shown) velm.emit("overlay", "flip", { at: flip.at });
+  }
+  async function showFlip() {
+    const it = flip;
+    if (!it) return;
+    it.shown = true;
+    velm.emit("overlay", "flip", { at: it.at, items: it.list.map((t) => ({ ...describe(t), pic: canLook(t), src: more(t).look?.src || "" })) });
+    openPopup("flip");
+    for (const tab of it.list) {
+      if (flip != it) return;
+      if (tab.isConnected && canLook(tab)) velm.emit("overlay", "look", { id: idOf(tab), src: await lookOf(tab) });
+    }
+  }
+  function flipEnd(go) {
+    const it = flip;
+    if (!it) return;
+    flip = null;
+    clearTimeout(it.clock);
+    if (popup?.kind == "flip") closePopup();
+    const tab = it.list[it.at];
+    if (go && tab?.isConnected && !tab.closing) { dropPicked(); gBrowser.selectedTab = tab; focusPage(); }
+  }
+  const onKeyUp = (event) => { if (flip && event.key == "Control") flipEnd(true); };
   // The name is written right on the group. Where there is no room for it, the list of tabs opens as a card.
   function askName(id) {
     if (!popup && (get("layout") == "none" || (get("layout") == "side" && get("narrow")))) openPopup("tabs");
@@ -1540,6 +1589,7 @@ Object.assign(velm, (() => {
   }
   function closePopup() {
     if (!popup) return;
+    if (popup.kind == "flip" && flip) { clearTimeout(flip.clock); flip = null; }
     if (popup.kind == "palette") VelmVoice.stop(); else if (popup.kind == "library") VelmVoice.forget();
     popup = phrase = null;
     velm.emit("overlay", "popup", null);
@@ -2137,12 +2187,22 @@ Object.assign(velm, (() => {
       Promise.all([new Promise((soon) => requestAnimationFrame(soon)), ...(tab.splitview?.tabs ?? [tab]).map(laid)]).then(() => { if (run == edgeRun) root.removeAttribute("velm-edging"); });
     },
     fold: () => { if (get("layout") == "side" && !velm.single) { closePopup(); set({ key: "narrow", value: !get("narrow") }); } },
-    // The card with the name of the tab under the cursor, beside its icon.
-    hint: (what) => {
-      const { side } = parts;
-      if (!side?.ready) return;
-      if (what) { if (popup || get("layout") != "side" || !get("narrow")) return; side.el.style.width = "400px"; side.el.toggleAttribute("hint", true); }
-      velm.emit("side", "hint", what);
+    // The card with the name of the tab under the cursor and a picture of its page, beside it.
+    hint: async (what) => {
+      if (!parts.side) { if (!what || velm.single) return; addPart("side"); }
+      const turn = ++hintTurn;
+      if (what && !parts.side.ready) { for (let i = 0; i < 40 && !parts.side.ready; i++) await new Promise((done) => setTimeout(done, 50)); if (turn != hintTurn) return; }
+      const { side } = parts; // only now: the page of the layer has put its own in the place of the first one
+      if (!side.ready) return;
+      if (!what) return velm.emit("side", "hint", null);
+      if (popup || carrying || get("layout") == "none") return;
+      const tab = what.id && tabOf(what.id), pic = !!tab && canLook(tab);
+      side.el.style.width = Math.min(window.innerWidth, what.x + 330) + "px";
+      side.el.toggleAttribute("hint", true);
+      velm.emit("side", "hint", { ...what, pic, src: pic ? more(tab).look?.src : "" });
+      if (!pic) return;
+      const src = await lookOf(tab);
+      if (turn == hintTurn) velm.emit("side", "look", { id: what.id, src });
     },
     hinted: () => parts.side?.el.removeAttribute("hint"),
     layout: (name) => { closePopup(); set({ key: "layout", value: name }); },
@@ -2310,6 +2370,8 @@ Object.assign(velm, (() => {
   function onKey(event) {
     if (carrying && event.code == "Escape") { event.preventDefault(); event.stopImmediatePropagation(); velm.emit("island", "dropped"); return drop(false); }
     if (listening && popup?.kind == "library") return hearKey(event);
+    if (event.code == "Tab" && event.ctrlKey && !event.altKey && !event.metaKey && !document.fullscreenElement && !choosing()) { event.preventDefault(); event.stopImmediatePropagation(); return flipBy(event.shiftKey ? -1 : 1); }
+    if (flip && event.code == "Escape") { event.preventDefault(); event.stopImmediatePropagation(); return flipEnd(false); }
     listening = "";
     if (event.defaultPrevented || event.isReplyEventFromRemoteContent || event.getModifierState("AltGraph") || event.metaKey || document.fullscreenElement) return;
     const { ctrlKey: ctrl, shiftKey: shift, altKey: alt, code } = event;
@@ -2658,7 +2720,7 @@ Object.assign(velm, (() => {
     clearTimeout(tipTimer);
     tip.hidePopup();
     const el = event.type == "mouseover" && event.target.closest?.("[data-tip]"), { screenX: x, screenY: y } = event;
-    if (el?.dataset?.tip && !(el.classList.contains("open") && el.closest(".narrow aside"))) tipTimer = setTimeout(() => {
+    if (el?.dataset?.tip && !(el.classList.contains("open") && el.closest("aside .tab, aside .group, .tabs-top .tab"))) tipTimer = setTimeout(() => {
       if (!el.isConnected) return;
       tip.setAttribute("label", el.ownerDocument.defaultView.velmTip?.(el.dataset.tip) ?? el.dataset.tip);
       // At the bottom of the window it stands above, so as not to cover what it tells about.
@@ -2670,6 +2732,7 @@ Object.assign(velm, (() => {
   // Every page of the interface: keys, cursor and focus are shared with the window.
   function listen(win, part) {
     win.addEventListener("keydown", onKey, true);
+    win.addEventListener("keyup", onKeyUp, true);
     win.addEventListener("mousemove", (event) => { const r = parts[part].el.getBoundingClientRect(); onMove(event.clientX + r.x, event.clientY + r.y, event.buttons); }, { passive: true });
     win.addEventListener("mouseout", (event) => { if (!event.relatedTarget) cursor = null; }, { passive: true }); // out of the window: it must not stay open for ever
     for (const name of ["mouseover", "mouseout", "mousedown"]) win.addEventListener(name, sign, { passive: true });
@@ -2725,6 +2788,8 @@ Object.assign(velm, (() => {
     velm.started = true;
 
     window.addEventListener("keydown", onKey, true);
+    window.addEventListener("keyup", onKeyUp, true);
+    window.addEventListener("deactivate", (event) => { if (event.target == window) flipEnd(false); }); // Ctrl was let go in another program
     engineKeys();
     delayedStartupPromise.then(dress);
     window.addEventListener("mousemove", (event) => onMove(event.clientX, event.clientY, event.buttons), { capture: true, passive: true });

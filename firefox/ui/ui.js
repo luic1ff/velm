@@ -802,8 +802,8 @@ if (part === 'main') {
   edge.ondblclick = () => send('fold');
   addEventListener('resize', () => { if (state && !pull) drawSide(); });
 
-  const aside = $('aside');
-  // On the strip the tab under the cursor tells its name on a card beside it: the first one after a moment, the next ones at once.
+  const aside = $('aside'), above = $('.tabs-top');
+  // The tab under the cursor tells its name on a card beside it: the first one after a moment, the next ones at once. On the strip there is no name to read, so it comes sooner.
   let hinted = null, soon = 0;
   const hint = (el) => {
     clearTimeout(soon);
@@ -812,17 +812,20 @@ if (part === 'main') {
     const tell = () => {
       const g = state.groups.find((x) => x.id === id), t = g || state.tabs.find((x) => x.id === id), r = el?.isConnected && t && el.getBoundingClientRect();
       hinted = r ? id : null;
-      send('hint', r ? { title: g ? g.name || say('Группа') : nameOf(t), more: g ? say('Вкладок: {n}', { n: g.count }) : [/^http/.test(t.url) && t.host, t.asleep && say('Спит')].filter(Boolean).join(' · '), y: r.y + r.height / 2 - 48 } : null);
+      const top = above.contains(el), thin = document.body.classList.contains('narrow');
+      send('hint', r ? { id: g ? 0 : t.id, top, x: top ? Math.max(8, Math.min(r.x, innerWidth - 306)) : (thin ? 40 : side) + 22, title: g ? g.name || say('Группа') : nameOf(t), more: g ? say('Вкладок: {n}', { n: g.count }) : [/^http/.test(t.url) && t.host, t.asleep && say('Спит')].filter(Boolean).join(' · '), y: top ? 4 : r.y + r.height / 2 - 48 } : null);
     };
-    soon = setTimeout(tell, !el ? 90 : hinted === null ? 260 : 0);
+    soon = setTimeout(tell, !el ? 90 : hinted === null ? (document.body.classList.contains('narrow') && !above.contains(el) ? 260 : 620) : 0);
   };
-  aside.addEventListener('pointerover', (event) => hint(!held && !pull && !event.buttons && document.body.classList.contains('narrow') ? event.target.closest('.tab[data-id],.group') : null));
-  aside.checkHint = () => { if (hinted !== null && (![...state.tabs, ...state.groups].some((t) => t.id === hinted) || !document.body.classList.contains('narrow') || state.popup)) hint(null); };
-  aside.onpointerleave = aside.onpointerdown = () => hint(null);
+  const over = (event) => hint(!held && !pull && !event.buttons && !event.target.closest('.shut,.aside,.mark') ? event.target.closest(document.body.classList.contains('narrow') && !above.contains(event.target) ? '.tab[data-id],.group' : '.tab[data-id]:not(.start)') : null);
+  for (const list of [aside, above]) { list.addEventListener('pointerover', over); list.addEventListener('pointerleave', () => hint(null)); list.addEventListener('pointerdown', () => hint(null)); }
+  aside.checkHint = () => { if (hinted !== null && (![...state.tabs, ...state.groups].some((t) => t.id === hinted) || state.popup)) hint(null); };
 }
 if (part === 'side') {
   const hint = $('.hint');
-  let at = null, leaving = null;
+  let at = null, leaving = null, whose = 0;
+  const look = $('.look', hint), show = (src) => { const img = $('img', look), was = img.src; if (src && was !== src) { img.src = src; if (!was) move(img, [{ opacity: 0 }, { opacity: 1 }], { duration: 200 }); } else if (!src) img.removeAttribute('src'); };
+  window.velm.on('look', ({ id, src }) => { if (id !== whose || at === null) return; if (src) show(src); else look.hidden = true; });
   window.velm.on('hint', (what) => {
     clearTimeout(leaving);
     if (!what) {
@@ -834,9 +837,13 @@ if (part === 'side') {
     }
     const seen = at === null ? null : getComputedStyle(hint).translate;
     hint.hidden = false;
+    whose = what.id;
+    look.hidden = !what.pic;
+    show(what.src);
+    hint.classList.toggle('top', !!what.top);
     $('b', hint).textContent = what.title;
     $('span', hint).textContent = what.more;
-    const y = Math.max(4, Math.min(innerHeight - hint.offsetHeight - 12, what.y - hint.offsetHeight / 2)), place = '0 ' + Math.round(y) + 'px';
+    const y = what.top ? what.y : Math.max(4, Math.min(innerHeight - hint.offsetHeight - 12, what.y - hint.offsetHeight / 2)), place = Math.round(what.x) + 'px ' + Math.round(y) + 'px';
     hint.getAnimations().forEach((a) => a.cancel());
     at = y;
     hint.style.translate = place;
@@ -2253,6 +2260,32 @@ if (part === 'overlay') {
   $('#flat').onclick = () => glideEqual([0, 0, 0, 0, 0]);
 
   // Looking for a tab in the card with the list. With few of them it would only be in the way.
+  // Ctrl+Tab: cards of the tabs seen last, the highlight goes along them.
+  const recent = $('.flip');
+  const markFlip = (at) => { [...recent.children].forEach((el, i) => el.setAttribute('aria-selected', String(i === at))); };
+  window.velm.on('flip', ({ at, items }) => {
+    if (items) {
+      recent.style.setProperty('--n', items.length > 5 ? Math.ceil(items.length / 2) : items.length);
+      recent.replaceChildren(...items.map((t) => {
+        const b = document.createElement('button'), face = document.createElement('span'), line = document.createElement('span');
+        b.dataset.id = t.id;
+        b.setAttribute('role', 'option');
+        face.className = 'look';
+        line.className = 'line-of';
+        line.append(signOf({ color: colorOf(t), host: t.host, title: nameOf(t) }), Object.assign(document.createElement('span'), { className: 'name', textContent: nameOf(t) }));
+        b.append(face, line);
+        drawPic(b, t);
+        const big = $('.pic', line).cloneNode(true);
+        big.classList.add('big');
+        face.append(big, Object.assign(document.createElement('img'), { alt: '', className: 'page' }));
+        if (t.src) $('.page', b).src = t.src;
+        b.onclick = () => send('pick', t.id);
+        return b;
+      }));
+    }
+    markFlip(at);
+  });
+  window.velm.on('look', ({ id, src }) => { const img = $('[data-id="' + id + '"] .page', recent); if (!img || !src || img.src === src) return; const was = img.src; img.src = src; if (!was) move(img, [{ opacity: 0 }, { opacity: 1 }], { duration: 200 }); });
   const tabFind = $('#tab-find'), hits = $('.hits');
   let hit = 0;
   function openTabFind() { tabFind.value = ''; tabFind.parentNode.hidden = state.tabs.length <= 8; findTabs(); }
@@ -2547,7 +2580,7 @@ if (part === 'overlay') {
   // Those with a name of their own can be changed (ACTS in velm.js); the rest belong to the engine and to Windows.
   const KEYS = [
     ['Поиск', ['Поиск и команды', 'search'], ['Адрес страницы', 'address'], ['Голосовой ввод', 'voice'], ['Найти на странице', 'find'], ['Следующее', '', 'F3'], ['Предыдущее', '', 'Shift', 'F3']],
-    ['Вкладки', ['Новая вкладка', 'new'], ['Закрыть вкладку', 'close'], ['Вернуть закрытую вкладку', 'reopen'], ['Следующая вкладка', '', 'Ctrl', 'Tab'], ['Предыдущая вкладка', '', 'Ctrl', 'Shift', 'Tab'], ['Вкладка по номеру', '', 'Ctrl', '1–9'], ['Приватное окно', 'private']],
+    ['Вкладки', ['Новая вкладка', 'new'], ['Закрыть вкладку', 'close'], ['Вернуть закрытую вкладку', 'reopen'], ['Недавние вкладки', '', 'Ctrl', 'Tab'], ['Следующая вкладка', '', 'Ctrl', 'PageDown'], ['Предыдущая вкладка', '', 'Ctrl', 'PageUp'], ['Вкладка по номеру', '', 'Ctrl', '1–9'], ['Приватное окно', 'private']],
     ['Страница', ['Назад', '', 'Alt', '←'], ['Вперёд', '', 'Alt', '→'], ['Обновить', 'reload'], ['Добавить в закладки', 'star'], ['Крупнее', '', 'Ctrl', '+'], ['Мельче', '', 'Ctrl', '−'], ['Обычный размер', '', 'Ctrl', '0'], ['Снимок страницы', 'snap'], ['Видео поверх окон', 'pip']],
     ['Окно', ['Без панелей', 'panels'], ['Свернуть или развернуть вкладки сбоку', 'fold'], ['Во весь экран', '', 'F11'], ['Два экрана', 'split'], ['Закладки', 'bookmarks'], ['История', 'history'], ['Загрузки', 'downloads'], ['Настройки', 'settings'], ['Горячие клавиши', 'keys'], ['Инструменты разработчика', 'tools']]
   ];

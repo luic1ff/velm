@@ -453,6 +453,7 @@ Velm скопирует номер карты|Velm скопіює номер к�
 Убрать на полку «Потом»|Прибрати на полицю «Потім»|Put on the “Later” shelf|In die Ablage „Später“ legen|Guardar en el estante «Luego»|Mettre sur l’étagère « Plus tard »|Odłóż na półkę „Później”|Pune pe raftul „Mai târziu”
 Отложено вкладок: {n}|Відкладено вкладок: {n}|Tabs put aside: {n}|Zurückgelegte Tabs: {n}|Pestañas guardadas: {n}|Onglets mis de côté : {n}|Odłożone karty: {n}|File puse deoparte: {n}
 Группа на полке|Група на полиці|Group on the shelf|Gruppe in der Ablage|Grupo en el estante|Groupe sur l’étagère|Grupa na półce|Grup pe raft
+Недавние вкладки|Недавні вкладки|Recent tabs|Letzte Tabs|Pestañas recientes|Onglets récents|Ostatnie karty|File recente
 `.trim().split("\n")) {
   const row = line.split("|");
   VelmLang.words.set(row[0], row);
