@@ -1715,7 +1715,7 @@ function drawOverlay(current) {
   $('#folder small').textContent = state.ownFolder ? state.folder.split('\\').findLast(Boolean) : say('Загрузки');
   $('#folder small').title = state.folder;
   $('#folder-off').hidden = !state.ownFolder;
-  for (const el of document.querySelectorAll('[data-key]')) el.textContent = keysOf(state.keys[el.dataset.key]).map((k) => say(k)).join(' ').replace('Shift', '⇧');
+  for (const el of document.querySelectorAll('kbd[data-key]')) el.textContent = keysOf(state.keys[el.dataset.key]).map((k) => say(k)).join(' ').replace('Shift', '⇧');
   for (const el of document.querySelectorAll('[data-shows]')) el.textContent = new Date(2000, 0, 1, state[el.dataset.shows]).toLocaleTimeString(state.lang, { hour: '2-digit', minute: '2-digit' });
   $('.only-time').hidden = state.theme !== 'time';
   drawChords();

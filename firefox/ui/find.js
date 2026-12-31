@@ -66,19 +66,19 @@
     ['length', 'millimeter', .001, 'мм|миллиметр\\p{L}*|мілиметр\\p{L}*|mm|mill?im\\p{L}*'],
     ['length', 'centimeter', .01, 'см|сантиметр\\p{L}*|cm|[cz]entim\\p{L}*|centym\\p{L}*'],
     ['length', 'kilometer', 1000, 'км|к[иі]лометр\\p{L}*|km|[kq]uilom\\p{L}*|kilom\\p{L}*'],
-    ['length', 'inch', .0254, 'дюйм\\p{L}*|inch(?:es)?|in|zoll|pouces?|pulgadas?|cal[ei]?|["″]', 'centimeter'],
-    ['length', 'foot', .3048, 'фут\\p{L}*|foot|feet|ft|fuß|pieds?|pies?|stóp|stop[ay]', 'meter'],
-    ['length', 'yard', .9144, 'ярд\\p{L}*|yards?|yd|jard\\p{L}*|yardas?', 'meter'],
-    ['length', 'mile', 1609.344, 'мил(?!л)\\p{L}*|mi|miles?|meilen?|milles?|millas?|mil[aei]?', 'kilometer'],
+    ['length', 'inch', .0254, 'дюйм\\p{L}*|inch(?:es)?|in|zoll|pouces?|pulgadas?|cal[ei]?|[țţt]oli?|["″]', 'centimeter'],
+    ['length', 'foot', .3048, 'фут\\p{L}*|foot|feet|ft|fuß|pieds?|pies?|stóp|stop[ay]|picio\\p{L}*', 'meter'],
+    ['length', 'yard', .9144, 'ярд\\p{L}*|yards?|yd|jard\\p{L}*|yardas?|iar[dz]\\p{L}*', 'meter'],
+    ['length', 'mile', 1609.344, 'мил(?!л)\\p{L}*|mi|miles?|meilen?|milles?|millas?|mil[aeiă]?', 'kilometer'],
     ['mass', 'kilogram', 1, 'кг|к[иі]лограмм?\\p{L}*|kg|kilos?|kilogr\\p{L}*'],
     ['mass', 'gram', .001, 'гр?|грамм?\\p{L}*|g|gramm?\\p{L}*'],
-    ['mass', 'pound', .45359237, 'фунт\\p{L}*|lbs?|pounds?|pfund|livres?|libras?|funt\\p{L}*', 'kilogram'],
-    ['mass', 'ounce', .028349523125, 'унц\\p{L}*|oz|ounces?|unzen?|onces?|onzas?|uncj\\p{L}*', 'gram'],
+    ['mass', 'pound', .45359237, 'фунт\\p{L}*|lbs?|pounds?|pfund|livr[eă]s?|libras?|funt\\p{L}*', 'kilogram'],
+    ['mass', 'ounce', .028349523125, 'унц\\p{L}*|oz|ounces?|unzen?|onces?|onzas?|unc[ij]\\p{L}*', 'gram'],
     ['volume', 'liter', 1, 'л|литр\\p{L}*|літр\\p{L}*|l|lit(?:er|re)s?|litr\\p{L}*|litros?'],
     ['volume', 'milliliter', .001, 'мл|миллилитр\\p{L}*|мілілітр\\p{L}*|ml|mill?ilit\\p{L}*'],
-    ['volume', 'gallon', 3.785411784, 'галлон\\p{L}*|галон\\p{L}*|gal|gall?on\\p{L}*|galones', 'liter'],
+    ['volume', 'gallon', 3.785411784, 'галлон\\p{L}*|галон\\p{L}*|gal|gall?on\\p{L}*|galones|galoane', 'liter'],
     ['speed', 'kilometer-per-hour', 1, 'км/ч|км/год|km/h|kmh|kph'],
-    ['speed', 'mile-per-hour', 1.609344, 'миль в час|миль/ч|миль на годину|mph', 'kilometer-per-hour'],
+    ['speed', 'mile-per-hour', 1.609344, 'миль в час|миль/ч|миль на годину|mph|mile pe or[ăa]', 'kilometer-per-hour'],
     ['heat', 'celsius', 0, '°\\s?[cс]|[cс]|цельси\\p{L}*|celsius\\p{L}*'],
     ['heat', 'fahrenheit', 0, '°\\s?f|f|фаренгейт\\p{L}*|fahrenheit\\p{L}*', 'celsius']
   ].map(([kind, name, size, words, by]) => ({ kind, name, size, by, words: new RegExp('^(?:' + words + ')$', 'iu') }));
@@ -88,13 +88,13 @@
     const m = /^(-?(?:\d+(?:\.\d+)?|\.\d+))\s*(\D.*)$/su.exec(text);
     if (!m) return null;
     let a = null, b = null, said = m[2];
-    for (const sep of m[2].matchAll(/\s+(?:в|у|во|in|to|nach|zu|en|a|à|na|w)\s+|\s*=\s*/giu)) {
+    for (const sep of m[2].matchAll(/\s+(?:в|у|во|in|în|to|nach|zu|en|a|à|na|w)\s+|\s*=\s*/giu)) {
       const from = unit(m[2].slice(0, sep.index)), to = unit(m[2].slice(sep.index + sep[0].length));
       if (from && to && from.kind === to.kind && from !== to) { a = from; b = to; said = m[2].slice(0, sep.index); }
     }
     const asked = !!b;
     // Only what is foreign to most is turned without being asked, and never by a word which means something else too ("5 in", "3 a").
-    if (!asked) { if (/^(in|f|mil[aei]?|cal[ei]?|pies?)$/i.test(m[2].trim())) return null; a = unit(m[2]); b = a?.by && UNITS.find((u) => u.name === a.by); }
+    if (!asked) { if (/^(in|f|mil[aei]?|cal[ei]?|pies?|toli?)$/i.test(m[2].trim())) return null; a = unit(m[2]); b = a?.by && UNITS.find((u) => u.name === a.by); }
     if (!a || !b) return null;
     const n = turn(Number(m[1]), a, b), show = (v, u) => new Intl.NumberFormat(lang, { style: 'unit', unit: u.name, unitDisplay: 'short', maximumFractionDigits: Math.abs(v) < 1 ? 4 : 2 }).format(v), got = show(n, b);
     return { text: m[1].replace('.', lang === 'en' ? '.' : ',') + ' ' + said.trim() + ' = ' + got, copy: got, first: asked };
@@ -103,7 +103,7 @@
   // { text: what to show, copy: what Enter copies, first: whether it was surely meant } or null.
   A.count = (typed, lang) => {
     if (typed.length > 120 || !/\d/.test(typed)) return null;
-    const text = plain(typed.trim().replace(/\s*=\s*$/, ''), lang), of = /^([\d.]+)\s*%\s*(?:от|з|із|від|of|von|de|z|od)\s+([\d.]+)$/iu.exec(text);
+    const text = plain(typed.trim().replace(/\s*=\s*$/, ''), lang), of = /^([\d.]+)\s*%\s*(?:от|з|із|від|of|von|de|din|z|od)\s+([\d.]+)$/iu.exec(text);
     try {
       const n = of ? of[1] / 100 * of[2] : sum(text), show = (more) => new Intl.NumberFormat(lang, { maximumSignificantDigits: 12, ...more, ...(n && (Math.abs(n) >= 1e15 || Math.abs(n) < 1e-9) ? { notation: 'scientific' } : {}) }).format(n);
       if (Number.isFinite(n)) return { text: typed.trim().replace(/\s*=\s*$/, '') + ' = ' + show(), copy: show({ useGrouping: false }), first: !/^\d+(?:[-/.:]\d+)+$/.test(typed.trim()) }; // "24/7", "31-12-2026" are not sums
