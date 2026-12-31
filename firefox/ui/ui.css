@@ -442,6 +442,12 @@ body:not(.wall) .wall-tools .ic,body.wall .wall-tools .add,.private .wall-tools{
 .backdrop{position:fixed;inset:0}
 /* The same glass as the window: what is behind shows through, and the tint keeps it apart from a white page. */
 .card.rested{background-color:hsla(var(--h),var(--gs,var(--s)),calc(var(--l) + 4%),.55);backdrop-filter:blur(28px) saturate(1.6);transition:background-color .3s}
+/* Dark glass over a white page is grey: the grey words on it are lighter than elsewhere, the glass a little thicker, and what is chosen lies in a dark groove, not a light one. Every word keeps a contrast of 4.5. */
+@media (prefers-color-scheme:dark){
+  .card{--quiet:#cbd8dd}
+  .card.rested{background-color:hsla(var(--h),var(--gs,var(--s)),calc(var(--l) + 4%),.6)}
+  .card .seg{background:rgba(0,0,0,.2)}
+}
 /* On its way out the glass thickens little by little: at once it looked like a dark blink over a white page. */
 .card.leaving{transition:background-color .16s}
 [plain] .card.leaving{transition:none}
@@ -545,7 +551,8 @@ body:not(.layout-none) .only-none{display:none}
 .translate{transform-origin:calc(100% - 163px) -26px;right:134px;top:50px;width:320px;padding:8px}
 .pair{display:flex;gap:6px}
 .pair button{position:relative;flex:1;min-width:0;height:52px;padding:0 30px 0 12px;text-align:left;background:var(--press)}
-.pair small{display:block;font-size:12px;color:var(--quiet)}
+.pair small{display:block;font-size:12px;color:color-mix(in srgb,var(--ink) 80%,var(--quiet))}
+@media (prefers-color-scheme:dark){.pair button{background:rgba(255,255,255,.04)}}
 .pair span{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .pair svg{position:absolute;right:9px;top:19px;width:15px;height:15px;color:var(--quiet);transition:rotate .3s var(--spring)}
 .pair [aria-expanded=true] svg{rotate:180deg}
