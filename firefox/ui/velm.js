@@ -80,6 +80,12 @@ if (document.documentElement.getAttribute("windowtype") == "navigator:browser") 
       matches: ["http://*/*", "https://*/*", "file:///*"], allFrames: true, messageManagerGroups: ["browsers"],
       safeForUntrustedWebProcess: true, // it can only say "there is a video" and the like
     });
+    ChromeUtils.registerWindowActor("VelmWait", {
+      parent: { esModuleURI: velm.BASE + "VelmWaitParent.sys.mjs" },
+      child: { esModuleURI: velm.BASE + "VelmWaitChild.sys.mjs", events: { DOMContentLoaded: {} } },
+      matches: ["about:neterror?*"], messageManagerGroups: ["browsers"],
+      safeForUntrustedWebProcess: true, // the page stands in the process of the site; the parent believes only what it sees itself
+    });
   } catch (e) { /* another window has done it */ }
   ChromeUtils.importESModule(velm.BASE + "VelmAds.sys.mjs").VelmAds.start();
   ChromeUtils.importESModule(velm.BASE + "VelmRest.sys.mjs").VelmRest.start();
@@ -121,14 +127,14 @@ Object.assign(velm, (() => {
   const SETTINGS = {
     layout: ["velm.layout", ["side", "top", "none"]], language: ["velm.language", ["auto", "ru", "uk", "en", "de", "es", "fr", "pl"]], engine: ["velm.engine", ["google", "duckduckgo"]],
     accentLight: ["velm.accent.light", ACCENTS], accentDark: ["velm.accent.dark", ACCENTS],
-    mark: ["velm.tabs.mark", ["icons", "dots"]], narrow: ["velm.side.narrow", YES], peek: ["velm.side.peek", YES],
+    mark: ["velm.tabs.mark", ["icons", "dots"]], narrow: ["velm.side.narrow", YES],
     motion: ["velm.motion", YES], pass: ["velm.pass", YES], pet: ["velm.pet", YES], live: ["velm.live", YES], google: ["velm.google", YES], ai: ["velm.ai", YES], hints: ["velm.hints", YES],
     shield: ["privacy.trackingprotection.enabled", YES], dark: ["velm.dark", YES], renew: ["velm.update.auto", YES],
   };
   const THEME = "ui.systemUsesDarkTheme", PLACE = "browser.download.useDownloadDir", KEEP = "browser.startup.page"; // 3: the tabs of the last time, 1: a new tab
   const get = (key) => {
     const [name, values] = SETTINGS[key];
-    const value = values == YES ? Services.prefs.getBoolPref(name, !["dark", "narrow", "peek"].includes(key)) : Services.prefs.getStringPref(name, values[0]);
+    const value = values == YES ? Services.prefs.getBoolPref(name, !["dark", "narrow"].includes(key)) : Services.prefs.getStringPref(name, values[0]);
     return values.includes(value) ? value : values[0];
   };
   const theme = () => (Services.prefs.prefHasUserValue(THEME) ? (Services.prefs.getIntPref(THEME) ? "dark" : "light") : "system");
@@ -260,7 +266,7 @@ Object.assign(velm, (() => {
     iconAt.set(host, n);
     return n;
   }
-  const WITH_TABS = ["main", "overlay", "side"];
+  const WITH_TABS = ["main", "overlay"];
 
   function hostOf(url) {
     try { const u = new URL(url); return u.host.replace(/^www\./, "") || url; } catch { return url; }
@@ -438,8 +444,8 @@ Object.assign(velm, (() => {
   let naming = false;
   // The name is written right on the group. Where there is no room for it, the list of tabs opens as a card.
   function askName(id) {
-    if (!popup && !peeking && (get("layout") == "none" || (get("layout") == "side" && get("narrow")))) openPopup("tabs");
-    const name = popup?.kind == "tabs" ? "overlay" : peeking ? "side" : "main";
+    if (!popup && (get("layout") == "none" || (get("layout") == "side" && get("narrow")))) openPopup("tabs");
+    const name = popup?.kind == "tabs" ? "overlay" : "main";
     pushNow();
     setTimeout(() => { if (!groupOf(id)) return; naming = true; parts[name].el.focus(); velm.emit(name, "naming", id); }, name == "overlay" ? 260 : 30);
   }
@@ -465,6 +471,14 @@ Object.assign(velm, (() => {
   const { VelmLater } = lazy;
   const canPut = (tab) => !secret && !velm.single && !tab.pinned && !isLeaving(tab) && /^https?:/.test(urlOf(tab));
   let putAway = null, putClock = 0;
+  // A bookmark was just made or taken away: a drop says so and offers to take it back.
+  let marked = null, markClock = 0;
+  function tellMark(it) {
+    clearTimeout(markClock);
+    marked = it;
+    if (it) markClock = setTimeout(function gone() { if (parts.island.win.document.querySelector("[data-kind=mark]:hover")) { markClock = setTimeout(gone, 1000); return; } marked = null; push(); }, 6000);
+    push();
+  }
   async function sendShelf() {
     const items = VelmLater.list.slice(0, 6).map(colored);
     await faces(items);
@@ -664,7 +678,11 @@ Object.assign(velm, (() => {
     const view = {
       onDownloadAdded: (d) => { loads.list.unshift(d); was.set(d, d.stopped); if (loads.loaded) { loads.fresh = true; changed(); } },
       onDownloadChanged: (d) => {
-        if (d.stopped && was.get(d) === false && (d.succeeded || d.error) && !d.canceled) { loads.last = { d, until: Date.now() + 20000 }; setTimeout(changed, 20050); }
+        if (d.stopped && was.get(d) === false && (d.succeeded || d.error) && !d.canceled) {
+          // It says what came, waits for a moment and goes; under the cursor it stays.
+          const last = (loads.last = { d }), gone = () => { if (loads.last != last) return; if (parts.island.win?.document.querySelector("[data-kind=download]:hover")) return void setTimeout(gone, 1000); loads.last = null; changed(); };
+          setTimeout(gone, d.succeeded ? 8000 : 20000);
+        }
         was.set(d, d.stopped);
         changed();
       },
@@ -773,10 +791,11 @@ Object.assign(velm, (() => {
         const { title, artist } = track(tab);
         list.push({ kind: "media", id: idOf(tab), title: title || tab.label, more: artist || showHost(urlOf(tab)), color: colors.get(hostOf(urlOf(tab))) || null, paused: more(tab).sound != "playing", video: !!more(tab).video });
       }
-      const [active] = going(), last = loads.last && Date.now() < loads.last.until ? loads.last.d : null, d = active || last;
+      const [active] = going(), last = loads.last?.d, d = active || last;
       if (d) { const e = entry(d); list.push({ kind: "download", id: e.id, title: e.name, state: e.state, paused: e.paused, progress: active ? progress() : 1, more: Math.max(0, going().length - 1) }); }
     }
     list.splice(3);
+    if (marked) list.push({ kind: "mark", id: marked.id, title: marked.title, on: marked.on });
     if (putAway) list.push({ kind: "later", id: putAway.id, title: putAway.title });
     if (shot) list.push({ kind: "shot", id: shot.id, state: shot.state, pic: shot.pic });
     // How large the page is, for a moment after it was changed.
@@ -910,6 +929,14 @@ Object.assign(velm, (() => {
   }
 
   const liveActs = {
+    mark: async ({ act }) => {
+      const it = marked;
+      tellMark(null);
+      if (act == "open") openPopup("library", "bookmarks");
+      if (act != "undo" || !it) return;
+      if (it.on) await commands.unstar(it.url);
+      else for (const { parentGuid, index, url, title } of it.was) await lazy.PlacesUtils.bookmarks.insert({ parentGuid, index, url, title });
+    },
     later: ({ act }) => {
       const it = putAway;
       clearTimeout(putClock);
@@ -1378,14 +1405,16 @@ Object.assign(velm, (() => {
       const tab = gBrowser.selectedTab, url = urlOf(tab), { bookmarks } = lazy.PlacesUtils;
       if (popup?.kind != "library") closePopup();
       if (secret || isStart(tab)) return;
-      if (starred.has(url)) await commands.unstar(url);
-      else await bookmarks.insert({ parentGuid: bookmarks.unfiledGuid, url, title: tab.label });
+      const on = !starred.has(url), title = tab.label, was = on ? await bookmarks.insert({ parentGuid: bookmarks.unfiledGuid, url, title }) : await commands.unstar(url);
+      if (on) await readMarks(); // a second press right after the first must take it away, not add it once more
+      tellMark({ id: Date.now(), url, title, on, was });
     },
     unstar: async (url) => {
       const found = [];
       await lazy.PlacesUtils.bookmarks.fetch({ url }, (b) => found.push(b));
       for (const b of found) await lazy.PlacesUtils.bookmarks.remove(b);
       await readMarks();
+      return found;
     },
     // The list is read again only when they are really gone, otherwise the old ones would come back into it.
     forget: async ({ url }) => { await lazy.PlacesUtils.history.remove(url); pastGone(); },
@@ -1650,17 +1679,15 @@ Object.assign(velm, (() => {
       const run = ++edgeRun, tab = gBrowser.selectedTab;
       Promise.all([new Promise((soon) => requestAnimationFrame(soon)), ...(tab.splitview?.tabs ?? [tab]).map(laid)]).then(() => { if (run == edgeRun) root.removeAttribute("velm-edging"); });
     },
-    fold: () => { if (get("layout") == "side" && !velm.single) { closePopup(); hideSide(); set({ key: "narrow", value: !get("narrow") }); } },
-    peek: (on) => (on ? showSide() : hideSide()),
+    fold: () => { if (get("layout") == "side" && !velm.single) { closePopup(); set({ key: "narrow", value: !get("narrow") }); } },
     // The card with the name of the tab under the cursor, beside its icon.
     hint: (what) => {
       const { side } = parts;
-      if (!side?.ready || peeking) return;
+      if (!side?.ready) return;
       if (what) { if (popup || get("layout") != "side" || !get("narrow")) return; side.el.style.width = "400px"; side.el.toggleAttribute("hint", true); }
       velm.emit("side", "hint", what);
     },
     hinted: () => parts.side?.el.removeAttribute("hint"),
-    peeked: () => { if (!peeking) parts.side?.el.removeAttribute("shown"); },
     layout: (name) => { closePopup(); set({ key: "layout", value: name }); },
     address: editAddress,
     // The shield for the site in front only. Some sites do not work without their ads.
@@ -1828,35 +1855,11 @@ Object.assign(velm, (() => {
     el.toggleAttribute("shown", shown);
     if (shown && !was) velm.emit("island", "shown");
   }
-  // ---- the narrow strip of tabs at the side: under the cursor the whole panel comes out over the page
+  // ---- the panel of tabs at the side
   const WIDTH = 216, sideWidth = () => Math.max(180, Math.min(360, Services.prefs.getIntPref("velm.side.width", WIDTH)));
-  let edgeRun = 0, sideAt = WIDTH, pageWidth = 0, peeking = false, peekTimer = 0;
-  const canPeek = () => get("layout") == "side" && get("narrow") && get("peek") && !velm.single && !popup;
-  function showSide() {
-    clearTimeout(peekTimer);
-    peekTimer = 0;
-    if (peeking || !canPeek() || !parts.side?.ready) return;
-    peeking = true;
-    const { el } = parts.side;
-    velm.emit("side", "hint", null);
-    el.style.width = sideWidth() + 16 + 24 + "px";
-    velm.emit("side", "rise", parts.main.win.document.querySelector(".tabs-side").scrollTop);
-    el.toggleAttribute("shown", true);
-    pushNow();
-  }
-  function hideSide() {
-    clearTimeout(peekTimer);
-    peekTimer = 0;
-    if (!peeking) return;
-    peeking = false;
-    velm.emit("side", "sink");
-  }
+  let edgeRun = 0, sideAt = WIDTH, pageWidth = 0;
   // The cursor opens the island and brings out the window buttons.
   function onMove(x, y, buttons) {
-    if (peeking) {
-      const out = !buttons && (x > sideWidth() + 24 || y < 40);
-      if (!out) { clearTimeout(peekTimer); peekTimer = 0; } else peekTimer ||= setTimeout(hideSide, 160);
-    }
     if (get("layout") != "none") return;
     const now = Date.now();
     cursor = { x, y };
@@ -1947,10 +1950,9 @@ Object.assign(velm, (() => {
     markStart();
     // What stands over the page beside the narrow strip is made only for those who have it.
     if (!parts.side && layout == "side" && get("narrow") && !velm.single) addPart("side");
-    if (peeking && !canPeek()) hideSide();
     const url = urlOf(tab);
     const state = {
-      mark: get("mark"), side: { width: sideWidth(), narrow: get("narrow") }, peek: get("peek"), peeking,
+      mark: get("mark"), side: { width: sideWidth(), narrow: get("narrow") },
       private: secret, single: velm.single, video: !!more(tab).video, live, cramped, tight, finding: finding && { text: finding.text, at: finding.at, total: finding.total, n: finding.n }, liveOn: get("live"), voice: voice.able || VelmVoice.own, ownVoice: VelmVoice.own, model: VelmVoice.state,
       language: get("language"), lang: VelmLang.current, version: named, home: popup && ["library", "welcome"].includes(popup.kind) ? VelmHome.main : null, update: VelmUpdate.state, renew: get("renew"), layout, maximized: window.windowState == window.STATE_MAXIMIZED,
       translate: translation(tab), phrase: phrase && { from: phrase.from, to: phrase.to, state: phrase.state, result: phrase.result },
@@ -2201,7 +2203,12 @@ Object.assign(velm, (() => {
   }
 
   Object.defineProperty(velm, "popup", { get: () => popup });
-  return { start, speak, commands, placeAt, listen, arrived, heard, dragFile, push };
+  // The words for the page of a site which did not open: it stands in another process and has none of its own.
+  const WAIT = ["Ждём ответа от {name}", "Velm попробует ещё раз через {n} с и откроет сайт сам", "Пробуем ещё раз…", "Нет интернета", "Velm откроет сайт сам, как только связь появится", "Сайт {name} не отвечает", "Возможно, он сейчас не работает. Попробуйте позже.",
+    "Сайт {name} не нашёлся", "Проверьте, нет ли в адресе ошибки", "Страница не открылась", "Попробовать сейчас", "Найти в {name}", "Подробности"];
+  const waiting = () => ({ words: Object.fromEntries(WAIT.map((w) => [w, say(w)])), engine: VelmAddress.ENGINES[get("engine")].name, search: VelmAddress.ENGINES[get("engine")].search });
+
+  return { start, speak, commands, waiting, placeAt, listen, arrived, heard, dragFile, push };
 })());
 
 // As early as possible, so that nothing of the engine starts in another language.

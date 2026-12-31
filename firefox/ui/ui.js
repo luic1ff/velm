@@ -132,8 +132,7 @@ window.velm.on('state', (next) => {
     $('.max-icon').setAttribute('href', state.maximized ? '#unmax' : '#max');
     document.body.classList.toggle('out', !state.corner);
   }
-  else if (part === 'side') { drawQuick(); drawLoads(); drawTabs($('.tabs-side')); }
-  else drawChrome(current);
+  else if (part === 'main') drawChrome(current); // the layer beside the strip has only its card
 });
 
 const nameOf = (t) => t.title || t.host || say('Новая вкладка');
@@ -399,6 +398,13 @@ const DRIPS = {
     $('.go', el).textContent = say('Вернуть');
     label($('.go', el), say('Вернуть') + ': ' + item.title);
   } },
+  mark: { html: '<span class="sign"><svg><use href="#star"/></svg></span><button class="text" data-act="open"></button><button class="go" data-act="undo"></button>', draw: (el, item) => {
+    $('.text', el).textContent = say(item.on ? 'В закладках' : 'Убрано из закладок');
+    label($('.text', el), item.title);
+    $('.sign', el).classList.toggle('full', item.on);
+    $('.go', el).textContent = say(item.on ? 'Убрать' : 'Вернуть');
+    label($('.go', el), say(item.on ? 'Убрать' : 'Вернуть') + ': ' + item.title);
+  } },
   zoom: { html: button('reduce', 'minus') + '<button class="text" data-act="reset"></button>' + button('enlarge', 'plus'), draw: (el, item) => {
     $('.text', el).textContent = item.percent + '%';
     label($('.text', el), say('Обычный размер') + ' (Ctrl + 0)');
@@ -433,15 +439,18 @@ const DRIPS = {
     label($('[data-act=pip]', el), say('Видео поверх окон'));
     $('[data-act=pip]', el).hidden = !item.video;
   } },
-  download: { html: '<i class="water"><svg viewBox="0 0 200 8" preserveAspectRatio="none"><path d="M0 4Q12.500 0 25 4T50 4T75 4T100 4T125 4T150 4T175 4T200 4V8H0Z"/></svg></i><span class="sign"><svg><use/></svg></span><button class="text"><span></span><small></small></button>' + button('pause', 'pause', true) + button('folder', 'folder') + button('hide', 'x', true), draw: (el, item) => {
+  download: { html: '<i class="water"><svg viewBox="0 0 200 8" preserveAspectRatio="none"><path d="M0 4Q12.500 0 25 4T50 4T75 4T100 4T125 4T150 4T175 4T200 4V8H0Z"/></svg></i><span class="sign"><svg><use/></svg></span><button class="text"><span></span><small></small></button><button class="go" data-act="open"></button>' + button('pause', 'pause', true) + button('folder', 'folder') + button('hide', 'x', true), draw: (el, item) => {
     const going = item.state === 'going', done = item.state === 'done', was = el.classList.contains('ready');
-    el.classList.toggle('ready', done);
+    const turn = () => { el.classList.toggle('ready', done); el.classList.toggle('whole', !going); };
+    if (done !== was && el.item) { fit(0, 260); stretch(turn); } else turn();
+    $('.go', el).hidden = !done;
+    $('.go', el).textContent = say('Открыть');
     el.classList.toggle('quiet', item.paused || !going);
     el.draggable = done;
     // The water rises by a whole pixel or not at all: otherwise it is on its way all the time.
     const level = item.progress || 0;
     if (el.level === undefined || !going || Math.abs(el.level - level) > 0.024) { el.level = level; el.style.setProperty('--p', level); }
-    $('.sign use', el).setAttribute('href', done ? '#done' : going ? '#down' : '#x');
+    $('.sign use', el).setAttribute('href', done ? '#done' : going ? '#down' : '#info');
     $('.text span', el).textContent = item.title;
     $('small', el).textContent = item.state === 'failed' ? say('Не скачалось') : going ? Math.round(item.progress * 100) + '%' + (item.more ? '  +' + item.more : '') : '';
     $('.text', el).dataset.act = done ? 'open' : 'list';
@@ -498,15 +507,16 @@ function drawLive() {
       el = document.createElement('div');
       el.className = 'drip';
       el.dataset.kind = item.kind;
+      el.classList.toggle('whole', ['update', 'shot', 'later', 'mark', 'zoom'].includes(item.kind));
       html(el, DRIPS[item.kind].html);
       el.onclick = (event) => { const act = event.target.closest('[data-act]')?.dataset.act; if (act) send('live', { kind: item.kind, id: el.item.id, act }); };
       el.ondragstart = (event) => window.velm.drag(event, el.item.id);
       // It opens under the cursor; the view makes room first.
-      el.onpointerenter = () => { clearTimeout(el.away); if (el.sinking || el.classList.contains('open')) return; fit(0, 260); stretch(() => el.classList.add('open')); follow(); };
-      const close = (ms) => { el.away = setTimeout(() => { if (el.sinking) return; stretch(() => el.classList.remove('open')); follow(); fit(600); }, ms); };
+      el.onpointerenter = () => { clearTimeout(el.away); if (el.sinking || el.matches('.open,.whole')) return; fit(0, 260); stretch(() => el.classList.add('open')); follow(); };
+      const close = (ms) => { el.away = setTimeout(() => { if (el.sinking || !el.classList.contains('open')) return; stretch(() => el.classList.remove('open')); follow(); fit(600); }, ms); };
       el.onpointerleave = () => { if (!el.sinking) close(220); };
       // What has just begun says its name once; then it is small and opens under the cursor, like the island.
-      if (!state.cramped) { el.classList.add('open'); close(4000); }
+      if (!state.cramped && !el.matches('.whole')) { el.classList.add('open'); close(4000); }
     }
     known.delete(item.kind);
     DRIPS[item.kind].draw(el, item);
@@ -583,19 +593,29 @@ function drawChrome(current) {
   if (state.layout === 'top' ? url.contains(guard) : !url.contains(guard)) { if (state.layout === 'top') $('#extensions').before(guard); else star.before(guard); }
   url.classList.toggle('none', !host);
   document.body.classList.toggle('open-lock', state.trust === 'open');
-  $('.lock use').setAttribute('href', state.trust === 'open' ? '#unlock' : state.trust ? '#lock' : '#info');
+  const sign = state.trust === 'open' ? '#unlock' : state.trust ? '#lock' : '#info', use = $('.lock use'), another = use.getAttribute('href') !== sign;
+  if (another) { use.setAttribute('href', sign); if (address.textContent && host) move($('.lock svg'), [{ opacity: 0, scale: .6 }, { opacity: 1, scale: 1 }], { duration: 380, easing: spring() }); }
   label($('.lock'), state.trust === 'open' ? say('Соединение не защищено') : state.trust ? say('Соединение защищено') : say('Защита'));
   star.hidden = !current?.url || !!current.error || state.private;
   label(star, state.starred ? say('Убрать из закладок') : say('Добавить в закладки'));
-  if (state.starred && !document.body.classList.contains('starred') && address.textContent === host) move($('svg', star), { scale: [1, 1.45, 1] }, { duration: 420, easing: spring() });
+  // The star jumps when it is given and sinks when it is taken; another page with a star of its own only shows it.
+  if (state.starred !== document.body.classList.contains('starred') && drawChrome.url === current?.url) move($('svg', star), state.starred ? [{ scale: .7, rotate: '-24deg' }, { scale: 1, rotate: '0deg' }] : [{ scale: .8, rotate: '.03deg' }, { scale: 1, rotate: '.03deg' }], { duration: state.starred ? 560 : 360, easing: spring() });
+  drawChrome.url = current?.url;
   document.body.classList.toggle('starred', state.starred);
   crowd();
   if (address.textContent !== host) {
-    const was = !!address.textContent;
-    address.getAnimations().forEach((a) => a.id === 'words' && a.cancel());
+    // The old name leaves upwards and the new one comes after it from below: short, for tabs are changed all day long.
+    const was = address.textContent;
+    address.words?.cancel();
+    $('.was', url)?.remove();
     address.textContent = host;
-    const comes = was && host && move(address, [{ color: 'transparent' }, { color: getComputedStyle(address).color }], { duration: 240, easing: 'ease-out' });
-    if (comes) comes.id = 'words';
+    if (was && host && state.layout === 'side' && !still.matches) {
+      const old = Object.assign(document.createElement('span'), { className: 'was', textContent: was, ariaHidden: 'true' });
+      url.append(old);
+      const goes = move(old, [{ opacity: 1, translate: '0 0' }, { opacity: 0, translate: '0 -7px' }], { duration: 130, easing: 'ease-in', fill: 'forwards' });
+      if (goes) goes.onfinish = goes.oncancel = () => old.remove(); else old.remove();
+      address.words = move(address, [{ opacity: 0, translate: '0 8px' }, { opacity: 1, translate: '0 0' }], { duration: 260, delay: 50, easing: 'cubic-bezier(.2,.8,.3,1)', fill: 'backwards' });
+    }
   }
   drawWays();
   drawReload(current);
@@ -607,7 +627,10 @@ function drawChrome(current) {
   $('#translate').classList.toggle('on', state.translate?.state === 'done');
   document.body.classList.toggle('single', state.single);
   $('#split-button').classList.toggle('on', state.panes.length > 1);
-  $('#guard svg').style.fill = state.shield && !state.shieldFailed ? 'color-mix(in srgb, currentColor 22%, transparent)' : 'none';
+  const guarded = state.shield && !state.shieldFailed && !state.spared, sign2 = $('#guard svg');
+  if (sign2.guarded !== undefined && sign2.guarded !== guarded) move(sign2, [{ scale: guarded ? .7 : .85, rotate: '.03deg' }, { scale: 1, rotate: '.03deg' }], { duration: 460, easing: spring() });
+  sign2.guarded = guarded;
+  sign2.style.fill = guarded ? 'color-mix(in srgb, currentColor 22%, transparent)' : 'transparent';
   drawSide();
   if (state.layout === 'side') drawTabs($('.tabs-side'));
   if (state.layout === 'top') drawTabs($('.tabs-top'), true);
@@ -697,14 +720,8 @@ if (part === 'main') {
   edge.ondblclick = () => send('fold');
   addEventListener('resize', () => { if (state && !pull) drawSide(); });
 
-  // The strip opens by itself when the cursor rests on it, not when it only goes past or clicks.
-  let resting = 0;
   const aside = $('aside');
-  aside.onpointermove = (event) => {
-    if (!document.body.classList.contains('narrow') || !state.peek || event.buttons || held || pull || event.target.closest('.edge')) { clearTimeout(resting); resting = 0; return; }
-    resting ||= setTimeout(() => { resting = 0; send('peek', true); }, 130);
-  };
-  // Otherwise the tab under the cursor tells its name on a card beside it: the first one after a moment, the next ones at once.
+  // On the strip the tab under the cursor tells its name on a card beside it: the first one after a moment, the next ones at once.
   let hinted = null, soon = 0;
   const hint = (el) => {
     clearTimeout(soon);
@@ -717,14 +734,11 @@ if (part === 'main') {
     };
     soon = setTimeout(tell, !el ? 90 : hinted === null ? 260 : 0);
   };
-  aside.addEventListener('pointerover', (event) => hint(!state.peek && !held && !pull && !event.buttons && document.body.classList.contains('narrow') ? event.target.closest('.tab[data-id],.group') : null));
+  aside.addEventListener('pointerover', (event) => hint(!held && !pull && !event.buttons && document.body.classList.contains('narrow') ? event.target.closest('.tab[data-id],.group') : null));
   aside.checkHint = () => { if (hinted !== null && (![...state.tabs, ...state.groups].some((t) => t.id === hinted) || !document.body.classList.contains('narrow') || state.popup)) hint(null); };
-  aside.onpointerleave = aside.onpointerdown = () => { clearTimeout(resting); resting = 0; hint(null); };
+  aside.onpointerleave = aside.onpointerdown = () => hint(null);
 }
 if (part === 'side') {
-  const card = $('.peek'), inner = $('.peek > div'), list = $('.tabs-side');
-  let away = null;
-  // The sheet slides out from under the edge of the window while what is on it stands still: the names are uncovered, the icons do not move.
   const hint = $('.hint');
   let at = null, leaving = null;
   window.velm.on('hint', (what) => {
@@ -748,28 +762,6 @@ if (part === 'side') {
     if (seen) move(hint, { translate: [seen, place] }, { duration: 320, easing: spring() });
     else move(hint, [{ opacity: 0, scale: .9 }, { opacity: 1, scale: 1 }], { duration: 260, easing: 'cubic-bezier(.2,.9,.25,1)' });
   });
-  const slide = (out) => {
-    const width = card.offsetWidth, by = width - (NARROW + 16), now = (el) => parseFloat(getComputedStyle(el).translate) || 0;
-    const from = out || card.up ? now(card) : -by, to = out ? -by : 0, options = { duration: out ? 200 : 320, easing: out ? 'cubic-bezier(.4,0,.7,.4)' : 'cubic-bezier(.2,.9,.25,1)', fill: 'forwards' };
-    card.up = true;
-    document.body.classList.add('up');
-    [...card.getAnimations(), ...inner.getAnimations()].forEach((a) => a.cancel());
-    move(inner, { translate: [-from + 'px 0', -to + 'px 0'] }, options);
-    return move(card, { translate: [from + 'px 0', to + 'px 0'] }, options);
-  };
-  window.velm.on('rise', (top) => {
-    clearTimeout(away);
-    if (!card.up) { list.ids = null; if (list.drop) list.drop.at = null; } // what changed meanwhile is simply there
-    $('aside').style.width = innerWidth - 40 + 'px';
-    slide(false);
-    requestAnimationFrame(() => { list.scrollTop = top; });
-  });
-  window.velm.on('sink', () => {
-    const gone = () => { card.up = false; document.body.classList.remove('up'); send('peeked'); };
-    if (slide(true)) away = setTimeout(gone, 210); else gone();
-  });
-  document.documentElement.addEventListener('mouseleave', (event) => { if (!event.buttons && !held) send('peek', false); });
-  $('.edge').onclick = () => send('fold');
 }
 
 // ---- icons of the sites
@@ -1616,7 +1608,6 @@ function drawOverlay(current) {
   $('#folder small').title = state.folder;
   $('#folder-off').hidden = !state.ownFolder;
   $('.only-side').hidden = state.layout !== 'side';
-  $('.only-narrow').hidden = state.layout !== 'side' || !state.side.narrow;
   $('#language span').textContent = state.language === 'auto' ? say('Как в системе') : window.VelmLang.LANGUAGES[state.language];
   window.VelmSettings.draw();
   drawSite();
@@ -1651,9 +1642,12 @@ function drawOverlay(current) {
   $('#renew-auto').hidden = !update;
   $('#renew-now').hidden = !update || step === 'loading';
   $('#renew-now').textContent = step === 'ready' ? say('Обновить и перезапустить') : say('Проверить обновления');
-  $('#switch').setAttribute('aria-checked', String(state.shield));
-  $('#switch-here').hidden = !state.shield || !state.site;
-  $('#switch-here').setAttribute('aria-checked', String(!state.spared));
+  const safe = state.shield && !state.spared;
+  $('.guard .state').classList.toggle('off', !safe);
+  $('.guard .state b').textContent = safe ? say('Вы под защитой') : state.shield ? say('Защита выключена на этом сайте') : say('Защита выключена');
+  $('.guard .state small').textContent = state.site?.host || '';
+  $('#switch-here').setAttribute('aria-checked', String(safe));
+  $('#switch-here').onclick = () => send(state.shield ? 'shieldHere' : 'shield'); // switched off everywhere, it has to come back everywhere
   $('#guard-text').textContent = !state.shield || state.spared ? say('Реклама и трекеры разрешены.')
     : state.stopped ? say('Остановлено на этой странице: {n}', { n: state.stopped }) : say('Реклама и трекеры блокируются.');
 }
@@ -1789,7 +1783,8 @@ function drawSite() {
   if (!site) { sure = false; return; }
   const [icon_, words] = [$('#safe svg use'), $('#safe span')], small = document.createElement('small');
   icon_.setAttribute('href', site.secure ? '#lock' : '#unlock');
-  small.textContent = [site.host, site.by && say('Подтверждено: {name}', { name: site.by })].filter(Boolean).join(' · ');
+  $('#safe').classList.toggle('open', !site.secure);
+  small.textContent = site.secure ? site.by && say('Подтверждено: {name}', { name: site.by }) : say('Не вводите здесь пароли');
   words.replaceChildren(site.secure ? say('Соединение защищено') : say('Соединение не защищено'), small);
   $('#rights').replaceChildren(...site.rights.map((r) => {
     const el = document.createElement('div');
@@ -2156,7 +2151,7 @@ if (part === 'overlay') {
     [say('Дополнительные настройки'), 'visit-settings', undefined, 'gear'], [say('Инструменты разработчика'), 'tools', undefined, 'code'],
     ...(state.layout === 'side' ? [[state.side.narrow ? say('Развернуть вкладки') : say('Свернуть вкладки'), 'fold', undefined, 'side']] : []),
     ...[['side', say('Вкладки сбоку')], ['top', say('Вкладки сверху')], ['none', say('Без панелей')]].filter(([id]) => id !== state.layout).map(([id, name]) => [name, 'layout', id, id])
-  ].map(([name, cmd, value, icon]) => ({ name, icon, run: () => { send(cmd, value); if (cmd === 'set') send('closePopup'); } }));
+  ].map(([name, cmd, value, icon]) => ({ name, icon, group: 'order', run: () => { send(cmd, value); if (cmd === 'set') send('closePopup'); } }));
 
   // "таймер 10", "timer 1:30", "Timer 2 Std": minutes unless said otherwise.
   function timers(q) {
@@ -2167,65 +2162,77 @@ if (part === 'overlay') {
     const list = m[1] ? [m[2] ? m[1] * 60 + Number(m[2]) : Math.round((m[1] + '.' + (m[3] || 0)) * unit)] : [300, 600, 1500];
     return list.filter((s) => s >= 1 && s <= 86400).map((s) => ({
       name: say('Таймер') + ' ' + (s >= 3600 ? Math.floor(s / 3600) + ':' + String(Math.floor(s / 60) % 60).padStart(2, '0') : Math.floor(s / 60)) + ':' + String(s % 60).padStart(2, '0'),
-      icon: 'clock', note: say('Начать'), run: () => send('timer', s)
+      icon: 'clock', group: 'timer', does: 'Начать', run: () => send('timer', s)
     }));
   }
 
   // The first row is what Enter does.
   function search() {
     const text = typed.trim(), q = text.toLowerCase();
-    const pages = found.map((f) => ({ name: f.title, more: f.host, icon: f.kind, run: () => send('visit', { url: f.url }) }));
+    const pages = found.map((f) => ({ name: f.title, more: f.host, icon: f.kind, group: 'known', does: 'Открыть', run: () => send('visit', { url: f.url }) }));
     const open = state.tabs.filter((t) => t.id !== state.active && t.url)
-      .map((t) => ({ name: nameOf(t), more: t.host, dot: colorOf(t) || '#5b7a86', note: say('открыта'), run: () => send('pick', t.id) }));
+      .map((t) => ({ name: nameOf(t), more: t.host, tab: t, group: 'open', does: 'Перейти', run: () => send('pick', t.id) }));
     const kept = rows[chosen];
     if (!q) rows = [...open.slice(0, 4), ...pages].slice(0, 6);
     else {
       const target = window.VelmAddress.parseAddress(text);
-      const go = target.kind === 'url' ? { name: text, icon: 'go', note: say('Открыть'), run: () => send('go', text) }
-        : { name: text, icon: 'lens', note: window.VelmAddress.ENGINES[state.engine].name, run: () => send('go', text) };
+      const go = target.kind === 'url' ? { name: text, icon: 'go', group: 'site', does: 'Открыть', run: () => send('go', text) }
+        : { name: text, icon: 'lens', group: 'find', does: 'Найти', run: () => send('go', text) };
       const starts = (r) => q.length > 2 && r.name.toLowerCase().startsWith(q);
       const tabs = open.filter((r) => (r.name + ' ' + r.more).toLowerCase().includes(q)).slice(0, 3);
       const orders = commands().filter((r) => q.length > 1 && r.name.toLowerCase().split(' ').some((w) => w.startsWith(q)) || starts(r)).slice(0, 3);
-      const page = (host, url, more, dot) => ({ name: host, more, ...(dot ? { dot } : { icon: 'globe' }), run: () => send('visit', { url }) });
+      const page = (host, url, more, dot) => ({ name: host, more, group: 'site', does: 'Открыть', ...(dot ? { dot } : { icon: 'globe' }), run: () => send('visit', { url }) });
       const known = window.VelmSites.filter((s) => s.host !== site?.host && s.words.some((w) => w.startsWith(q))).slice(0, 2);
       const exact = !erasing && known.find((s) => s.words.includes(q) || s.host.split('.').at(-2) === q);
       const sites = known.map((s) => ({ ...page(s.host, 'https://' + s.host + '/', say(s.name)), first: s === exact }));
       const top = target.kind === 'url' || erasing ? timers(q) : [...timers(q), // after erasing, Enter means exactly what is left
         ...(site ? [page(site.host, site.url, '', vivid(site.color) ? site.color : '#5b7a86')] : []),
         ...tabs.filter(starts), ...orders.filter(starts), ...sites.filter((s) => s.first)];
-      const words = hints.filter((h) => h.toLowerCase() !== q).map((h) => ({ name: h, icon: 'lens', run: () => send('go', h) }));
+      const words = hints.filter((h) => h.toLowerCase() !== q).map((h) => ({ name: h, icon: 'lens', group: 'find', does: 'Найти', run: () => send('go', h) }));
       rows = [...top, go, ...[...sites, ...tabs, ...pages, ...words, ...orders].filter((r) => !top.includes(r) && !(r.first))].slice(0, 12);
     }
+    // What is alike stands together; the first row stays first, for it is what Enter does.
+    const order = [...new Set(rows.map((r) => r.group))];
+    rows = order.flatMap((g) => rows.filter((r) => r.group === g));
     // Late answers must not move the choice made with the arrows.
     chosen = kept ? rows.findIndex((r) => r.name === kept.name && r.more === kept.more) : -1;
     draw();
   }
+
+  const GROUPS = { open: 'Уже открыто', site: 'Сайты', known: 'Закладки и история', order: 'Команды', timer: 'Таймер' };
+  const headOf = (group) => (group === 'find' ? say('Найти в {name}', { name: window.VelmAddress.ENGINES[state.engine].name }) : say(GROUPS[group]));
 
   function draw() {
     const main = chosen >= 0 ? chosen : typed.trim() ? 0 : -1;
     const old = new Set([...box.querySelectorAll('.name')].map((n) => n.textContent));
     const buttons = rows.map((r, i) => {
       const button = document.createElement('button');
-      html(button, r.dot ? '<i class="dot"></i>' : '<svg><use/></svg>');
-      if (r.dot) button.firstChild.style.setProperty('--dot', r.dot);
+      html(button, (r.tab ? '<span class="pic"><i class="dot"></i><b aria-hidden="true"></b><img alt=""></span>' : r.dot ? '<i class="dot"></i>' : '<svg><use/></svg>') + '<span class="words"><span class="name"></span></span><kbd aria-hidden="true"></kbd>');
+      if (r.tab) { drawPic(button, r.tab); button.firstChild.style.setProperty('--dot', colorOf(r.tab) || '#5b7a86'); }
+      else if (r.dot) button.firstChild.style.setProperty('--dot', r.dot);
       else $('use', button).setAttribute('href', '#' + r.icon);
-      const name = document.createElement('span'), more = document.createElement('span');
-      name.className = 'name';
-      name.textContent = r.name;
-      more.textContent = r.note || r.more || '';
-      button.append(name, more);
+      $('.name', button).textContent = r.name;
+      if (r.more && r.more !== r.name) $('.words', button).append(Object.assign(document.createElement('small'), { textContent: r.more }));
+      $('kbd', button).textContent = [r.does && say(r.does), '↵'].filter(Boolean).join(' ');
       button.tabIndex = -1;
       button.classList.toggle('chosen', i === main);
       button.onclick = r.run;
       if (!old.has(r.name)) play(button, 300, (k) => { const w = 1 - (1 - k) ** 3; button.style.opacity = w; button.style.translate = k < 1 ? `0 ${(fromBelow() ? 10 : -10) * (1 - w)}px` : ''; }, null, Math.min(i, 8) * 22);
       return button;
     });
+    // A heading over every kind. Without panels the list grows upwards, and there the heading comes after its rows.
+    const out = [];
+    buttons.forEach((button, i) => {
+      const { group } = rows[i], head = (rows[i - 1]?.group !== group || fromBelow()) && Object.assign(document.createElement('h3'), { textContent: headOf(group) });
+      if (!fromBelow()) out.push(...(head ? [head] : []), button);
+      else out.push(button, ...(rows[i + 1]?.group !== group ? [head] : []));
+    });
     resize($('.palette'), () => {
       box.hidden = !rows.length;
-      box.replaceChildren(...buttons);
+      box.replaceChildren(...out);
     });
     flow(box, $('.chosen', box));
-    $('.chosen', box)?.scrollIntoView({ block: 'nearest' });
+    if (main === 0) box.scrollTop = 0; else $('.chosen', box)?.scrollIntoView({ block: 'nearest' });
   }
 
   const asked = (text) => popup?.kind === 'palette' && text === typed;
@@ -2552,6 +2559,14 @@ if (part === 'overlay') {
     return days === 0 ? say('Сегодня') : days === 1 ? say('Вчера') : new Date(time).toLocaleDateString(state.lang, { day: 'numeric', month: 'long', ...(days > 300 ? { year: 'numeric' } : {}) });
   }
 
+  // Today is told by the part of the day: people remember "it was in the morning", not the minutes.
+  function partName(time) {
+    if (Date.now() - time < 36e5) return say('За последний час');
+    if (dayName(time) !== say('Сегодня')) return dayName(time);
+    const h = new Date(time).getHours();
+    return say(h < 5 ? 'Сегодня ночью' : h < 12 ? 'Сегодня утром' : h < 18 ? 'Сегодня днём' : 'Сегодня вечером');
+  }
+
   // The sign of the site, as on its tab: the icon, else its first letter.
   // ---- passwords. The password itself comes only when it is asked for, and is hidden again after half a minute.
   const MASK = '••••••••••';
@@ -2679,14 +2694,18 @@ if (part === 'overlay') {
     closing = false;
     const out = [], face = new Map(items.filter((i) => i.face !== undefined).map((i) => [i.site, i.face]));
     for (const item of items) {
-      if (item.time && dayName(item.time) !== day) {
-        day = dayName(item.time);
+      const part = item.time ? (section === 'history' ? partName : dayName)(item.time) : '';
+      if (part && part !== day) {
+        day = part;
         const h = document.createElement('h3');
         h.textContent = h.dataset.key = day;
         out.push(h);
       }
       const clock = item.time ? new Date(item.time).toLocaleTimeString(state.lang, { hour: '2-digit', minute: '2-digit' }) : '';
-      const el = row(item.title || item.host, (item.folder ? item.folder + ' · ' : '') + item.host);
+      const el = row(item.title || item.host, [item.folder, item.title && item.host].filter(Boolean).join(' · ')), two = document.createElement('span');
+      two.className = 'two';
+      two.append(...$('.go', el).childNodes);
+      $('.go', el).append(two);
       if (clock) $('.go', el).append(Object.assign(document.createElement('span'), { className: 'when', textContent: clock }));
       el.dataset.key = item.url + (item.time || '');
       $('.go', el).prepend(signOf(item, face.get(item.site)));

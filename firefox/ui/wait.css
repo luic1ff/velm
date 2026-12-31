@@ -1,0 +1,30 @@
+/* This Source Code Form is subject to the terms of the Mozilla Public
+ * License, v. 2.0. If a copy of the MPL was not distributed with this
+ * file, You can obtain one at http://mozilla.org/MPL/2.0/. */
+
+/* The page of a site which did not open (VelmWaitChild). What the engine drew is under "Details". */
+.velm-wait{--line:light-dark(rgba(14,29,37,.12),rgba(255,255,255,.14));--accent:light-dark(#24566a,#6fb0c4);--quiet:light-dark(#33454e,#a9bac1)}
+.velm-wait body{display:block!important;margin:0!important;padding:0!important;min-width:0!important;min-height:0!important;box-sizing:border-box}
+.velm-wait body>:not(.velm-box){display:none!important}
+.velm-wait.velm-open body>:is(.container:not([hidden]),net-error-card,#certErrorAndCaptivePortalButtonContainer){display:block!important;max-width:640px!important;margin:0 auto!important;padding:0 32px 48px!important}
+.velm-box{min-height:100vh;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;padding:40px 24px;box-sizing:border-box;text-align:center;font-size:15px;line-height:1.5}
+.velm-open .velm-box{min-height:62vh}
+.velm-sign{position:relative;display:grid;place-items:center;width:72px;height:72px;margin-bottom:10px}
+.velm-sign>*{grid-area:1/1}
+.velm-sign b{font-size:20px;font-weight:600;font-variant-numeric:tabular-nums}
+.velm-sign svg{width:72px;height:72px;rotate:-90deg;fill:none;stroke-width:4;stroke-linecap:round}
+.velm-sign .back{stroke:var(--line)}
+.velm-sign .way{stroke:var(--accent);stroke-dasharray:175.93;transition:stroke-dashoffset .3s ease-out}
+.quiet .velm-sign{display:none}
+.velm-box h1{margin:0;font-size:24px;line-height:1.3;font-weight:600;letter-spacing:-.01em;overflow-wrap:anywhere;max-width:26em}
+.velm-box p{margin:0;max-width:46ch;color:var(--quiet);font-variant-numeric:tabular-nums}
+.velm-row{display:flex;flex-wrap:wrap;justify-content:center;gap:8px;margin-top:16px}
+.velm-box button{appearance:none;min-width:0;min-height:0;margin:0;height:40px;padding:0 18px;border:0;border-radius:12px;background:light-dark(rgba(14,29,37,.08),rgba(255,255,255,.1));color:inherit;font:500 14px/1 inherit;font-family:inherit;transition:scale .2s cubic-bezier(.2,.9,.3,1.2),background-color .15s}
+.velm-box button:hover{background:light-dark(rgba(14,29,37,.13),rgba(255,255,255,.16))}
+.velm-box button:active{scale:.97}
+.velm-box button:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.velm-box .main{background:var(--accent);color:light-dark(#fff,#0c1a20)}
+.velm-box .main:hover{background:color-mix(in srgb,var(--accent) 88%,light-dark(#000,#fff))}
+.velm-box button:disabled{opacity:.55}
+.velm-box .velm-more{margin-top:10px;height:32px;padding:0 12px;background:none;color:var(--quiet);font-weight:400;font-size:13px}
+@media (prefers-reduced-motion:reduce){.velm-sign .way,.velm-box button{transition:none}}

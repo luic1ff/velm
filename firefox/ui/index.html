@@ -114,17 +114,6 @@ file, You can obtain one at http://mozilla.org/MPL/2.0/. -->
 
 <template id="t-side">
   <div class="hint" hidden><b></b><span></span></div>
-  <div class="peek">
-    <div>
-      <aside>
-        <nav class="tabs-side" aria-label="Вкладки"></nav>
-        <button class="new-side" data-cmd="new" title="Ctrl + T"><svg><use href="#plus"/></svg><span>Новая</span></button>
-        <button class="below" hidden><span></span><svg><use href="#dn"/></svg></button>
-        <nav class="quick quick-side" aria-label="Быстрые кнопки"></nav>
-        <div class="edge" title="Оставить развёрнутыми (Ctrl + F10)"></div>
-      </aside>
-    </div>
-  </div>
 </template>
 
 <template id="t-start">
@@ -278,7 +267,6 @@ file, You can obtain one at http://mozilla.org/MPL/2.0/. -->
         <div class="line" data-also="иконки favicon icons"><span>Отметки вкладок</span><div class="seg" role="radiogroup" aria-label="Отметки вкладок"><button role="radio" data-set="mark" data-value="icons">Значки сайтов</button><button role="radio" data-set="mark" data-value="dots">Точки</button></div></div>
         <button class="line" data-also="сессия восстановить session restore" role="switch" data-set="keep"><span>Открывать прошлые вкладки<small>При запуске Velm. Иначе он начинает с чистой новой вкладки</small></span><span class="switch"><i></i></span></button>
         <button class="line only-side" data-also="ширина сжать compact width" role="switch" data-set="narrow"><span>Узкая полоска вкладок<small>Ширину можно менять и мышью: потяните край панели</small></span><span class="switch"><i></i></span></button>
-        <button class="line only-narrow" data-also="наведение hover" role="switch" data-set="peek"><span>Раскрывать полоску под курсором<small>Иначе рядом со значком видна карточка с названием</small></span><span class="switch"><i></i></span></button>
       </section>
       <section data-part="isle"><h3>Кнопки</h3>
         <button class="line" data-also="музыка music плеер" role="switch" data-set="live"><span>Живой островок<small>Музыка из других вкладок и загрузки внизу окна</small></span><span class="switch"><i></i></span></button>
@@ -377,10 +365,9 @@ file, You can obtain one at http://mozilla.org/MPL/2.0/. -->
   </div>
 
   <div class="card guard" role="dialog" aria-label="Защита" hidden>
-    <button role="switch" id="switch" data-cmd="shield">Защита<span class="switch"><i></i></span></button>
-    <button role="switch" id="switch-here" data-cmd="shieldHere">На этом сайте<span class="switch"><i></i></span></button>
-    <p id="guard-text"></p>
-    <div id="site"><hr><div id="safe"><svg><use/></svg><span></span></div><div id="rights"></div><button id="forget-site"></button></div>
+    <div class="state"><svg><use href="#shield"/></svg><span><b></b><small></small></span></div>
+    <div id="site"><div class="block"><button role="switch" id="switch-here"><span>Защита на этом сайте<small id="guard-text"></small></span><span class="switch"><i></i></span></button><div id="safe"><span></span><svg><use/></svg></div><div id="rights"></div></div><button id="forget-site"></button></div>
+    <button id="guard-all" class="on" data-cmd="popup" data-value="library:settings/guard">Защита на всех сайтах</button>
   </div>
 </template>
 

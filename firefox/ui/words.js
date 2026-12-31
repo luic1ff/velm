@@ -4,6 +4,39 @@
 
 // Words only this Velm needs, in the order of lang.js: Russian (the key), Ukrainian, English, German, Spanish, French, Polish.
 for (const line of `
+Защита на этом сайте|Захист на цьому сайті|Protection on this site|Schutz auf dieser Seite|Protección en este sitio|Protection sur ce site|Ochrona na tej stronie
+Защита на всех сайтах|Захист на всіх сайтах|Protection on all sites|Schutz auf allen Seiten|Protección en todos los sitios|Protection sur tous les sites|Ochrona na wszystkich stronach
+Вы под защитой|Ви під захистом|You are protected|Sie sind geschützt|Estás protegido|Vous êtes protégé|Jesteś pod ochroną
+Защита выключена|Захист вимкнено|Protection is off|Schutz ist aus|La protección está desactivada|La protection est désactivée|Ochrona jest wyłączona
+Защита выключена на этом сайте|Захист вимкнено на цьому сайті|Protection is off on this site|Schutz ist auf dieser Seite aus|Protección desactivada en este sitio|Protection désactivée sur ce site|Ochrona wyłączona na tej stronie
+Не вводите здесь пароли|Не вводьте тут паролі|Do not enter passwords here|Geben Sie hier keine Passwörter ein|No escribas contraseñas aquí|Ne saisissez pas de mot de passe ici|Nie wpisuj tu haseł
+Уже открыто|Уже відкрито|Already open|Schon geöffnet|Ya abiertas|Déjà ouverts|Już otwarte
+Сайты|Сайти|Sites|Websites|Sitios|Sites|Strony
+Закладки и история|Закладки та історія|Bookmarks and history|Lesezeichen und Verlauf|Marcadores e historial|Favoris et historique|Zakładki i historia
+Команды|Команди|Commands|Befehle|Comandos|Commandes|Polecenia
+Найти в {name}|Знайти в {name}|Search with {name}|Mit {name} suchen|Buscar con {name}|Rechercher avec {name}|Szukaj w {name}
+Перейти|Перейти|Go|Wechseln|Ir|Aller|Przejdź
+Найти|Знайти|Search|Suchen|Buscar|Rechercher|Szukaj
+За последний час|За останню годину|In the last hour|In der letzten Stunde|En la última hora|Dans la dernière heure|W ostatniej godzinie
+Сегодня ночью|Сьогодні вночі|Last night|Heute Nacht|Esta madrugada|Cette nuit|Dziś w nocy
+Сегодня утром|Сьогодні вранці|This morning|Heute Morgen|Esta mañana|Ce matin|Dziś rano
+Сегодня днём|Сьогодні вдень|This afternoon|Heute Nachmittag|Esta tarde|Cet après-midi|Dziś po południu
+Сегодня вечером|Сьогодні ввечері|This evening|Heute Abend|Esta noche|Ce soir|Dziś wieczorem
+В закладках|У закладках|Bookmarked|Als Lesezeichen gespeichert|En marcadores|Dans les favoris|W zakładkach
+Убрано из закладок|Прибрано із закладок|Bookmark removed|Lesezeichen entfernt|Marcador eliminado|Favori supprimé|Usunięto z zakładek
+Убрать|Прибрати|Remove|Entfernen|Quitar|Retirer|Usuń
+Ждём ответа от {name}|Чекаємо відповіді від {name}|Waiting for {name}|Warten auf {name}|Esperando a {name}|En attente de {name}|Czekamy na {name}
+Velm попробует ещё раз через {n} с и откроет сайт сам|Velm спробує ще раз через {n} с і відкриє сайт сам|Velm will try again in {n} s and open the site by itself|Velm versucht es in {n} s erneut und öffnet die Seite selbst|Velm lo intentará de nuevo en {n} s y abrirá el sitio solo|Velm réessaiera dans {n} s et ouvrira le site tout seul|Velm spróbuje ponownie za {n} s i sam otworzy stronę
+Пробуем ещё раз…|Пробуємо ще раз…|Trying again…|Neuer Versuch…|Intentándolo de nuevo…|Nouvelle tentative…|Próbujemy ponownie…
+Нет интернета|Немає інтернету|No internet|Kein Internet|Sin internet|Pas d’internet|Brak internetu
+Velm откроет сайт сам, как только связь появится|Velm відкриє сайт сам, щойно з’явиться зв’язок|Velm will open the site as soon as you are back online|Velm öffnet die Seite, sobald die Verbindung wieder da ist|Velm abrirá el sitio en cuanto vuelva la conexión|Velm ouvrira le site dès le retour de la connexion|Velm otworzy stronę, gdy tylko wróci połączenie
+Сайт {name} не отвечает|Сайт {name} не відповідає|{name} is not responding|{name} antwortet nicht|{name} no responde|{name} ne répond pas|{name} nie odpowiada
+Возможно, он сейчас не работает. Попробуйте позже.|Можливо, він зараз не працює. Спробуйте пізніше.|It may be down right now. Try again later.|Vielleicht ist die Seite gerade nicht erreichbar. Versuchen Sie es später.|Puede que ahora no funcione. Inténtalo más tarde.|Il est peut-être en panne. Réessayez plus tard.|Być może teraz nie działa. Spróbuj później.
+Сайт {name} не нашёлся|Сайт {name} не знайдено|{name} was not found|{name} wurde nicht gefunden|No se encontró {name}|{name} est introuvable|Nie znaleziono {name}
+Проверьте, нет ли в адресе ошибки|Перевірте, чи немає в адресі помилки|Check the address for a mistake|Prüfen Sie die Adresse auf Tippfehler|Comprueba si hay un error en la dirección|Vérifiez que l’adresse est correcte|Sprawdź, czy w adresie nie ma błędu
+Страница не открылась|Сторінка не відкрилася|The page did not open|Die Seite wurde nicht geöffnet|La página no se abrió|La page ne s’est pas ouverte|Strona się nie otworzyła
+Попробовать сейчас|Спробувати зараз|Try now|Jetzt versuchen|Probar ahora|Essayer maintenant|Spróbuj teraz
+Подробности|Подробиці|Details|Details|Detalles|Détails|Szczegóły
 Эта страница|Ця сторінка|This page|Diese Seite|Esta página|Cette page|Ta strona
 Кнопки|Кнопки|Buttons|Knöpfe|Botones|Boutons|Przyciski
 Защита и пароли|Захист і паролі|Protection and passwords|Schutz und Passwörter|Protección y contraseñas|Protection et mots de passe|Ochrona i hasła
@@ -165,8 +198,6 @@ Velm скопирует выбранное к себе. В другом брау
 Точки|Крапки|Dots|Punkte|Puntos|Points|Kropki
 Узкая полоска вкладок|Вузька смужка вкладок|Narrow tab strip|Schmale Tab-Leiste|Tira estrecha de pestañas|Barre d’onglets étroite|Wąski pasek kart
 Ширину можно менять и мышью: потяните край панели|Ширину можна змінювати й мишею: потягніть край панелі|You can also drag the edge of the panel to change its width|Die Breite lässt sich auch durch Ziehen am Rand ändern|También puede arrastrar el borde del panel para cambiar el ancho|Vous pouvez aussi faire glisser le bord du panneau|Szerokość można też zmienić, przeciągając krawędź panelu
-Раскрывать полоску под курсором|Розкривати смужку під курсором|Open the strip under the cursor|Leiste unter dem Mauszeiger öffnen|Abrir la tira al pasar el cursor|Ouvrir la barre au survol|Rozwijaj pasek pod kursorem
-Иначе рядом со значком видна карточка с названием|Інакше поруч зі значком видно картку з назвою|Otherwise a card with the title shows beside the icon|Sonst erscheint neben dem Symbol eine Karte mit dem Titel|Si no, junto al icono aparece una tarjeta con el título|Sinon, une carte avec le titre s’affiche à côté de l’icône|W przeciwnym razie obok ikony widać kartę z tytułem
 Потяните, чтобы изменить ширину. Двойной щелчок свернёт или развернёт вкладки (Ctrl + F10).|Потягніть, щоб змінити ширину. Подвійне клацання згорне або розгорне вкладки (Ctrl + F10).|Drag to change the width. Double-click to fold or unfold the tabs (Ctrl + F10).|Ziehen ändert die Breite. Doppelklick klappt die Tabs ein oder aus (Strg + F10).|Arrastre para cambiar el ancho. Doble clic para plegar o desplegar las pestañas (Ctrl + F10).|Faites glisser pour changer la largeur. Double-cliquez pour replier ou déplier les onglets (Ctrl + F10).|Przeciągnij, aby zmienić szerokość. Dwukrotne kliknięcie zwija lub rozwija karty (Ctrl + F10).
 Оставить развёрнутыми (Ctrl + F10)|Залишити розгорнутими (Ctrl + F10)|Keep unfolded (Ctrl + F10)|Ausgeklappt lassen (Strg + F10)|Mantener desplegadas (Ctrl + F10)|Garder dépliés (Ctrl + F10)|Pozostaw rozwinięte (Ctrl + F10)
 Свернуть вкладки|Згорнути вкладки|Fold the tabs|Tabs einklappen|Plegar las pestañas|Replier les onglets|Zwiń karty
