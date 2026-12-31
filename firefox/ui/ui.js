@@ -123,6 +123,7 @@ window.velm.on('state', (next) => {
   document.body.classList.toggle('private', state.private);
   document.body.classList.toggle('renew', state.update?.state === 'ready');
   for (const group of ['google', 'ai', 'voice']) document.body.classList.toggle('no-' + group, !state[group]);
+  document.body.classList.toggle('no-apps', !state.google && !state.ai && !state.ownApps);
   const current = state.tabs.find((t) => t.id === state.active);
   document.body.classList.toggle('mark-dots', state.mark === 'dots');
   tint(current && colorOf(current));
@@ -1592,7 +1593,7 @@ if (part === 'main') {
 // ---- popups
 
 let popup = null;
-let drawServices = null;
+let drawServices = null, findTabs = () => {};
 
 function drawOverlay(current) {
   document.querySelectorAll('[data-set]').forEach((b) => {
@@ -1627,7 +1628,7 @@ function drawOverlay(current) {
     el.hidden = false;
   }
   $('#split-text').textContent = state.panes.length > 1 ? say('Убрать второй экран') : say('Два экрана');
-  if (popup?.kind === 'tabs') drawTabs($('.tabs .tabs-side'));
+  if (popup?.kind === 'tabs') { drawTabs($('.tabs .tabs-side')); findTabs(); }
   drawServices();
   placePalette();
   const { model, ownVoice } = state;
@@ -1685,16 +1686,33 @@ function drawAddons() {
   if (rows.length !== box.childElementCount || rows.some((el, i) => box.children[i] !== el)) box.replaceChildren(...rows);
 }
 
-// Five sliders for the sound of all sites. While one is being drawn the card itself is ahead of the browser, which is told once a frame.
-const BANDS = [60, 250, 1000, 4000, 14000], REACH_DB = 12, equal = { now: null, told: 0 };
+// The sound of all sites as one line with five points. While one is being drawn the card itself is ahead of the browser, which is told once a frame.
+// Under every point lies a real slider: it takes the mouse and the keys, and tells its name to those who do not see the line.
+const BANDS = [60, 250, 1000, 4000, 14000], REACH_DB = 12, equal = { now: null, told: 0, wave: 0 }, WAVE = { h: 148, mid: 74, reach: 64 };
+const waveY = (v) => WAVE.mid - v / REACH_DB * WAVE.reach;
 function showBand(i, v) {
   const el = $('.bands').children[i], n = Math.round(v);
   equal.now[i] = v;
   $('input', el).value = v;
+  $('input', el).setAttribute('aria-valuetext', n + ' ' + say('дБ'));
   $('output', el).textContent = (n > 0 ? '+' : n < 0 ? '−' : '') + Math.abs(n);
-  el.style.setProperty('--v', -v / REACH_DB);
+  el.style.setProperty('--y', waveY(v) + 'px');
   el.classList.toggle('set', n !== 0);
-  $('#flat').disabled = !equal.now.some((x) => Math.round(x));
+  el.classList.toggle('high', v > 8);
+  if (!equal.wave) { equal.wave = 1; queueMicrotask(() => { equal.wave = 0; drawWave(); }); }
+}
+// Smooth, and never higher than its points: at a peak the line lies flat, so it does not swing past what was chosen.
+function drawWave() {
+  const box = $('.wave'), w = 284, step = w / BANDS.length, xs = [0, ...BANDS.map((_, i) => (i + .5) * step), w];
+  const ys = [equal.now[0], ...equal.now, equal.now.at(-1)].map(waveY), slope = ys.slice(1).map((y, i) => (y - ys[i]) / (xs[i + 1] - xs[i]));
+  const lean = xs.map((_, i) => { const a = slope[i - 1] ?? 0, b = slope[i] ?? 0; return a * b > 0 ? 2 * a * b / (a + b) : 0; }), n = (x) => x.toFixed(2);
+  let d = `M${n(xs[0])} ${n(ys[0])}`;
+  for (let i = 1; i < xs.length; i++) { const t = (xs[i] - xs[i - 1]) / 3; d += `C${n(xs[i - 1] + t)} ${n(ys[i - 1] + lean[i - 1] * t)} ${n(xs[i] - t)} ${n(ys[i] - lean[i] * t)} ${n(xs[i])} ${n(ys[i])}`; }
+  $('.line', box).setAttribute('d', d);
+  $('.fill', box).setAttribute('d', d + `V${WAVE.mid}H0Z`);
+  const on = equal.now.some((x) => Math.round(x));
+  $('#flat').disabled = !on;
+  $('.equal').classList.toggle('on', on);
 }
 function tellEqual() { equal.told ||= requestAnimationFrame(() => { equal.told = 0; send('equal', equal.now.map(Math.round)); }); }
 function drawEqual() {
@@ -1705,11 +1723,15 @@ function drawEqual() {
     box.replaceChildren(...BANDS.map((hz, i) => {
       const el = document.createElement('label'), name = hz < 1000 ? hz + ' ' + say('Гц') : hz / 1000 + ' ' + say('кГц');
       el.className = 'band';
-      html(el, '<output></output><span><input type="range" min="-12" max="12" step="1"></span><small></small>');
-      $('small', el).textContent = name;
-      const input = $('input', el);
-      input.ariaLabel = name;
-      input.oninput = () => { box.playing = null; showBand(i, Number(input.value)); tellEqual(); };
+      html(el, '<input type="range" min="-12" max="12" step="any"><i></i><output></output>');
+      const input = $('input', el), set = (v) => { box.playing = null; showBand(i, Math.max(-REACH_DB, Math.min(REACH_DB, v))); tellEqual(); };
+      input.ariaLabel = el.title = name;
+      input.oninput = () => { const v = Number(input.value); set(Math.abs(v) < .7 ? 0 : v); }; // the middle holds it a little
+      input.onchange = () => glideEqual(equal.now.map(Math.round), 160);
+      input.onkeydown = (event) => {
+        const by = { ArrowUp: 1, ArrowRight: 1, ArrowDown: -1, ArrowLeft: -1, PageUp: 3, PageDown: -3 }[event.key];
+        if (by) { event.preventDefault(); set(Math.round(equal.now[i]) + by); }
+      };
       input.ondblclick = () => glideEqual(equal.now.map((v, at) => (at === i ? 0 : v)));
       return el;
     }));
@@ -1718,10 +1740,10 @@ function drawEqual() {
   if (!equal.told && !box.playing && !$('input:active', box)) state.equal.forEach((v, i) => { if (v !== equal.now[i]) showBand(i, v); });
   $('#equal-text').hidden = !state.deaf;
 }
-function glideEqual(goal) {
-  const box = $('.bands'), was = [...equal.now], way = curve('--spring');
+function glideEqual(goal, ms = 420) {
+  const box = $('.bands'), was = [...equal.now], way = curve(ms < 300 ? '--settle' : '--spring');
   send('equal', goal);
-  play(box, 420, (k) => was.forEach((v, i) => { if (v !== goal[i]) showBand(i, k < 1 ? v + (goal[i] - v) * way(k) : goal[i]); }), () => { box.playing = null; });
+  play(box, ms, (k) => was.forEach((v, i) => { if (v !== goal[i]) showBand(i, k < 1 ? v + (goal[i] - v) * way(k) : goal[i]); }), () => { box.playing = null; });
 }
 
 // The page in another language.
@@ -2029,41 +2051,126 @@ if (part === 'overlay') {
     button.app = app;
     button.title = app.url.replace(/^https:\/\/(www\.)?|\/$/g, '');
     button.onclick = (event) => {
-      if (editing && button.closest('.google')) return change(app.id);
+      if (editing && button.closest('.g-apps')) return change(app.id);
       send('visit', { url: app.url, fresh: event.ctrlKey || !!state.tabs.find((t) => t.id === state.active)?.url });
     };
     return button;
   }
   const services = new Map(window.VelmApps.google.map((a) => [a.id, appButton(a)]));
-  $('.ai div').append(...window.VelmApps.ai.map(appButton));
+  // The last tile of a row: it does something instead of leading to a site.
+  function tile(icon, name, run) {
+    const button = document.createElement('button');
+    button.className = 'app act';
+    html(button, '<i><svg><use/></svg></i><span></span>');
+    $('use', button).setAttribute('href', '#' + icon);
+    button.lastChild.textContent = say(name);
+    button.onclick = run;
+    return button;
+  }
 
-  // The pencil: in this mode a click moves a service into the favourites or out of them.
+  // Sites of one's own: they come with their icons when the card opens and when the list changes.
+  let own = [];
+  const addForm = $('#add-app'), addField = $('input', addForm);
+  function drawOwn() {
+    const face = new Map(own.filter((a) => a.face !== undefined).map((a) => [a.site, a.face])), box = $('.mine div');
+    const make = tile('plus', 'Добавить', () => {
+      const t = state.tabs.find((x) => x.id === state.active);
+      if (addForm.hidden) { addField.value = /^https?:/.test(t?.url) && !own.some((a) => a.url === t.url) ? t.url : ''; addField.classList.remove('wrong'); }
+      grow($('.apps'), () => { addForm.hidden = !addForm.hidden; });
+      if (!addForm.hidden) { addField.focus(); addField.select(); }
+    });
+    make.hidden = state.private;
+    const before = $('.apps').offsetWidth ? new Map([...box.children].map((el) => [el.url, el])) : new Map();
+    box.replaceChildren(...own.map((a) => {
+      const el = before.get(a.url) || document.createElement('button');
+      if (el.className) return el;
+      el.className = 'app';
+      el.url = a.url;
+      el.title = a.title === a.host ? a.host : a.title + '\n' + a.host;
+      el.append(signOf(a, face.get(a.site)), Object.assign(document.createElement('span'), { textContent: a.title || a.host }));
+      el.onclick = (event) => (editing ? send('dropApp', a.url) : send('visit', { url: a.url, fresh: event.ctrlKey || !!state.tabs.find((t) => t.id === state.active)?.url }));
+      if (before.size) move(el, [{ opacity: 0, scale: .6 }, { opacity: 1, scale: 1 }], { duration: 420, easing: spring() });
+      return el;
+    }), make);
+  }
+  window.velm.on('apps', (list) => { const change = own.length !== list.length && $('.apps').offsetWidth; own = list; if (change) grow($('.apps'), () => { addForm.hidden = true; drawOwn(); }); else drawOwn(); });
+  window.velm.on('badApp', () => { addField.classList.add('wrong'); addField.focus(); move(addField, [{ translate: '0' }, { translate: '-6px' }, { translate: '5px' }, { translate: '-3px' }, { translate: '0' }], { duration: 320 }); });
+  addField.oninput = () => addField.classList.remove('wrong');
+  addForm.onsubmit = (event) => { event.preventDefault(); if (addField.value.trim()) send('addApp', addField.value); };
+
+  // Two even rows are seen at once, the others wait under "All".
+  function fold(rest) {
+    const show = (on, still = false) => {
+      const set = () => { rest.hidden = !on; more.lastChild.textContent = say(on ? 'Меньше' : 'Все'); $('use', more).setAttribute('href', on ? '#up' : '#grid'); };
+      if (still || rest.hidden !== on) set(); else grow($('.apps'), set);
+    }, more = tile('grid', 'Все', () => show(rest.hidden));
+    return { more, show };
+  }
+  const rest = $('.g-apps .rest'), { more, show: showRest } = fold(rest), helpers = window.VelmApps.ai.map(appButton), others = $('.a-apps .rest'), { more: moreAi, show: showAi } = fold(others);
+  $('.a-apps .fav').append(...helpers.slice(0, 7), moreAi);
+  others.append(...helpers.slice(7));
+
+  // The pencil: in this mode a click moves a service into the favourites or out of them, and takes away a site of one's own.
   let editing = false;
   function edit(on) {
     editing = on;
-    $('.google').classList.toggle('editing', on);
+    $('.apps').classList.toggle('editing', on);
+    showRest(on);
     $('#edit use').setAttribute('href', on ? '#done' : '#pen');
-    $('#edit').title = $('#edit').ariaLabel = on ? say('Готово') : say('Изменить избранное');
+    $('#edit').title = $('#edit').ariaLabel = on ? say('Готово') : say('Изменить');
   }
   $('#edit').onclick = () => edit(!editing);
   const change = (id) => send('favourites', state.favourites.includes(id) ? state.favourites.filter((x) => x !== id) : [...state.favourites, id]);
   let named = '';
   drawServices = () => {
-    if (named !== state.lang) document.querySelectorAll('.app').forEach((b) => { b.lastChild.textContent = say(b.app.name); });
+    if (named !== state.lang) { document.querySelectorAll('.app').forEach((b) => { if (b.app) b.lastChild.textContent = say(b.app.name); }); showRest(!rest.hidden, true); showAi(!others.hidden, true); drawOwn(); }
     named = state.lang;
     const key = state.favourites.join();
     if (drawServices.key === key) return;
-    const before = drawServices.key !== undefined && $('.google').offsetWidth ? places(services.values()) : new Map();
+    const before = drawServices.key !== undefined && $('.apps').offsetWidth ? places(services.values()) : new Map();
     drawServices.key = key;
     const top = state.favourites.filter((id) => services.has(id));
-    $('.fav div').replaceChildren(...top.map((id) => services.get(id)));
-    $('.fav p').hidden = !!top.length;
-    $('.rest').replaceChildren(...[...services].filter(([id]) => !top.includes(id)).map(([, el]) => el));
+    $('.fav').replaceChildren(...top.map((id) => services.get(id)), more);
+    rest.replaceChildren(...[...services].filter(([id]) => !top.includes(id)).map(([, el]) => el));
     services.forEach((b) => { b.lastChild.textContent = say(b.app.name); });
     shift(before, services.values());
   };
 
   $('#flat').onclick = () => glideEqual([0, 0, 0, 0, 0]);
+
+  // Looking for a tab in the card with the list. With few of them it would only be in the way.
+  const tabFind = $('#tab-find'), hits = $('.hits');
+  let hit = 0;
+  function openTabFind() { tabFind.value = ''; tabFind.parentNode.hidden = state.tabs.length <= 8; findTabs(); }
+  findTabs = () => {
+    const q = tabFind.value.trim().toLocaleLowerCase(state.lang), nav = $('.tabs .tabs-side'), set = () => { nav.hidden = !!q; hits.hidden = !q; if (q) fillHits(q); };
+    if (!q && hits.hidden) return void (nav.hidden = false);
+    if ($('.tabs').offsetWidth && popup?.kind === 'tabs') grow($('.tabs'), set); else set();
+  };
+  function fillHits(q) {
+    const found = state.tabs.filter((t) => t.url && (nameOf(t) + ' ' + (t.host || '')).toLocaleLowerCase(state.lang).includes(q)).slice(0, 50);
+    hit = Math.max(0, Math.min(hit, found.length - 1));
+    const key = JSON.stringify([found.map((t) => [t.id, nameOf(t), t.icon]), hit, state.lang]);
+    if (hits.key === key) return;
+    hits.key = key;
+    hits.replaceChildren(...found.map((t, i) => {
+      const b = document.createElement('button');
+      b.append(signOf({ color: colorOf(t), host: t.host, title: nameOf(t) }), Object.assign(document.createElement('span'), { className: 'name', textContent: nameOf(t) }));
+      drawPic(b, t);
+      b.tabIndex = -1;
+      b.classList.toggle('chosen', i === hit);
+      b.onclick = () => send('pick', t.id);
+      return b;
+    }), ...(found.length ? [] : [Object.assign(document.createElement('p'), { textContent: say('Ничего не нашлось.') })]));
+    $('.chosen', hits)?.scrollIntoView({ block: 'nearest' });
+  }
+  tabFind.oninput = () => { hit = 0; findTabs(); };
+  tabFind.onkeydown = (event) => {
+    const by = { ArrowDown: 1, ArrowUp: -1 }[event.key], count = hits.querySelectorAll('button').length;
+    if (hits.hidden || !count || (!by && event.key !== 'Enter')) return;
+    event.preventDefault();
+    if (by) { hit = (hit + by + count) % count; fillHits(tabFind.value.trim().toLocaleLowerCase(state.lang)); } else $('.chosen', hits)?.click();
+  };
   $('#translate-go').addEventListener('click', ({ currentTarget: b }) => {
     if (b.dataset.cmd !== 'copyPhrase') return;
     b.classList.add('copied');
@@ -2084,9 +2191,10 @@ if (part === 'overlay') {
       card.style.setProperty('--x', left + 'px');
       popup.origin = under ? under - left + 'px -26px' : '';
     }
-    edit(false);
+    if (popup) edit(false);
+    if (popup?.kind === 'apps') { showRest(false, true); showAi(false, true); addForm.hidden = true; }
     openTongues('');
-    if (popup?.kind === 'tabs') drawTabs($('.tabs .tabs-side'));
+    if (popup?.kind === 'tabs') { drawTabs($('.tabs .tabs-side')); openTabFind(); }
     document.body.classList.toggle('show-library', popup?.kind === 'library');
     document.body.classList.toggle('show-snap', popup?.kind === 'snap');
     if (popup?.kind === 'snap') cutter(popup.at);
@@ -2116,6 +2224,7 @@ if (part === 'overlay') {
     document.querySelectorAll('.seg').forEach((s) => flow(s, $('[aria-checked=true]', s)));
     if (popup?.kind !== 'library') keys.hide(); // an open password does not stay in a closed card
     if (popup?.kind === 'library') openSection(popup.text || 'bookmarks');
+    if (popup?.kind === 'tabs' && !tabFind.parentNode.hidden) tabFind.focus();
     if (popup?.kind === 'feedback') openFeedback();
     if (popup?.kind === 'welcome') { $('#welcome-marks').replaceChildren(); toStep(0, 0); }
     if (popup?.kind !== 'palette') return;
@@ -2138,7 +2247,7 @@ if (part === 'overlay') {
     [say('Закладки'), 'popup', 'library:bookmarks', 'star'], ...(state.private ? [] : [[say('Потом'), 'popup', 'library:later', 'later']]), [say('История'), 'popup', 'library:history', 'clock'], [say('Загрузки'), 'popup', 'library:downloads', 'down'], [say('Пароли'), 'popup', 'library:passwords', 'key'], [say('Настройки'), 'popup', 'library:settings', 'gear'],
     [say('Горячие клавиши'), 'popup', 'library:keys', 'gear'], [say('Экран приветствия'), 'popup', 'welcome', 'spark'], ...(state.feedback ? [[say('Оставить отзыв'), 'popup', 'feedback', 'talk']] : []),
     [state.panes.length > 1 ? say('Убрать второй экран') : say('Два экрана'), 'split', undefined, 'split'], ...(state.panes.length > 1 && !state.choice ? [[say('Поменять экраны местами'), 'swap', undefined, 'split']] : []),
-    [say('Сервисы Google'), 'popup', 'google', 'google'], [say('ИИ-помощники'), 'popup', 'ai', 'spark'],
+    [say('Приложения'), 'popup', 'apps', 'grid'],
     ...(state.tabs.find((t) => t.id === state.active)?.url ? [[say('Найти на странице'), 'openFind', undefined, 'lens'], [say('Снимок страницы'), 'popup', 'snap', 'crop']] : []),
     ...(state.translate ? [[say('Перевести страницу'), 'popup', 'translate', 'words']] : []),
     ...(state.video ? [[say('Видео поверх окон'), 'pip', undefined, 'pip']] : []),
@@ -2446,6 +2555,7 @@ if (part === 'overlay') {
     if (name === 'settings') { window.VelmSettings.show(chapter); window.VelmSettings.draw(); }
     $('.library footer').hidden = !['history', 'bookmarks', 'downloads', 'passwords'].includes(name);
     wipe.hidden = name !== 'history' && name !== 'downloads';
+    $('#open-folder').hidden = name !== 'downloads';
     $('#add-pass').hidden = name !== 'passwords';
     $('#bring-marks').hidden = name !== 'bookmarks' && name !== 'passwords';
     calm();
@@ -2738,8 +2848,12 @@ if (part === 'overlay') {
   // A row is rebuilt only when its buttons change, so a click is not lost while numbers run.
   function drawDownloads(items) {
     const known = new Map([...list.children].map((el) => [el.dataset.key, el]));
-    list.replaceChildren(...items.map((d) => {
-      const key = [d.id, d.state, d.paused].join();
+    const heads = new Set(), going = (d) => d.state === 'going';
+    list.replaceChildren(...[...items.filter(going), ...items.filter((d) => !going(d))].flatMap((d) => {
+      const name = going(d) ? say('Скачивается') : dayName(d.time), head = heads.has(name) ? [] : [known.get(name) || Object.assign(document.createElement('h3'), { textContent: name })];
+      heads.add(name);
+      if (head[0]) head[0].dataset.key = name;
+      const key = [d.id, d.state, d.paused, state.lang].join();
       let el = known.get(key);
       if (!el) {
         const act = (name) => () => send('download', { id: d.id, act: name });
@@ -2759,6 +2873,7 @@ if (part === 'overlay') {
           tool(el, d.paused ? 'play' : 'pause', d.paused ? say('Продолжить') : say('Пауза'), act('pause'));
           tool(el, 'x', say('Отменить'), act('cancel'));
         } else {
+          if (d.state === 'done') { const open = Object.assign(document.createElement('button'), { className: 'open-it', textContent: say('Открыть'), onclick: act('open') }); open.tabIndex = -1; open.ariaHidden = true; el.append(open); } // the row itself does the same
           if (d.state === 'done') tool(el, 'folder', say('Показать в папке'), act('folder'));
           tool(el, 'x', say('Убрать из списка'), act('remove'));
         }
@@ -2767,7 +2882,7 @@ if (part === 'overlay') {
       $('.meta', el).textContent = about(d);
       $('.way', el).hidden = d.state !== 'going' || !d.total;
       $('.way', el).style.setProperty('--done', d.total ? Math.min(1, d.got / d.total) : 0);
-      return el;
+      return [...head, el];
     }));
   }
 }

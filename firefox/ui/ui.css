@@ -379,6 +379,8 @@ body:not(.wall) .wall-tools .ic,body.wall .wall-tools .add,.private .wall-tools{
 .island.loading .dot{animation:pulse 1s steps(12) infinite alternate}
 .island.compact{height:28px;padding:0;border-radius:14px}
 .island.compact .ic{width:0;opacity:0}
+.island.compact .ic:has(#count){width:25px;height:28px;margin-left:-5px;opacity:1}
+.island.compact #count{min-width:16px;height:16px;padding:0 3px;border-width:1.25px;border-radius:5px;font-size:10px;color:var(--quiet)}
 .island.compact .address{height:28px;padding:0 10px;font-size:12.5px}
 .island.compact .address .dot{width:0;margin-right:-9px;opacity:0;border-width:0}
 
@@ -467,9 +469,17 @@ body:not(.wall) .wall-tools .ic,body.wall .wall-tools .add,.private .wall-tools{
 .find .ic{border-radius:17px}
 #hits{padding:0 8px;font-size:13px;color:var(--quiet);font-variant-numeric:tabular-nums}
 
-.part-corner .controls{margin:0;height:38px;border-radius:0 0 0 12px;overflow:hidden;border:solid var(--rule);border-width:0 0 1px 1px;background:var(--card);transition:translate .3s var(--settle)}
-.out .controls{translate:0 -100%}
+/* Without panels three quiet dots mark where the window is closed. Under the cursor the same plate opens into the buttons. */
+.part-corner .controls{position:relative;margin:0;height:38px;background:var(--card);clip-path:inset(0 0 0 0 round 0 0 0 12px);transition:clip-path .4s var(--settle)}
+.part-corner .controls::after{content:"";position:absolute;inset:0;border:solid var(--rule);border-width:0 0 1px 1px;border-radius:0 0 0 12px;pointer-events:none;transition:opacity .2s}
 .part-corner .controls button:not(.quit):hover{background:var(--press)}
+.part-corner .controls button{transition:opacity .22s,scale .4s var(--spring),background-color .15s}
+.calm{position:absolute;right:17px;top:16px;width:44px;height:20px;display:flex;align-items:center;justify-content:center;gap:5px;border-radius:10px;box-shadow:inset 0 0 0 1px var(--rule);opacity:0;scale:1.5 1;pointer-events:none;transition:opacity .16s,scale .4s var(--settle)}
+.calm i{width:6px;height:6px;border-radius:50%;background:var(--quiet)}
+.out .controls{clip-path:inset(16px 17px 2px 65px round 10px)}
+.out .controls::after{opacity:0}
+.out .controls button{opacity:0;scale:.5}
+.out .calm{opacity:1;scale:1;transition:opacity .3s .1s,scale .4s var(--settle)}
 
 .backdrop{position:fixed;inset:0}
 /* The same glass as the window: what is behind shows through, and the tint keeps it apart from a white page. */
@@ -523,29 +533,42 @@ body:not(.layout-none,.slim) .only-none,body:not(.slim) .only-slim{display:none}
 .seg .drop{border-radius:9px;background:var(--pick);box-shadow:var(--lift)}
 @media (prefers-color-scheme:dark){.seg .drop{background:var(--pick)}}
 
-/* Five sliders. The line grows from the middle, up or down; the knob is the engine's own one. */
+/* One line with five points. The points and the line are drawn by ui.js; the sliders under them are not seen. */
 .equal{transform-origin:40px calc(100% + 26px);left:12px;bottom:56px;width:300px;padding:8px}
 .layout-top .equal{transform-origin:calc(100% - 91px) -26px;left:auto;right:98px;top:50px;bottom:auto}
 .layout-none .equal{left:50%;bottom:78px;translate:-50% 0;transform-origin:50% calc(100% + 30px)}
 .equal header{display:flex;align-items:center;justify-content:space-between;height:34px;padding:0 0 0 12px;font-weight:600;-moz-window-dragging:no-drag}
 .equal header button{height:34px;padding:0 12px;color:var(--quiet);opacity:1;transition:opacity .2s,background-color .15s}
 .equal header button:disabled{opacity:0}
-.bands{display:flex;gap:4px;padding:6px 4px 4px}
-.band{flex:1;display:flex;flex-direction:column;align-items:center;gap:4px;min-width:0;font-size:13px;font-variant-numeric:tabular-nums}
-.band output{color:var(--quiet);transition:color .2s}
-.band.set output{color:var(--ink)}
-.band small{font-size:13px;color:var(--quiet);white-space:nowrap}
-.band span{position:relative;width:32px;height:148px;border-radius:11px;transition:background-color .15s}
-.band span:hover{background:var(--press)}
-.band span::before,.band span::after{content:"";position:absolute;left:50%;width:4px;margin-left:-2px;border-radius:2px;pointer-events:none}
-.band span::before{top:9px;bottom:9px;background:var(--off);opacity:.35}
-.band span::after{top:50%;height:65px;transform-origin:50% 0;scale:1 var(--v,0);background:var(--accent)}
-.band input{appearance:none;position:absolute;inset:0;z-index:1;width:32px!important;height:148px;margin:0;padding:0;border:0;background:none;writing-mode:vertical-lr;direction:rtl;cursor:default!important;outline:none}
-.band input::-moz-range-track{background:none;width:4px}
-.band input::-moz-range-thumb{width:18px;height:18px;border:0;border-radius:50%;background:#fff;box-shadow:0 0 0 .5px rgba(0,0,0,.12),0 1px 4px rgba(0,0,0,.3);transition:scale .3s var(--spring)}
-.band input:hover::-moz-range-thumb{scale:1.1}
-.band input:active::-moz-range-thumb{scale:.92}
-.band input:focus-visible::-moz-range-thumb{box-shadow:0 0 0 2.5px var(--accent)}
+.equal header small{padding-right:12px;font-size:13px;font-weight:400;color:var(--quiet)}
+.equal.on header small,.equal:not(.on) #flat{display:none}
+.wave{position:relative;height:148px;margin-top:4px}
+.wave::before{content:"";position:absolute;left:0;right:0;top:73.5px;height:1px;background:var(--rule)}
+.wave svg{position:absolute;inset:0;width:284px;height:148px;overflow:visible;stroke:none;mask-image:linear-gradient(90deg,transparent,#000 11%,#000 89%,transparent)}
+.wave .line{fill:none;stroke:var(--accent);stroke-width:2.5;stroke-linecap:round;transition:stroke .3s}
+.equal:not(.on) .wave .line{stroke:var(--off)}
+.wave .fill{fill:url(#wave-tint);stroke:none}
+#wave-tint stop{stop-color:var(--accent);stop-opacity:.42}
+#wave-tint stop:nth-child(2){stop-opacity:.05}
+.bands{position:absolute;inset:0;display:flex}
+.band{position:relative;flex:1;min-width:0;font-size:13px;font-variant-numeric:tabular-nums}
+.band::before{content:"";position:absolute;left:50%;top:10px;bottom:10px;width:1px;margin-left:-.5px;background:linear-gradient(transparent,var(--rule) 20%,var(--rule) 80%,transparent);transition:opacity .2s}
+.band input{appearance:none;position:absolute;inset:0;z-index:1;width:100%!important;height:148px;margin:0;padding:0;border:0;background:none;writing-mode:vertical-lr;direction:rtl;cursor:default!important;outline:none;opacity:0}
+.band input::-moz-range-thumb{width:20px;height:20px;border:0;background:none}
+.band :is(i,output){position:absolute;left:50%;top:0;pointer-events:none;translate:-50% calc(var(--y,74px) - 50%)}
+.band i{width:16px;height:16px;border-radius:50%;background:#fff;box-shadow:0 0 0 .5px rgba(0,0,0,.14),0 1px 4px rgba(0,0,0,.3);transition:scale .3s var(--spring),box-shadow .2s}
+.band.set i{box-shadow:0 0 0 2.5px var(--accent),0 1px 5px rgba(0,0,0,.28)}
+.band input:hover+i{scale:1.2}
+.band input:active+i{scale:1.32}
+.band input:focus-visible+i{box-shadow:0 0 0 2.5px var(--accent),0 0 0 6px color-mix(in srgb,var(--accent) 30%,transparent)}
+.band output{margin-top:-23px;padding:1px 6px;border-radius:7px;color:var(--ink);font-size:12.5px;font-weight:500;opacity:0;transition:opacity .18s,margin-top .3s var(--spring)}
+.band.high output{margin-top:23px}
+.band :is(input:hover,input:active,input:focus-visible)~output{opacity:1}
+/* Each word stands under its point: the first, the third and the fifth. */
+.ends{display:grid;grid-template-columns:repeat(5,1fr);padding:2px 0 6px;color:var(--quiet)}
+.ends small{justify-self:center;font-size:13px;white-space:nowrap}
+.ends small:nth-child(2){grid-column:3}
+.ends small:last-child{grid-column:5}
 .equal p{margin:6px 12px 8px;font-size:13px;color:var(--quiet)}
 .quick .ic.lit,.quick .ic.lit:hover{color:var(--accent)}
 
@@ -626,7 +649,19 @@ button:active>.switch i{width:21px}
 [aria-checked=true]:active>.switch i{left:14px}
 
 .tabs{left:44px;top:50px;width:300px}
-.tabs .tabs-side{max-height:50vh}
+.tabs .tabs-side,.hits{max-height:50vh}
+.tab-find{display:flex;align-items:center;gap:10px;height:38px;margin-bottom:6px;padding:0 12px;border-radius:12px;background:var(--press)}
+.tab-find[hidden]{display:none}
+.tab-find svg{width:15px;height:15px;flex:none;color:var(--quiet)}
+.tab-find input{flex:1;min-width:0;height:100%;user-select:text;cursor:text}
+.tab-find input::placeholder{color:var(--quiet)}
+.hits{overflow-y:auto;scrollbar-width:thin}
+.hits button{display:flex;align-items:center;gap:10px;width:100%;height:40px;padding:0 12px;border-radius:11px;text-align:left}
+.hits button:hover{background:var(--press)}
+.hits .chosen,.hits .chosen:hover{background:var(--pick)}
+.hits .pic{margin:0}
+.hits .name{min-width:0;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+.hits p{margin:12px;color:var(--quiet)}
 .tabs .tab:hover,.tabs .tab.pane-on,.tabs .new-side:hover{background-color:var(--press)}
 .tabs .drop{background:var(--press)}
 .tabs .tab button:hover{background:none}
@@ -783,6 +818,11 @@ body.layout-none:not(.at-field) #results button{border-radius:14px}
 /* The crosses are seen beside the row one is at: a long list is calmer without a column of them. */
 @media (hover:hover){#list .row:not(.load) .ic.x{opacity:0}#list .row:is(:hover,:focus-within) .ic.x{opacity:1}}
 .load .go{min-height:56px}
+/* A row opens its file by itself; the word beside it says so. */
+.load .open-it{flex:none;height:32px;margin-right:4px;padding:0 13px;border-radius:10px;font-size:13px;font-weight:500;color:#fff;background:var(--accent);transition:opacity .15s,scale .3s var(--spring)}
+.load .open-it:hover{filter:brightness(1.08)}
+.load .open-it:active{scale:.95}
+@media (hover:hover){.load .open-it{opacity:0}.load:is(:hover,:focus-within) .open-it{opacity:1}}
 .kind{display:grid;place-items:center;flex:none;width:38px;height:38px;border-radius:11px;background:var(--raised);box-shadow:inset 0 0 0 1px var(--edge);color:var(--accent);font-style:normal;font-size:11px;font-weight:600;letter-spacing:.2px}
 .kind svg{width:18px;height:18px}
 .two{flex:1;min-width:0;display:grid;gap:1px}
@@ -903,7 +943,7 @@ body.layout-none:not(.at-field) #results button{border-radius:14px}
 .view .v-guard{right:8px;top:4px;width:22px;height:19px;display:grid;place-items:center;color:var(--accent)}
 .view[data-shield=false] .v-guard{color:var(--quiet);opacity:.45}
 .v-tools svg{transition:opacity .25s,scale .4s var(--spring)}
-.view[data-google=false] .g,.view[data-ai=false] .a{opacity:.18;scale:.7}
+.view[data-google=false][data-ai=false] .g{opacity:.18;scale:.7}
 .view[data-layout=none] :is(.v-tools,.v-guard){top:9px}
 .view .v-field{left:calc(var(--l0) + (100% - var(--l0) - var(--r0))/2 - 98px);top:78px;width:196px;height:27px;border-radius:14px;display:flex;align-items:center;gap:7px;padding:0 10px;font-size:12px;color:var(--quiet);background:var(--card)!important;box-shadow:0 0 0 1px var(--rule)}
 .view .v-field:hover{box-shadow:0 0 0 2px color-mix(in srgb,var(--accent) 50%,transparent)}
@@ -1078,25 +1118,35 @@ body.layout-none:not(.at-field) #results .drop{border-radius:14px}
 /* Services */
 .marks{transition:opacity .15s}
 .asking .marks{opacity:0}
-.no-google [data-cmd=popup][data-value=google],.no-ai [data-cmd=popup][data-value=ai]{display:none}
-.apps{right:134px;top:50px;width:332px;max-height:calc(100% - 66px);overflow-y:auto;transform-origin:calc(100% - 127px) -26px}
-.ai{transform-origin:calc(100% - 91px) -26px}
+.no-apps [data-cmd=popup][data-value=apps],.no-google .g-apps,.no-ai .a-apps{display:none}
+.apps{right:98px;top:50px;width:340px;max-height:calc(100% - 66px);overflow-y:auto;scrollbar-width:thin;padding:8px;transform-origin:calc(100% - 91px) -26px}
 .layout-none .apps{left:50%;right:auto;top:auto;bottom:78px;max-height:calc(100% - 98px);translate:-50% 0;transform-origin:50% calc(100% + 30px)}
-.fav{border-radius:13px;background:var(--press);padding-bottom:4px}
-.fav h3{display:flex;align-items:center;justify-content:space-between;margin:0;padding:6px 6px 0 16px;font-size:15px;font-weight:600}
-.fav p{margin:4px 16px 14px;font-size:13px;color:var(--quiet)}
-.apps div{display:grid;grid-template-columns:repeat(3,1fr)}
-.apps .rest{padding:4px 0}
-.app{position:relative;display:flex;flex-direction:column;align-items:center;gap:9px;min-width:0;padding:12px 4px 10px;font-size:13px}
+.apps header{display:flex;align-items:center;justify-content:space-between;height:34px;padding:0 0 0 12px;font-weight:600;-moz-window-dragging:no-drag}
+.apps h3{margin:8px 12px 2px;font-size:13px;font-weight:500;color:var(--quiet)}
+.apps section>div{display:grid;grid-template-columns:repeat(4,1fr)}
+#add-app{display:flex;gap:6px;padding:6px 4px 4px}
+#add-app input{flex:1;min-width:0;height:36px;padding:0 12px;border-radius:11px;background:var(--press);user-select:text;cursor:text}
+#add-app input.wrong{box-shadow:inset 0 0 0 1.5px #d9463a}
+#add-app button{flex:none;height:36px;padding:0 14px;border-radius:11px;font-weight:500;color:#fff;background:var(--accent)}
+#add-app button:hover{filter:brightness(1.08)}
+.app{position:relative;display:flex;flex-direction:column;align-items:center;gap:7px;min-width:0;padding:10px 3px 8px;font-size:12.5px}
 .card .app{border-radius:14px}
 .app span{max-width:100%;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
-.app svg{width:34px;height:34px;fill:currentColor;stroke:none;transition:scale .35s var(--spring),rotate 0s .35s}
+.app>.pic{display:grid;place-items:center;width:32px;height:32px;margin:0;border-radius:10px;scale:1;transition:scale .35s var(--spring)}
+.app>.pic img{width:28px;height:28px;border-radius:7px}
+.app>.pic b{width:30px;height:30px;border-radius:9px;font-size:16px;line-height:30px}
+.mark-dots .app>.pic.has img,.mark-dots .app>.pic:not(.has) b{display:block!important}
+.app>i{display:grid;place-items:center;width:32px;height:32px;border-radius:10px;background:var(--press);color:var(--quiet)}
+.app.act>i svg{width:16px;height:16px;fill:none;stroke:currentColor}
+.app:hover>.pic{scale:1.12}
+.app>svg{width:32px;height:32px;fill:currentColor;stroke:none;transition:scale .35s var(--spring),rotate 0s .35s}
 .app:hover svg{scale:1.12;rotate:.03deg;transition:scale .35s var(--spring)}
 .app:active svg{scale:.9}
 /* While editing, every service carries a small sign of what a click will do. */
 .app::after{content:"+";position:absolute;left:calc(50% + 11px);top:5px;width:19px;height:19px;border-radius:50%;background:var(--accent);color:#fff;font-size:15px;line-height:18px;font-weight:600;scale:0;transition:scale .35s var(--spring)}
-.fav .app::after{content:"−";background:var(--off)}
-.editing .app::after{scale:1}
+:is(.g-apps .fav,.mine) .app::after{content:"−";background:var(--off)}
+.editing :is(.g-apps,.mine) .app:not(.act)::after{scale:1}
+.editing .g-apps .act,.editing .a-apps{opacity:.35;pointer-events:none}
 
 /* Language and "About" */
 #language{height:36px;padding:0 10px 0 14px;border-radius:11px;background:var(--press);display:flex;align-items:center;gap:8px}

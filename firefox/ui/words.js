@@ -246,6 +246,22 @@ Velm скопирует выбранное к себе. В другом брау
 Показать пароль|Показати пароль|Show password|Passwort anzeigen|Mostrar contraseña|Afficher le mot de passe|Pokaż hasło
 Удалить этот пароль?|Видалити цей пароль?|Delete this password?|Dieses Passwort löschen?|¿Borrar esta contraseña?|Supprimer ce mot de passe ?|Usunąć to hasło?
 Открыть сайт|Відкрити сайт|Open site|Website öffnen|Abrir sitio|Ouvrir le site|Otwórz stronę
+Приложения|Застосунки|Apps|Apps|Aplicaciones|Applications|Aplikacje
+Мои|Мої|Mine|Meine|Mías|Les miennes|Moje
+Все|Усі|All|Alle|Todas|Toutes|Wszystkie
+Меньше|Менше|Less|Weniger|Menos|Moins|Mniej
+Добавить|Додати|Add|Hinzufügen|Añadir|Ajouter|Dodaj
+Адрес сайта|Адреса сайту|Site address|Adresse der Seite|Dirección del sitio|Adresse du site|Adres strony
+В «Приложениях»: Почта, Диск и другие|У «Застосунках»: Пошта, Диск та інші|In Apps: Mail, Drive and others|In „Apps“: Mail, Drive und andere|En «Aplicaciones»: Correo, Drive y otros|Dans « Applications » : Mail, Drive et d’autres|W „Aplikacjach”: Poczta, Dysk i inne
+В «Приложениях»: ChatGPT, Claude и другие|У «Застосунках»: ChatGPT, Claude та інші|In Apps: ChatGPT, Claude and others|In „Apps“: ChatGPT, Claude und andere|En «Aplicaciones»: ChatGPT, Claude y otros|Dans « Applications » : ChatGPT, Claude et d’autres|W „Aplikacjach”: ChatGPT, Claude i inne
+Потяните точку|Потягніть точку|Drag a point|Punkt ziehen|Arrastra un punto|Tirez un point|Przeciągnij punkt
+Низкие|Низькі|Bass|Tiefen|Graves|Graves|Niskie
+Середина|Середина|Mids|Mitten|Medios|Médiums|Średnie
+Высокие|Високі|Treble|Höhen|Agudos|Aigus|Wysokie
+дБ|дБ|dB|dB|dB|dB|dB
+Найти вкладку|Знайти вкладку|Find a tab|Tab suchen|Buscar pestaña|Trouver un onglet|Znajdź kartę
+Скачивается|Завантажується|Downloading|Wird geladen|Descargando|En cours|Pobieranie
+Открыть папку загрузок|Відкрити папку завантажень|Open downloads folder|Download-Ordner öffnen|Abrir la carpeta de descargas|Ouvrir le dossier|Otwórz folder pobranych
 Изменить|Змінити|Edit|Ändern|Editar|Modifier|Zmień
 Сохранить|Зберегти|Save|Speichern|Guardar|Enregistrer|Zapisz
 Новый пароль|Новий пароль|New password|Neues Passwort|Nueva contraseña|Nouveau mot de passe|Nowe hasło

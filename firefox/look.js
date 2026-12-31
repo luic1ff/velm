@@ -373,7 +373,7 @@ const site = http.createServer((ask, reply) => {
         for (const round of [1, 2]) {
           await measure('меню ' + round, 'overlay', 500, () => cmd('popup', 'menu')); await measure('меню прочь ' + round, 'overlay', 250, () => cmd('closePopup'));
           await measure('настройки ' + round, 'overlay', 500, () => cmd('popup', 'library:settings')); cmd('closePopup'); await wait(400);
-          await measure('Google ' + round, 'overlay', 500, () => cmd('popup', 'google')); cmd('closePopup'); await wait(400);
+          await measure('приложения ' + round, 'overlay', 500, () => cmd('popup', 'apps')); cmd('closePopup'); await wait(400);
           await measure('поиск ' + round, 'overlay', 500, () => cmd('popup', 'palette')); cmd('closePopup'); await wait(400);
           await measure('новая вкладка ' + round, 'main', 700, () => cmd('new')); await measure('закрыть вкладку ' + round, 'main', 600, () => cmd('close', $$('main', '.tab.on').find((x) => x.offsetWidth).dataset.id));
           await measure('капля ' + round, 'island', 900, () => cmd('timer', 90)); await until(() => !$('island', '.drip').matches('.open'), 'сжалась'); await wait(600); await measure('капля открывается ' + round, 'island', 500, () => $('island', '.drip').dispatchEvent(new (velm.parts.island.win.PointerEvent)('pointerenter')));
@@ -406,8 +406,35 @@ const site = http.createServer((ask, reply) => {
     await step('загрузка', async () => {
       await open(home + '/files');
       const r = await run(`load = gBrowser.selectedBrowser; cmd('go', args[0]); await until(() => $$('island', '.drip').some((d) => d.dataset.kind === 'download' && d.classList.contains('ready')), 'капля готового файла'); await wait(600); return [$('island', '.drip .text span').textContent, $('main', '.loads').hidden && !!$('main', '.quick-side [data-quick=downloads]'), url()]`, [home + '/file.bin']);
+      const l = await run(`cmd('popup', 'library:downloads'); await wait(700); const out = [$('overlay', '#list h3').textContent, $('overlay', '.load .open-it').textContent, $('overlay', '#open-folder').offsetWidth > 0]; cmd('closePopup'); await wait(300); return out`); assert.deepEqual(l, ['Сегодня', 'Открыть', true]);
       shot('shell-download-light'); assert.equal(r[0], 'проба.bin'); assert.ok(r[1]); assert.match(r[2], /files$/); assert.deepEqual(fs.readdirSync(loads), ['проба.bin']);
       await run(`cmd('popup', 'library:downloads'); await until(() => $$('overlay', '#list .row').length === 1); const id = 1; $('overlay', '#list .ic.x').click(); await until(() => !$$('overlay', '#list .row').length); cmd('closePopup'); await wait(500);`);
+    });
+    await step('приложения: свой сайт, чужие адреса, уборка', async () => {
+      const r = await run(`cmd('popup', 'apps'); await wait(700); const out = { rows: $$('overlay', '.apps .fav').map((d) => d.children.length) }, mine = () => $$('overlay', '.mine .app:not(.act)').map((b) => b.lastChild.textContent), before = $$('overlay', '.mine .app').length;
+        for (const bad of ['javascript:alert(1)', 'file:///C:/', 'about:config', 'просто слова', 'http://user:pass@bank.example/']) { cmd('addApp', bad); await wait(60); } out.bad = mine();
+        cmd('addApp', 'example.com/music'); await until(() => mine().length == 1, 'сайт добавился'); cmd('addApp', 'https://example.com/music'); await wait(300); out.mine = mine(); out.pref = JSON.parse(Services.prefs.getStringPref('velm.apps'))[0].url;
+        $('overlay', '.apps .fav .act').click(); await wait(450); out.rest = $('overlay', '.g-apps .rest').offsetHeight > 0; $('overlay', '#edit').click(); await wait(450); $('overlay', '.mine .app').click(); await until(() => !mine().length, 'сайт убран'); out.stays = velm.popup?.kind;
+        cmd('closePopup'); await wait(400); cmd('set', { key: 'google', value: false }); cmd('set', { key: 'ai', value: false }); await wait(300); out.gone = !$('main', '[data-value=apps]').offsetWidth; cmd('set', { key: 'google', value: true }); cmd('set', { key: 'ai', value: true }); await wait(200); return out`);
+      assert.deepEqual(r, { rows: [8, 8], bad: [], mine: ['example.com'], pref: 'https://example.com/music', rest: true, stays: 'apps', gone: true });
+    });
+    await step('эквалайзер: мышь, клавиши, ровная кривая', async () => {
+      const r = await run(`cmd('popup', 'equal'); await wait(800); const W = velm.parts.overlay.win, f = velm.parts.overlay.el.getBoundingClientRect(), I = $$('overlay', '.band input'), box = I[1].getBoundingClientRect(), x = f.x + box.x + box.width / 2, y = f.y + box.y, out = {}, now = () => Services.prefs.getStringPref('velm.equal', '');
+        const go = (type, dy, buttons) => window.synthesizeMouseEvent(type, x, y + dy, { button: 0, buttons, clickCount: type == 'mousemove' ? 0 : 1, pressure: 0, inputSource: 1 }, { ignoreRootScrollFrame: true });
+        go('mousemove', 74, 0); go('mousedown', 74, 1); const gap = []; for (let dy = 74; dy >= 42; dy -= 4) { go('mousemove', dy, 1); await wait(25); const k = $$('overlay', '.band i')[1].getBoundingClientRect(); gap.push(Math.abs(k.y + k.height / 2 - box.y - dy)); } go('mouseup', 42, 0); await wait(350);
+        out.follows = Math.max(...gap); out.dragged = now(); I[1].focus(); for (const key of ['ArrowUp', 'ArrowUp', 'PageDown']) I[1].dispatchEvent(new W.KeyboardEvent('keydown', { key, bubbles: true, cancelable: true })); await wait(150); out.keys = now();
+        [12, 12, -12, 5, 12].forEach((v, i) => { I[i].value = v; I[i].dispatchEvent(new W.Event('input', { bubbles: true })); }); await wait(150); const line = $('overlay', '.wave .line'), L = line.getTotalLength(), ys = Array.from({ length: 200 }, (_, i) => line.getPointAtLength(L * i / 199).y); out.low = Math.min(...ys); out.high = Math.max(...ys);
+        $('overlay', '#flat').click(); await wait(600); out.flat = now(); cmd('closePopup'); await wait(300); return out`);
+      assert.ok(r.follows < 6, 'точка отстаёт от мыши на ' + r.follows); assert.equal(r.dragged, '0,6,0,0,0'); assert.equal(r.keys, '0,5,0,0,0'); assert.ok(r.low >= 9.9 && r.high <= 138.1, 'кривая выше точек: ' + r.low + ' ' + r.high); assert.equal(r.flat, '');
+    });
+    await step('без панелей: точки в углу, число вкладок, поиск вкладки', async () => {
+      const r = await run(`for (let i = 0; i < 9; i++) cmd('visit', { url: args[0] + '/' + (i % 2 ? 'one' : 'two') + '?' + i, fresh: true }); await wait(900); cmd('layout', 'none'); await wait(1300); const c = velm.parts.corner.el, d = $('corner', '.calm'), out = {}, at = () => $('corner', '.calm').getBoundingClientRect(), f = c.getBoundingClientRect();
+        const move = (x, y) => window.synthesizeMouseEvent('mousemove', x, y, { button: 0, buttons: 0, clickCount: 0, pressure: 0, inputSource: 1 }, { ignoreRootScrollFrame: true }), W = velm.parts.corner.win, seen = () => [Number(W.getComputedStyle(d).opacity), Number(W.getComputedStyle($('corner', '.quit')).opacity)];
+        move(400, 400); await wait(900); out.rest = seen(); out.through = document.elementFromPoint(f.x + 20, f.y + 20) !== c; const p = at(), x = f.x + p.x + p.width / 2, y = f.y + p.y + p.height / 2; out.dots = document.elementFromPoint(x, y) === c; move(x - 1, y); move(x, y); await wait(700); out.open = seen(); move(400, 400); await wait(1100); out.back = seen();
+        const n = $('island', '#count'); out.count = [Number(n.textContent) == gBrowser.tabs.length, n.offsetWidth > 0, $('island', '.island').matches('.compact')];
+        cmd('popup', 'tabs'); await wait(700); const i = $('overlay', '#tab-find'), E = velm.parts.overlay.win; out.focus = i.matches(':focus'); i.value = '?5'; i.dispatchEvent(new E.Event('input')); await wait(100); i.value = 'нет такой'; i.dispatchEvent(new E.Event('input')); await wait(100); out.none = $$('overlay', '.hits button').length; i.value = '127'; i.dispatchEvent(new E.Event('input')); await wait(450); const was = gBrowser.selectedTab; out.many = $$('overlay', '.hits button').length;
+        for (const key of ['ArrowDown', 'Enter']) i.dispatchEvent(new E.KeyboardEvent('keydown', { key, bubbles: true, cancelable: true })); await wait(500); out.picked = [gBrowser.selectedTab !== was, velm.popup?.kind || '']; cmd('layout', 'side'); await wait(700); while (gBrowser.tabs.length > 2) gBrowser.removeTab(gBrowser.tabs[gBrowser.tabs.length - 1]); await wait(400); return out`, [home]);
+      assert.deepEqual([r.rest, r.open, r.back], [[1, 0], [0, 1], [1, 0]]); assert.ok(r.through, 'угол не пускает к странице'); assert.ok(r.dots); assert.deepEqual(r.count, [true, true, true]); assert.ok(r.focus); assert.equal(r.none, 0); assert.ok(r.many > 2, r.many); assert.deepEqual(r.picked, [true, '']);
     });
     await step('сжатая капля под курсором целая', async () => {
       await open(home + '/music'); await page('document.getElementById("a").play()');

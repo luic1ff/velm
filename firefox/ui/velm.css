@@ -242,7 +242,9 @@ iframe[id^=velm-] { position: fixed; border: 0; margin: 0; background: transpare
 #velm-overlay { inset: 0; width: 100%; height: 100%; z-index: 4; -moz-window-dragging: no-drag; }
 #velm-island { left: 0; right: 0; bottom: 0; margin-inline: auto; z-index: 2; -moz-window-dragging: no-drag; }
 #velm-side { left: 0; top: 48px; bottom: 0; height: calc(100% - 48px); z-index: 2; -moz-window-dragging: no-drag; }
-#velm-corner { top: 0; right: 0; width: 126px; height: 38px; z-index: 3; -moz-window-dragging: no-drag; }
+/* At rest only the three dots are there, clicks beside them go to the page. The cut comes back when the buttons have drawn themselves in. */
+#velm-corner { top: 0; right: 0; width: 126px; height: 38px; z-index: 3; -moz-window-dragging: no-drag; clip-path: inset(16px 17px 2px 65px round 10px); transition: clip-path 0s .42s; }
+#velm-corner[open] { clip-path: inset(0); transition-delay: 0s; }
 iframe:is(#velm-overlay, #velm-island, #velm-corner, #velm-side):not([shown]) { visibility: hidden; pointer-events: none; }
 
 iframe#velm-side[hint]:not([shown]) { visibility: visible; }

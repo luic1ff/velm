@@ -89,8 +89,7 @@ file, You can obtain one at http://mozilla.org/MPL/2.0/. -->
       <nav class="quick quick-top" aria-label="Быстрые кнопки"></nav>
       <button class="ic loads" data-cmd="popup" data-value="library:downloads" aria-label="Загрузки" title="Загрузки (Ctrl + J)" hidden><svg><use href="#down"/></svg><i></i></button>
       <button class="ic" id="translate" data-cmd="popup" data-value="translate" aria-label="Перевод страницы" title="Перевод страницы" hidden><svg><use href="#words"/></svg></button>
-      <button class="ic to-menu" data-cmd="popup" data-value="google" aria-label="Сервисы Google" title="Сервисы Google"><svg><use href="#google"/></svg></button>
-      <button class="ic to-menu" data-cmd="popup" data-value="ai" aria-label="ИИ-помощники" title="ИИ-помощники"><svg><use href="#spark"/></svg></button>
+      <button class="ic to-menu" data-cmd="popup" data-value="apps" aria-label="Приложения" title="Приложения"><svg><use href="#grid"/></svg></button>
       <button class="ic" id="extensions" data-cmd="extensions" aria-label="Расширения" title="Расширения" hidden><svg><use href="#puzzle"/></svg></button>
       <button class="ic to-menu" id="split-button" data-cmd="split" aria-label="Два экрана" title="Два экрана"><svg><use href="#split"/></svg></button>
       <div class="controls">
@@ -186,6 +185,7 @@ file, You can obtain one at http://mozilla.org/MPL/2.0/. -->
 
 <template id="t-corner">
   <div class="controls">
+    <div class="calm" aria-hidden="true"><i></i><i></i><i></i></div>
     <button data-cmd="minimize" aria-label="Свернуть"><svg><use href="#min"/></svg></button>
     <button data-cmd="maximize" aria-label="Развернуть"><svg><use class="max-icon" href="#max"/></svg></button>
     <button class="quit" data-cmd="quit" aria-label="Закрыть Velm"><svg><use href="#x"/></svg></button>
@@ -213,9 +213,8 @@ file, You can obtain one at http://mozilla.org/MPL/2.0/. -->
     <button data-cmd="private"><svg><use href="#veil"/></svg><span>Приватное окно</span><kbd>Ctrl ⇧ N</kbd></button>
     <button data-cmd="popup" data-value="library:bookmarks"><svg><use href="#books"/></svg><span>Библиотека</span></button>
     <button data-cmd="extensions"><svg><use href="#puzzle"/></svg><span>Расширения</span></button>
-    <button class="only-none" data-cmd="popup" data-value="google"><svg><use href="#google"/></svg><span>Сервисы Google</span></button>
+    <button class="only-none" data-cmd="popup" data-value="apps"><svg><use href="#grid"/></svg><span>Приложения</span></button>
     <button class="only-slim" data-cmd="popup" data-value="equal"><svg><use href="#waves"/></svg><span>Эквалайзер</span></button>
-    <button class="only-none" data-cmd="popup" data-value="ai"><svg><use href="#spark"/></svg><span>ИИ-помощники</span></button>
     <button data-cmd="popup" data-value="library:settings"><svg><use href="#gear"/></svg><span>Настройки</span></button>
     <h3>Вкладки</h3>
     <div class="seg" role="radiogroup" aria-label="Расположение вкладок">
@@ -225,7 +224,9 @@ file, You can obtain one at http://mozilla.org/MPL/2.0/. -->
     </div>
   </div>
   <div class="card tabs" role="dialog" aria-label="Вкладки" hidden>
+    <label class="tab-find" hidden><svg><use href="#lens"/></svg><input id="tab-find" spellcheck="false" autocomplete="off" aria-label="Найти вкладку" placeholder="Найти вкладку"></label>
     <nav class="tabs-side"></nav>
+    <div class="hits" hidden></div>
     <button class="new-side" data-cmd="new"><svg><use href="#plus"/></svg>Новая</button>
   </div>
   <div class="card library" role="dialog" aria-label="Библиотека" hidden>
@@ -244,7 +245,7 @@ file, You can obtain one at http://mozilla.org/MPL/2.0/. -->
         <button class="v-back" data-chapter="look" aria-label="Вид" title="Вид"></button>
         <button class="v-page" data-chapter="home" aria-label="Новая вкладка" title="Новая вкладка"><canvas width="900" height="300" hidden></canvas></button>
         <button class="v-tabs" data-chapter="tabs" aria-label="Вкладки" title="Вкладки"><i><b></b></i><i><b></b></i><i><b></b></i></button>
-        <button class="v-tools" data-chapter="isle" aria-label="Кнопки" title="Кнопки"><svg class="g"><use href="#google"/></svg><svg class="a"><use href="#spark"/></svg></button>
+        <button class="v-tools" data-chapter="isle" aria-label="Кнопки" title="Кнопки"><svg class="g"><use href="#grid"/></svg></button>
         <button class="v-guard" data-chapter="guard" aria-label="Защита и пароли" title="Защита и пароли"><svg><use href="#shield"/></svg></button>
         <svg class="sprout" viewBox="0 0 72 62" aria-hidden="true"><g class="s-all"><path class="pet-l1" d="M24.8 8.9c5.75 1.15 8.05 6.9 9.2 16.1C28.25 22.7 24.8 16.95 24.8 8.9Z"/><path class="pet-l2" d="M46.2 8.9c-1.15 6.9-3.45 11.5-9.5 15.5C36.7 16.95 40.45 11.2 46.2 8.9Z"/><path class="pet-b" d="M17 40c0-12 7-18 19-18s19 6 19 18c0 9-4 12-19 12s-19-3-19-12Z"/><ellipse cx="24.5" cy="43" rx="3" ry="1.8" class="pet-cheek"/><ellipse cx="47.5" cy="43" rx="3" ry="1.8" class="pet-cheek"/><g class="s-eyes"><rect x="27" y="33" width="4.6" height="8" rx="2.3"/><rect x="40.4" y="33" width="4.6" height="8" rx="2.3"/></g><ellipse class="s-mouth" cx="36" cy="44.5" rx="3.6" ry="4"/></g><g class="s-shield"><path d="M36 27c4.500 3 8.500 4 12.500 4 0 11-3 18-12.500 22-9.500-4-12.500-11-12.500-22 4 0 8-1 12.500-4Z"/><path d="m30.500 40 4 4 7.500-8"/></g></svg>
         <button class="v-field" data-chapter="find" aria-label="Поиск" title="Поиск"><svg><use href="#lens"/></svg><span></span></button>
@@ -271,8 +272,8 @@ file, You can obtain one at http://mozilla.org/MPL/2.0/. -->
       <section data-part="isle"><h3>Кнопки</h3>
         <button class="line" data-also="музыка music плеер" role="switch" data-set="live"><span>Живой островок<small>Музыка из других вкладок и загрузки внизу окна</small></span><span class="switch"><i></i></span></button>
         <div class="line" data-also="панель кнопки buttons"><span>Быстрые кнопки<small>В островке. Если вкладки сбоку или сверху — рядом с ними</small></span><div class="picks" role="group" aria-label="Быстрые кнопки"></div></div>
-        <button class="line" data-also="гугл почта gmail" role="switch" data-set="google"><span>Сервисы Google<small>Кнопка вверху: Почта, Диск и другие</small></span><span class="switch"><i></i></span></button>
-        <button class="line" data-also="нейросеть chatgpt claude ии ai" role="switch" data-set="ai"><span>ИИ-помощники<small>Кнопка вверху: ChatGPT, Claude и другие</small></span><span class="switch"><i></i></span></button>
+        <button class="line" data-also="гугл почта gmail" role="switch" data-set="google"><span>Сервисы Google<small>В «Приложениях»: Почта, Диск и другие</small></span><span class="switch"><i></i></span></button>
+        <button class="line" data-also="нейросеть chatgpt claude ии ai" role="switch" data-set="ai"><span>ИИ-помощники<small>В «Приложениях»: ChatGPT, Claude и другие</small></span><span class="switch"><i></i></span></button>
       </section>
       <section data-part="find"><h3>Поиск</h3>
         <div class="line" data-also="гугл яндекс search engine suche"><span>Поисковик</span><div class="seg" role="radiogroup" aria-label="Поисковик"><button role="radio" data-set="engine" data-value="duckduckgo">DuckDuckGo</button><button role="radio" data-set="engine" data-value="google">Google</button></div></div>
@@ -302,7 +303,7 @@ file, You can obtain one at http://mozilla.org/MPL/2.0/. -->
       </div>
     </div>
     <div id="languages" role="listbox" aria-label="Язык" hidden></div>
-    <footer><button id="add-pass" hidden>Добавить пароль</button><button id="wipe">Очистить историю</button><button id="bring-marks">Перенести из другого браузера</button></footer>
+    <footer><button id="add-pass" hidden>Добавить пароль</button><button id="open-folder" data-cmd="openFolder" hidden>Открыть папку загрузок</button><button id="wipe">Очистить историю</button><button id="bring-marks">Перенести из другого браузера</button></footer>
   </div>
   <div class="card welcome" role="dialog" aria-label="Экран приветствия" hidden>
     <section>
@@ -336,11 +337,13 @@ file, You can obtain one at http://mozilla.org/MPL/2.0/. -->
     </form>
     <div class="thanks" hidden><svg><use href="#done"/></svg><h2>Спасибо!</h2><p>Отзыв отправлен.</p></div>
   </div>
-  <div class="card apps google" role="dialog" aria-label="Сервисы Google" hidden>
-    <section class="fav"><h3>Избранное<button class="ic" id="edit" aria-label="Изменить избранное" title="Изменить избранное"><svg><use href="#pen"/></svg></button></h3><div></div><p>Нажмите на сервис ниже, и он окажется здесь.</p></section>
-    <div class="rest"></div>
+  <div class="card apps" role="dialog" aria-label="Приложения" hidden>
+    <header><span>Приложения</span><button class="ic" id="edit" aria-label="Изменить" title="Изменить"><svg><use href="#pen"/></svg></button></header>
+    <section class="g-apps"><h3>Google</h3><div class="fav"></div><div class="rest" hidden></div></section>
+    <section class="a-apps"><h3>ИИ-помощники</h3><div class="fav"></div><div class="rest" hidden></div></section>
+    <section class="mine"><h3>Мои</h3><div></div>
+      <form id="add-app" hidden><input spellcheck="false" autocomplete="off" aria-label="Адрес сайта" placeholder="Адрес сайта"><button>Добавить</button></form></section>
   </div>
-  <div class="card apps ai" role="dialog" aria-label="ИИ-помощники" hidden><div></div></div>
   <div class="card translate" role="dialog" aria-label="Перевод страницы" hidden>
     <div class="pair">
       <button id="from" aria-haspopup="listbox" aria-expanded="false"><small>Язык страницы</small><span></span><svg><use href="#dn"/></svg></button>
@@ -359,8 +362,9 @@ file, You can obtain one at http://mozilla.org/MPL/2.0/. -->
   </div>
 
   <div class="card equal" role="dialog" aria-label="Эквалайзер" hidden>
-    <header><span>Эквалайзер</span><button id="flat">Сбросить</button></header>
-    <div class="bands"></div>
+    <header><span>Эквалайзер</span><small>Потяните точку</small><button id="flat">Сбросить</button></header>
+    <div class="wave"><svg aria-hidden="true"><defs><linearGradient id="wave-tint" x1="0" y1="0" x2="0" y2="148" gradientUnits="userSpaceOnUse"><stop/><stop offset=".5"/><stop offset="1"/></linearGradient></defs><path class="fill"/><path class="line"/></svg><div class="bands"></div></div>
+    <div class="ends"><small>Низкие</small><small>Середина</small><small>Высокие</small></div>
     <p id="equal-text" hidden>Звук этого сайта закрыт для эквалайзера</p>
   </div>
 

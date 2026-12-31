@@ -140,7 +140,15 @@ Object.assign(velm, (() => {
   const theme = () => (Services.prefs.prefHasUserValue(THEME) ? (Services.prefs.getIntPref(THEME) ? "dark" : "light") : "system");
   const QUICK = ["bookmarks", "history", "downloads", "settings", "equal", "private", "extensions", "reopen", "dark"];
   const quick = () => { const on = Services.prefs.getStringPref("velm.quick", "bookmarks,history,downloads,settings,equal").split(","); return QUICK.filter((name) => on.includes(name)); };
-  const favourites = () => Services.prefs.getStringPref("velm.favourites", "").split(",").filter(Boolean);
+  const favourites = () => Services.prefs.getStringPref("velm.favourites", "mail,drive,maps,youtube,photos,calendar,docs").split(",").filter(Boolean);
+  // Sites a person has put beside the services of Google: only addresses of the web, whatever stands in the profile.
+  const OWN = "velm.apps", webOnly = (url) => { try { const u = new URL(url); return /^https?:$/.test(u.protocol) && !u.username && !u.password ? u.href : ""; } catch { return ""; } };
+  const ownApps = () => { try { const list = JSON.parse(Services.prefs.getStringPref(OWN, "[]")); return Array.isArray(list) ? list.filter((a) => webOnly(a?.url)).map((a) => ({ url: webOnly(a.url), title: String(a.title || "").slice(0, 80) })).slice(0, 24) : []; } catch { return []; } };
+  async function sendApps() {
+    const items = ownApps().map((a) => colored({ ...a, host: showHost(a.url) }));
+    await faces(items);
+    velm.emit("overlay", "apps", items);
+  }
 
   // ---- the equalizer: five numbers from -12 to 12. The pages read them from the shared data, those with sound are told at once (VelmChild).
   const EQUAL = "velm.equal";
@@ -664,7 +672,7 @@ Object.assign(velm, (() => {
     if (!loads.ids.has(d)) loads.ids.set(d, loads.next++);
     const partial = d.canceled && d.hasPartialData;
     const state = d.succeeded ? "done" : !d.stopped || partial ? "going" : d.canceled ? "cancelled" : "failed";
-    return { id: loads.ids.get(d), name: d.target.path ? PathUtils.filename(d.target.path) : say("файл"), state, paused: partial, got: d.succeeded ? d.target.size || d.currentBytes : d.currentBytes, total: d.hasProgress || d.totalBytes ? d.totalBytes : 0, host: hostOf(d.source.url) };
+    return { id: loads.ids.get(d), name: d.target.path ? PathUtils.filename(d.target.path) : say("файл"), state, paused: partial, time: +(d.endTime || d.startTime || Date.now()), got: d.succeeded ? d.target.size || d.currentBytes : d.currentBytes, total: d.hasProgress || d.totalBytes ? d.totalBytes : 0, host: hostOf(d.source.url) };
   }
   const going = () => loads.list.filter((d) => !d.stopped);
   function progress() {
@@ -1169,7 +1177,7 @@ Object.assign(velm, (() => {
   // ---- popups
   let popup = null, field = null, section = "", secret = false, showTimer = 0, hideTimer = 0, stopped = 0;
   const { parts } = velm;
-  const POPUPS = ["palette", "menu", "guard", "tabs", "library", "google", "ai", "translate", "welcome", "feedback", "snap", "addons", "equal"];
+  const POPUPS = ["palette", "menu", "guard", "tabs", "library", "apps", "translate", "welcome", "feedback", "snap", "addons", "equal"];
 
   function openPopup(kind, text = "", typed = "", at = null) {
     if (popup?.kind == kind) return closePopup();
@@ -1179,6 +1187,7 @@ Object.assign(velm, (() => {
     if (!at) phrase = null;
     warm(false);
     if (kind == "guard") stopped = countStopped();
+    if (kind == "apps") sendApps().catch(console.error);
     if (kind == "translate") tellLanguages().catch(console.error);
     if (kind == "palette" || kind == "library") readPast().then(() => { if (popup?.kind == "palette" && !typed) commands.find(""); });
     clearTimeout(hideTimer);
@@ -1400,6 +1409,14 @@ Object.assign(velm, (() => {
     },
     groupMenu: ({ id, x, y }) => { const group = groupOf(id); if (group) openGroupMenu(group, x, y); },
     "visit-settings": () => commands.visit({ url: "about:preferences#privacy", fresh: true }),
+    addApp: async (text) => {
+      const url = webOnly(/^[a-z][a-z\d+.-]*:\/\//i.test(text = String(text).trim()) ? text : "https://" + text), list = ownApps();
+      if (secret || !url || !/\.|^localhost$/.test(new URL(url).hostname) || list.length >= 24) return void velm.emit("overlay", "badApp");
+      const open = all().find((t) => urlOf(t) == url), known = open ? open.label : (await lazy.PlacesUtils.history.fetch(url).catch(() => null))?.title;
+      if (!list.some((a) => a.url == url)) Services.prefs.setStringPref(OWN, JSON.stringify([...list, { url, title: known || showHost(url) }]));
+      push(); await sendApps();
+    },
+    dropApp: async (url) => { Services.prefs.setStringPref(OWN, JSON.stringify(ownApps().filter((a) => a.url != url))); push(); await sendApps(); },
     favourites: (list) => { Services.prefs.setStringPref("velm.favourites", list.join(",")); push(); },
     star: async () => {
       const tab = gBrowser.selectedTab, url = urlOf(tab), { bookmarks } = lazy.PlacesUtils;
@@ -1507,6 +1524,7 @@ Object.assign(velm, (() => {
       Services.prefs.setStringPref(FOLDER, path);
       Services.prefs.setIntPref(KIND, 2);
     },
+    openFolder: () => { if (folder) try { new lazy.FileUtils.File(folder).launch(); } catch (e) { console.error("velm: folder", e?.message); } },
     folderOff: () => { Services.prefs.clearUserPref(KIND); Services.prefs.clearUserPref(FOLDER); },
     wallpaperOff: () => { Services.prefs.clearUserPref(WALL); for (const soft of [false, true]) IOUtils.remove(wallFile(soft), { ignoreAbsent: true }).catch(console.error); },
     preset,
@@ -1865,7 +1883,7 @@ Object.assign(velm, (() => {
     cursor = { x, y };
     // Passing over it on the way elsewhere, or with a button held, does not open it.
     if (overIsland()) { if (near) islandUntil = Math.max(islandUntil, now + 350); else if (!buttons) dwell ||= setTimeout(() => { dwell = 0; if (overIsland()) { islandUntil = Math.max(islandUntil, Date.now() + 350); watch(); } }, 60); }
-    if (y <= STRIP || (cornerOn && y < 50 && x > window.innerWidth - 160)) cornerUntil = now + 400;
+    if (y <= STRIP || (y < 38 && x > window.innerWidth - 64) || (cornerOn && y < 50 && x > window.innerWidth - 160)) cornerUntil = now + 400;
     watch();
   }
   function watch() {
@@ -1947,6 +1965,7 @@ Object.assign(velm, (() => {
     const root = document.documentElement;
     if (root.getAttribute("velm-layout") != layout) root.setAttribute("velm-layout", layout);
     parts.corner.el.toggleAttribute("shown", layout == "none");
+    parts.corner.el.toggleAttribute("open", cornerOn);
     markStart();
     // What stands over the page beside the narrow strip is made only for those who have it.
     if (!parts.side && layout == "side" && get("narrow") && !velm.single) addPart("side");
@@ -1959,7 +1978,7 @@ Object.assign(velm, (() => {
       shield: get("shield"), spared: spared(), shieldReady: true, feedback: fixedPref("url") ? aboutHere() : "", shieldFailed: false, stopped: popup?.kind == "guard" ? (stopped = countStopped()) : stopped, site: popup?.kind == "guard" ? siteNow() : null, extensions: !!addons().length, addons: popup?.kind == "addons" ? addonsNow() : null,
       active: idOf(tab), panes: panesOf(tab).map(idOf), seam: seamNow(), choice: choosing() && all().filter((t) => canJoin(t) && !isStart(t)).sort((a, b) => b.lastAccessed - a.lastAccessed).map(idOf), canBack: gBrowser.canGoBack, canForward: gBrowser.canGoForward, popup: popup?.kind || null,
       accentLight: secret ? "lavender" : get("accentLight"), accentDark: secret ? "lavender" : get("accentDark"), theme: theme(), engine: get("engine"), ask: !Services.prefs.getBoolPref(PLACE, true), keep: Services.prefs.getIntPref(KEEP, 3) == 3, folder, ownFolder: ownFolder(), hints: get("hints"), dark: get("dark"), motion: get("motion"), pass: get("pass"), pet: get("pet"), passing: !!more(tab).passing, google: get("google"), ai: get("ai"), favourites: favourites(), quick: quick(), equal: equal(), deaf: popup?.kind == "equal" && equal().some(Boolean) && !!tab.soundPlaying && more(tab).equal === false, sets: { on: setNow(), back: !!before() }, wall: !!Services.prefs.getStringPref(WALL, ""),
-      corner: cornerOn, field: isStart(tab) ? field : null, compact: isCompact(), islandKey, starred: starred.has(url), trust: trust(tab), marks: marks.slice(0, 8).map((m) => ({ url: m.url, title: m.title, color: colors.get(hostOf(m.url)) || null })),
+      corner: cornerOn, ownApps: ownApps().length, field: isStart(tab) ? field : null, compact: isCompact(), islandKey, starred: starred.has(url), trust: trust(tab), marks: marks.slice(0, 8).map((m) => ({ url: m.url, title: m.title, color: colors.get(hostOf(m.url)) || null })),
       downloads: { shown: loads.fresh, progress: progress() }, tabs: all().map(describe), groups: groupsNow(), shelf: secret ? 0 : VelmLater.version,
     };
     const text = JSON.stringify(state);
