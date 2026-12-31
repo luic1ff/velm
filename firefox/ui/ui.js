@@ -9,7 +9,24 @@ document.body.classList.add('part-' + part);
 
 const $ = (selector, root = document) => root.querySelector(selector);
 const send = window.velm.send;
-const { places, shift, burst, grow, squeeze, move, spring, enable, still } = window.VelmMotion;
+const { grow, squeeze, move, spring, enable, still } = window.VelmMotion;
+
+// Lists: what stays slides to its new place. As in motion.js of the first version, but from where a thing is seen, also in the middle of the last movement:
+// from its place in the list the tabs jumped when several were closed one after another.
+const slid = (el) => { const [x, y = '0'] = el.sliding?.playState === 'running' ? getComputedStyle(el).translate.split(' ') : ['0']; return [parseFloat(x) || 0, parseFloat(y) || 0]; };
+const places = (list) => new Map([...list].map((el) => { const [x, y] = slid(el), at = [el.offsetLeft, el.offsetTop]; return [el, [at[0] + x, at[1] + y, ...at]]; }));
+function shift(before, list) {
+  if (still.matches || !before.size) return;
+  for (const el of list) {
+    const old = before.get(el);
+    if (!old) { move(el, [{ opacity: 0, scale: 0.8 }, { opacity: 1, scale: 1 }], { duration: 420, easing: spring() }); continue; }
+    if (old[2] === el.offsetLeft && old[3] === el.offsetTop) continue; // its place is the same: it goes on as it was
+    const x = old[0] - el.offsetLeft, y = old[1] - el.offsetTop;
+    el.sliding?.cancel();
+    if (x || y) el.sliding = move(el, [{ translate: x + 'px ' + y + 'px' }, { translate: '0px 0px' }], { duration: 420, easing: spring() });
+  }
+}
+const burst = (el, at) => { el.sliding?.cancel(); window.VelmMotion.burst(el, at); };
 
 // The highlight is a drop on a spring, and the longer its way, the farther it swings past its item. At the first and the last item the edge of the list cut it off.
 // Here the edge is a wall: the drop comes up against it, is pressed a little and springs back. On the way it stretches backwards, like a tail.
@@ -970,6 +987,7 @@ window.velm.on('naming', (id) => {
 function tuck(el, at, head) {
   const { offsetWidth: w, offsetHeight: h } = el, list = el.parentNode;
   if (still.matches || !w || !head) return el.remove();
+  el.sliding?.cancel();
   delete el.dataset.id;
   el.inert = true;
   Object.assign(el.style, { position: 'absolute', left: at[0] + 'px', top: at[1] + 'px', width: w + 'px', height: h + 'px', margin: 0, zIndex: 0, pointerEvents: 'none' });
