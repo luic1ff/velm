@@ -1156,12 +1156,21 @@ Object.assign(velm, (() => {
     if (kind == "palette" || kind == "library") readPast().then(() => { if (popup?.kind == "palette" && !typed) commands.find(""); });
     clearTimeout(hideTimer);
     parts.overlay.el.toggleAttribute("shown", true);
+    popup.from = buttonOf(kind);
     pushNow();
     parts.overlay.el.focus();
     parts.overlay.win?.focus();
     velm.emit("overlay", "popup", popup);
     // The first letter was typed on the page of a new tab, not in the field.
     if (typed && parts.overlay.ready) { const input = parts.overlay.win.document.getElementById("query"); input.value = typed; input.setSelectionRange(typed.length, typed.length); input.oninput(); }
+  }
+  // Without panels a card grows from the very button of the island that opened it: how far that is from the middle and from the bottom of the window.
+  function buttonOf(kind) {
+    if (get("layout") != "none") return null;
+    const el = [...(parts.island.win?.document.querySelectorAll(`[data-cmd=popup][data-value="${kind}"]`) || [])].find((b) => b.offsetWidth && b.checkVisibility({ opacityProperty: true, visibilityProperty: true }));
+    if (!el) return null;
+    const r = el.getBoundingClientRect(), i = parts.island.el.getBoundingClientRect(), o = parts.overlay.el.getBoundingClientRect();
+    return { x: i.x + r.x + r.width / 2 - o.x - o.width / 2, y: i.y + r.y + r.height / 2 - o.bottom };
   }
   function closePopup() {
     if (!popup) return;

@@ -2051,6 +2051,8 @@ if (part === 'overlay') {
         const comes = card.hidden || was || card === warming, inField = card.classList.contains('palette') && state.field;
         card.hidden = false;
         if (!comes) continue;
+        // From its button, see buttonOf in velm.js; the card stands 78 px above the bottom. One called back keeps the point it was leaving to.
+        if (!was) card.style.transformOrigin = popup.from && card.matches('.menu, .guard, .addons, .translate:not(.beside), .tabs, .apps, .equal') ? `calc(50% + ${popup.from.x}px) calc(100% + ${popup.from.y + 78}px)` : '';
         card.classList.remove('rested');
         if (inField) { $('#results', card).style.opacity = ''; openField(card); }
         else { if (card.classList.contains('palette')) { cancelAnimationFrame(tall.run); Object.assign(tall, { run: 0, now: 0, speed: 0, goal: 0, done: null }); card.style.height = ''; } pour(card); }
