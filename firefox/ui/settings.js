@@ -5,16 +5,17 @@
 // The settings: chapters, search in plain words, a small window which shows at once what was chosen, and Rostok sitting on it.
 // Uses $, state, say, move and flow of ui.js; everything here runs only after that has started.
 window.VelmSettings = (() => {
-  let chapter = 'look', seen = null, wallAsked = false;
+  let chapter = 'general', goal = '', seen = null, wallAsked = false;
   const root = () => document.getElementById('settings'), lines = () => $('.lines', root());
 
   // ---- chapters and search
   // Letters with signs are found without them: "е" finds "ё", "o" finds "ö".
   const plain = (text) => text.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
-  function show(name = chapter, asked = '') {
+  // All chapters lie one under another. A press on a chapter rolls to it, and while one scrolls the highlight goes along.
+  function show(name = chapter, asked = '', at = false) {
     const start = name === 'home'; // the new tab has its lines in "Look"
     if (start) name = 'look';
-    const words = plain(asked).split(/\s+/).filter(Boolean), was = chapter;
+    const words = plain(asked).split(/\s+/).filter(Boolean), had = root().classList.contains('asked');
     if ($('[data-part=' + name + ']', root())) chapter = name;
     let found = 0;
     for (const part of root().querySelectorAll('[data-part]')) {
@@ -25,31 +26,44 @@ window.VelmSettings = (() => {
         line.classList.toggle('missed', !fits);
         if (fits && !line.hidden) { some = true; found++; }
       }
-      part.hidden = words.length ? !some : part.dataset.part !== chapter;
+      part.hidden = words.length > 0 && !some;
     }
     root().classList.toggle('asked', !!words.length);
-    $('.view', root()).hidden = !!words.length || chapter !== 'look';
-    title();
+    $('.view', root()).hidden = !!words.length;
     $('.nothing', root()).hidden = !words.length || !!found;
+    light();
+    for (const seg of lines().querySelectorAll('.seg')) if (seg.offsetWidth) flow(seg, $('[aria-checked=true]', seg)); // while it was hidden there was nowhere to put the highlight
+    if (words.length) { goal = ''; lines().scrollTop = 0; return; }
+    const box = lines(), part = start ? $('#wall-off').closest('.line') : $('[data-part=' + chapter + ']', root());
+    const top = start ? part.offsetTop - box.clientHeight / 2 : chapter === 'general' ? 0 : part.offsetTop, way = Math.max(0, Math.min(top, box.scrollHeight - box.clientHeight));
+    goal = chapter; // the last ones may be too short to come up to the top: what was pressed stays lit until one scrolls by hand
+    if (Math.abs(way - box.scrollTop) > 1) box.scrollTo({ top: way, behavior: at || had || still.matches || !state.motion ? 'instant' : 'smooth' });
+  }
+  function light() {
+    const asked = root().classList.contains('asked');
+    title();
     for (const b of root().querySelectorAll('[data-chapter]')) {
-      const on = !words.length && b.dataset.chapter === chapter;
+      const on = !asked && b.dataset.chapter === chapter;
       b.classList.toggle('on', on);
       if (on) b.setAttribute('aria-current', 'true'); else b.removeAttribute('aria-current');
     }
     flow($('.chapters', root()), $('.chapters .on', root()));
-    for (const seg of lines().querySelectorAll('.seg')) if (seg.offsetWidth) flow(seg, $('[aria-checked=true]', seg)); // while it was hidden there was nowhere to put the highlight
-    if (was !== chapter || words.length) lines().scrollTop = 0;
-    if (start) $('#wall-off').closest('.line').scrollIntoView({ block: 'center' });
-    if (was !== chapter && !words.length) {
-      const order = [...root().querySelectorAll('.chapters [data-chapter]')].map((b) => b.dataset.chapter), way = $('.library').classList.contains('rested') ? Math.sign(order.indexOf(chapter) - order.indexOf(was)) : 0;
-      move(lines(), [{ opacity: 0, translate: way ? '0 ' + way * 18 + 'px' : '0 8px' }, { opacity: 1, translate: '0 0' }], { duration: 340, easing: settling() });
-    }
+  }
+  function rolled() {
+    if (goal || root().classList.contains('asked')) return;
+    const box = lines(), end = box.scrollTop > box.scrollHeight - box.clientHeight - 2, parts = [...root().querySelectorAll('[data-part]')];
+    const now = end && box.scrollTop > 2 ? parts.at(-1) : parts.findLast((p) => p.offsetTop < box.scrollTop + box.clientHeight * 0.3) || parts[0];
+    if (now.dataset.part === chapter) return;
+    chapter = now.dataset.part;
+    light();
   }
   const title = () => { if (!root().hidden) $('.library nav h2').textContent = root().classList.contains('asked') ? say('Настройки') : $('.chapters [data-chapter=' + chapter + ']', root()).textContent.trim(); };
   function start(find) {
     for (const b of root().querySelectorAll('[data-chapter]')) b.onclick = () => { find.value = ''; show(b.dataset.chapter); };
     for (const b of root().querySelectorAll('[data-preset]')) b.onclick = () => send('preset', b.dataset.preset);
     window.velm.on('view', paper);
+    lines().addEventListener('scroll', rolled, { passive: true });
+    for (const name of ['wheel', 'pointerdown', 'keydown']) lines().addEventListener(name, () => { goal = ''; }, { passive: true });
   }
 
   // ---- the small window

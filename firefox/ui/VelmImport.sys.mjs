@@ -134,11 +134,12 @@ export const VelmImport = {
     const found = [];
     const add = async (name, sources) => {
       const full = [];
-      for (const { label, read } of sources) {
+      for (const { label, read, place } of sources) {
         const it = await read().catch((error) => { console.error("velm: import", name, error); return null; });
-        if (it && Object.values(it.count).some(Boolean)) full.push({ label, it });
+        if (it && Object.values(it.count).some(Boolean)) full.push({ label, it, opened: place ? await IOUtils.stat(place).then((s) => s.lastModified, () => 0) : 0 });
       }
-      for (const { label, it } of full) found.push({ name: full.length > 1 && label ? `${name}, ${label}` : name, ...it });
+      full.sort((a, b) => b.opened - a.opened); // the one in use comes first
+      full.forEach(({ label, it, opened }, i) => found.push({ name, ...(full.length > 1 ? { number: i + 1, person: label, opened } : {}), ...it }));
     };
     if (Services.appinfo.OS != "WINNT") return found;
     const roaming = Services.env.get("APPDATA"), local = Services.env.get("LOCALAPPDATA"), mine = PathUtils.profileDir.toLowerCase(), profiles = [];
@@ -146,7 +147,7 @@ export const VelmImport = {
     if (local) for (const pack of (await folders(PathUtils.join(local, "Packages"))).filter((d) => d.startsWith("Mozilla.Firefox"))) homes.push(PathUtils.join(local, "Packages", pack, "LocalCache", "Roaming", "Mozilla", "Firefox", "Profiles")); // from the Microsoft Store
     for (const base of homes) for (const dir of await folders(base)) {
       const place = PathUtils.join(base, dir);
-      if (place.toLowerCase() != mine && (await IOUtils.exists(PathUtils.join(place, "places.sqlite")))) profiles.push({ label: dir.replace(/^[^.]*\./, ""), read: () => firefoxProfile(place) });
+      if (place.toLowerCase() != mine && (await IOUtils.exists(PathUtils.join(place, "places.sqlite")))) profiles.push({ label: "", place: PathUtils.join(place, "places.sqlite"), read: () => firefoxProfile(place) });
     }
     await add("Firefox", profiles);
     for (const [name, root, place] of LIKE_CHROME) {
@@ -157,7 +158,7 @@ export const VelmImport = {
       for (const dir of ["", ...(await folders(base)).filter((d) => d == "Default" || /^Profile \d+$/.test(d))]) {
         const at = dir ? PathUtils.join(base, dir) : base, marks = PathUtils.join(at, "Bookmarks"), past = PathUtils.join(at, "History"), hasPast = await IOUtils.exists(past);
         if (!hasPast && !(await IOUtils.exists(marks))) continue;
-        sources.push({ label: String(people[dir]?.name || dir).slice(0, 60), read: async () => {
+        sources.push({ label: String(people[dir]?.name || "").slice(0, 60), place: hasPast ? past : marks, read: async () => {
           const items = await chromeMarks(marks);
           return { items, count: { marks: items.length, history: hasPast ? await countIn(past, "SELECT COUNT(*) AS n FROM urls WHERE hidden = 0 AND url >= 'http' AND url < 'httq'") : 0, passwords: 0, signed: 0 }, history: () => chromeHistory(past) };
         } });

@@ -123,10 +123,10 @@ Object.assign(velm, (() => {
   const { VelmHome } = ChromeUtils.importESModule(velm.BASE + "VelmHome.sys.mjs");
 
   // ---- settings
-  const ACCENTS = ["auto", "mint", "sea", "sky", "lavender", "rose", "peach", "sand", "graphite"], YES = [true, false];
+  const TONES_OF_GLASS = ["mint", "sea", "sky", "lavender", "rose", "peach", "sand", "graphite"], ACCENTS = ["auto", "mint", "sea", "sky", "lavender", "rose", "peach", "sand", "graphite"], YES = [true, false];
   const SETTINGS = {
     layout: ["velm.layout", ["side", "top", "none"]], language: ["velm.language", ["auto", "ru", "uk", "en", "de", "es", "fr", "pl"]], engine: ["velm.engine", ["google", "duckduckgo"]],
-    accentLight: ["velm.accent.light", ACCENTS], accentDark: ["velm.accent.dark", ACCENTS],
+    accentLight: ["velm.accent.light", ACCENTS], accentDark: ["velm.accent.dark", ACCENTS], mix: ["velm.accent.mix", ["none", ...TONES_OF_GLASS]], size: ["velm.size", ["usual", "large", "huge"]],
     mark: ["velm.tabs.mark", ["icons", "dots"]], narrow: ["velm.side.narrow", YES],
     motion: ["velm.motion", YES], pass: ["velm.pass", YES], pet: ["velm.pet", YES], petWear: ["velm.pet.wear", ["season", "none", "glasses", "bow", "cap", "scarf"]], shelfOn: ["velm.shelf", YES], live: ["velm.live", YES], google: ["velm.google", YES], ai: ["velm.ai", YES], hints: ["velm.hints", YES],
     shield: ["privacy.trackingprotection.enabled", YES], dark: ["velm.dark", YES], renew: ["velm.update.auto", YES],
@@ -137,7 +137,18 @@ Object.assign(velm, (() => {
     const value = values == YES ? Services.prefs.getBoolPref(name, !["dark", "narrow"].includes(key)) : Services.prefs.getStringPref(name, values[0]);
     return values.includes(value) ? value : values[0];
   };
-  const theme = () => (Services.prefs.prefHasUserValue(THEME) ? (Services.prefs.getIntPref(THEME) ? "dark" : "light") : "system");
+  // Dark in the evening: the hours are one's own. One timer waits for the next change; the computer may sleep through it, so waking up counts too.
+  const HOURS = { themeFrom: ["velm.theme.from", 21], themeTo: ["velm.theme.to", 7] }, BY_TIME = "velm.theme.time", hourOf = (key) => { const h = Services.prefs.getIntPref(...HOURS[key]); return h >= 0 && h < 24 ? h : HOURS[key][1]; };
+  let themeClock = 0;
+  function themeByTime() {
+    clearTimeout(themeClock);
+    if (!Services.prefs.getBoolPref(BY_TIME, false)) return;
+    const now = new Date(), from = hourOf("themeFrom"), to = hourOf("themeTo"), h = now.getHours(), dark = from == to ? false : from < to ? h >= from && h < to : h >= from || h < to;
+    if (Services.prefs.getIntPref(THEME, -1) != Number(dark)) Services.prefs.setIntPref(THEME, Number(dark));
+    const next = Math.min(...[from, to].map((hour) => { const t = new Date(now); t.setHours(hour, 0, 0, 0); if (t <= now) t.setDate(t.getDate() + 1); return t; }));
+    themeClock = setTimeout(themeByTime, Math.min(next - now + 500, 36e5));
+  }
+  const theme = () => Services.prefs.getBoolPref(BY_TIME, false) ? "time" : (Services.prefs.prefHasUserValue(THEME) ? (Services.prefs.getIntPref(THEME) ? "dark" : "light") : "system");
   const QUICK = ["bookmarks", "history", "downloads", "settings", "equal", "private", "extensions", "reopen", "dark"];
   const quick = () => { const on = Services.prefs.getStringPref("velm.quick", "bookmarks,history,downloads,settings,equal").split(","); return QUICK.filter((name) => on.includes(name)); };
   const favourites = () => Services.prefs.getStringPref("velm.favourites", "mail,drive,maps,youtube,photos,calendar,docs").split(",").filter(Boolean);
@@ -169,9 +180,12 @@ Object.assign(velm, (() => {
 
   function set({ key, value }) {
     if (key == "theme") {
-      if (value == "system") Services.prefs.clearUserPref(THEME);
+      Services.prefs.setBoolPref(BY_TIME, value == "time");
+      if (value == "time") themeByTime();
+      else if (value == "system") Services.prefs.clearUserPref(THEME);
       else Services.prefs.setIntPref(THEME, value == "dark" ? 1 : 0);
-    } else if (key == "ask") Services.prefs.setBoolPref(PLACE, !value);
+    } else if (HOURS[key]) { if (Number.isInteger(value) && value >= 0 && value < 24) Services.prefs.setIntPref(HOURS[key][0], value); themeByTime(); }
+    else if (key == "ask") Services.prefs.setBoolPref(PLACE, !value);
     else if (key == "petAt") { if (Number.isInteger(value) && value >= 0 && value <= 100) Services.prefs.setIntPref("velm.pet.place", value); }
     else if (key == "keep") Services.prefs.setIntPref(KEEP, value ? 3 : 1);
     else if (SETTINGS[key]?.[1].includes(value)) {
@@ -182,6 +196,23 @@ Object.assign(velm, (() => {
       if (key == "dark") for (const w of Services.wm.getEnumerator("navigator:browser")) for (const b of w.gBrowser?.browsers ?? []) try { b.browsingContext?.currentWindowGlobal?.getActor("Velm").sendAsyncMessage("dark"); } catch { /* not a web page */ }
     }
     push();
+  }
+
+  // The size of Velm itself: the engine makes the whole window larger, and the pages are made smaller by as much, so they stay as they were.
+  const SCALE = "ui.textScaleFactor", SIZES = { usual: 1, large: 1.15, huge: 1.3 };
+  // Pixels are whole parts of the engine's own unit (1/60 of an inch part), so the share is counted from what really came out.
+  const share = () => { const s = SIZES[get("size")], unit = Math.round(60 / window.devicePixelRatio); return s == 1 ? 1 : Math.round(unit * s) / unit; };
+  function resize() {
+    const s = SIZES[get("size")];
+    if (s == 1) return Services.prefs.clearUserPref(SCALE);
+    let own = 100; // what is chosen in Windows itself
+    try {
+      const reg = Cc["@mozilla.org/windows-registry-key;1"].createInstance(Ci.nsIWindowsRegKey);
+      reg.open(Ci.nsIWindowsRegKey.ROOT_KEY_CURRENT_USER, "Software\\Microsoft\\Accessibility", Ci.nsIWindowsRegKey.ACCESS_READ);
+      own = reg.readIntValue("TextScaleFactor") || 100;
+      reg.close();
+    } catch { /* never changed */ }
+    Services.prefs.setIntPref(SCALE, Math.round(own * s));
   }
 
   // Ready sets: several settings with one press. The theme, the colours and what goes to the search engine by letters are never switched on by them.
@@ -618,11 +649,13 @@ Object.assign(velm, (() => {
     const db = await lazy.PlacesUtils.promiseDBConnection();
     return db.executeCached(sql);
   }
+  // A page without a name of its own is called by its address: the site alone tells the same, shorter.
+  const worded = (title, url) => { title = (title || "").trim(); return title && url.replace(/^https?:\/\/(www\.)?/, "").startsWith(title.replace(/^https?:\/\/(www\.)?/, "").replace(/…$/, "")) && /[./]/.test(title) ? "" : title; };
   async function readMarks() {
     const { PlacesUtils } = lazy, ROOTS = new Set([PlacesUtils.bookmarks.menuGuid, PlacesUtils.bookmarks.toolbarGuid, PlacesUtils.bookmarks.unfiledGuid, PlacesUtils.bookmarks.mobileGuid]);
     const found = await rows(`SELECT h.url, b.title, p.title AS folder, p.guid AS parent, h.title AS page FROM moz_bookmarks b JOIN moz_places h ON h.id = b.fk JOIN moz_bookmarks p ON p.id = b.parent
       WHERE b.type = 1 AND p.parent <> (SELECT id FROM moz_bookmarks WHERE guid = 'tags________') ORDER BY b.dateAdded DESC, b.id DESC LIMIT 20000`);
-    marks = found.map((r) => ({ url: r.getResultByName("url"), title: r.getResultByName("title") || r.getResultByName("page") || "", folder: ROOTS.has(r.getResultByName("parent")) ? "" : r.getResultByName("folder") }))
+    marks = found.map((r) => ({ url: r.getResultByName("url"), title: worded(r.getResultByName("title") || r.getResultByName("page"), r.getResultByName("url")), folder: ROOTS.has(r.getResultByName("parent")) ? "" : r.getResultByName("folder") }))
       .filter((m) => /^(https?|file|about):/.test(m.url) && !OLD_MARKS.test(m.url));
     starred = new Set(marks.map((m) => m.url));
     push();
@@ -636,7 +669,7 @@ Object.assign(velm, (() => {
   function pastGone() { past = []; pastAt = 0; velm.emit("overlay", "changed", "history"); }
   async function reallyReadPast() {
     const found = await rows("SELECT url, title, last_visit_date AS time, visit_count AS count FROM moz_places WHERE hidden = 0 AND last_visit_date IS NOT NULL ORDER BY last_visit_date DESC LIMIT 5000");
-    past = found.map((r) => ({ url: r.getResultByName("url"), title: r.getResultByName("title") || "", time: Math.round(r.getResultByName("time") / 1000), count: r.getResultByName("count") })).filter((i) => /^https?:/.test(i.url));
+    past = found.map((r) => ({ url: r.getResultByName("url"), title: worded(r.getResultByName("title"), r.getResultByName("url")), time: Math.round(r.getResultByName("time") / 1000), count: r.getResultByName("count") })).filter((i) => /^https?:/.test(i.url));
   }
   const search = (list, q, limit) => { const out = []; for (const i of list) { if (!q || textOf(i).includes(q)) out.push(i); if (out.length == limit) break; } return out; };
   const colored = (i) => ({ ...i, color: colors.get(hostOf(i.url)) || null, host: showHost(i.url) });
@@ -844,6 +877,19 @@ Object.assign(velm, (() => {
     push();
   }
   function watchZoom() {
+    // To everybody the size of a page is what it looks like, without the share of Velm's own size.
+    const { getZoomForBrowser, setZoomForBrowser } = ZoomManager;
+    let now = share();
+    ZoomManager.getZoomForBrowser = (browser) => (now == 1 ? getZoomForBrowser.call(ZoomManager, browser) : Number(((ZoomManager.useFullZoomForBrowser(browser) ? browser.fullZoom * now : browser.textZoom) || 1).toFixed(2)));
+    ZoomManager.setZoomForBrowser = (browser, value) => {
+      if (now == 1) return setZoomForBrowser.call(ZoomManager, browser, value);
+      if (ZoomManager.useFullZoomForBrowser(browser)) { browser.textZoom = 1; browser.fullZoom = value / now; } else { browser.textZoom = value; browser.fullZoom = 1 / now; }
+    };
+    const again = () => { const was = now; now = share(); if (was != now) for (const b of gBrowser.browsers) if (b.browsingContext) b.fullZoom = (b.fullZoom || 1) * was / now; };
+    const fresh = (tab) => { if (now != 1 && tab.linkedBrowser.browsingContext && tab.linkedBrowser.fullZoom == 1) tab.linkedBrowser.fullZoom = 1 / now; };
+    if (now != 1) for (const tab of gBrowser.tabs) fresh(tab);
+    gBrowser.tabContainer.addEventListener("TabOpen", (event) => fresh(event.target));
+    window.addEventListener("resize", again); // there is no other word of the engine about its new size
     for (const name of ["enlarge", "reduce", "reset"]) {
       const own = FullZoom[name];
       FullZoom[name] = function (browser = gBrowser.selectedBrowser) {
@@ -1496,7 +1542,7 @@ Object.assign(velm, (() => {
     imports: async () => {
       if (secret) return;
       const found = (sources = await lazy.VelmImport.find());
-      velm.emit("overlay", "imports", found.map(({ name, count }) => ({ name, count })));
+      velm.emit("overlay", "imports", found.map(({ name, count, person, number, opened }) => ({ name, count, person, number, opened })));
     },
     import: async ({ at, what }) => {
       const from = sources[at], added = {}, wrong = [];
@@ -1528,8 +1574,14 @@ Object.assign(velm, (() => {
       Services.prefs.setIntPref(KIND, 2);
     },
     openFolder: () => { if (folder) try { new lazy.FileUtils.File(folder).launch(); } catch (e) { console.error("velm: folder", e?.message); } },
-    listenKey: (on) => heardKey(on ? "on" : "off"),
-    snapKey: () => { Services.prefs.clearUserPref(SNAP); heardKey("off"); push(); },
+    listenKey: (id) => { heardKey("off"); if (Object.hasOwn(ACTS, id)) { listening = id; heardKey("on"); } },
+    // Back to the usual one, if nobody has taken it meanwhile; without a name all of them.
+    usualKey: (id) => {
+      heardKey("off");
+      if (Object.hasOwn(ACTS, id)) { const now = keysNow(), who = Object.keys(now).find((k) => k != id && now[k] == ACTS[id]); if (who) keepKey(who, now[id] == ACTS[who] ? "" : now[id]); keepKey(id, ""); }
+      else { Services.prefs.clearUserPref(OWN_KEYS); Services.prefs.clearUserPref(SNAP); ownKeys = null; }
+      push();
+    },
     folderOff: () => { Services.prefs.clearUserPref(KIND); Services.prefs.clearUserPref(FOLDER); },
     wallpaperOff: () => { Services.prefs.clearUserPref(WALL); for (const soft of [false, true]) IOUtils.remove(wallFile(soft), { ignoreAbsent: true }).catch(console.error); },
     preset,
@@ -1762,21 +1814,49 @@ Object.assign(velm, (() => {
     if (layout != "none") panels = layout;
     commands.layout(layout == "none" ? panels : "none");
   }
-  // The key of the snapshot is one's own to choose: "F8", "Ctrl+Alt+KeyS".
-  const SNAP = "velm.snap.key", snapKey = () => Services.prefs.getStringPref(SNAP, "") || "F8";
+  // The keys of Velm. Any of them can be changed: "F8", "Ctrl+Alt+KeyS". The one of the snapshot is kept under its first name.
+  const SNAP = "velm.snap.key", OWN_KEYS = "velm.keys", CHORD = /^(Ctrl\+)?(Alt\+)?(Shift\+)?(Key[A-Z]|Digit\d|F\d+|Backquote|Minus|Equal|Bracket(Left|Right)|Backslash|Semicolon|Quote|Comma|Period|Slash|Space|Insert|Pause|ScrollLock)$/;
+  const ACTS = {
+    search: "Ctrl+KeyK", address: "Ctrl+KeyL", voice: "Ctrl+Shift+Space", find: "Ctrl+KeyF", new: "Ctrl+KeyT", close: "Ctrl+KeyW", reopen: "Ctrl+Shift+KeyT", private: "Ctrl+Shift+KeyN", reload: "Ctrl+KeyR", star: "Ctrl+KeyD", snap: "F8", pip: "Ctrl+Shift+KeyP",
+    panels: "F10", fold: "Ctrl+F10", split: "Ctrl+Backslash", bookmarks: "Ctrl+Shift+KeyO", history: "Ctrl+KeyH", downloads: "Ctrl+KeyJ", settings: "Ctrl+Comma", keys: "F1", tools: "F12",
+  };
+  let ownKeys = null; // read once, and again when it changes
+  function keysNow() {
+    if (ownKeys) return ownKeys;
+    let kept = {};
+    try { kept = JSON.parse(Services.prefs.getStringPref(OWN_KEYS, "{}")) || {}; } catch { /* spoiled: the usual ones */ }
+    kept.snap = Services.prefs.getStringPref(SNAP, "");
+    return (ownKeys = Object.fromEntries(Object.entries(ACTS).map(([id, usual]) => [id, CHORD.test(kept[id]) ? kept[id] : usual])));
+  }
+  function keepKey(id, chord) {
+    if (id == "snap") { if (chord && chord != ACTS.snap) Services.prefs.setStringPref(SNAP, chord); else Services.prefs.clearUserPref(SNAP); }
+    else {
+      const now = { ...keysNow() };
+      if (chord) now[id] = chord; else now[id] = ACTS[id];
+      delete now.snap;
+      const own = Object.entries(now).filter(([k, c]) => c != ACTS[k]);
+      if (own.length) Services.prefs.setStringPref(OWN_KEYS, JSON.stringify(Object.fromEntries(own))); else Services.prefs.clearUserPref(OWN_KEYS);
+    }
+    ownKeys = null;
+  }
   const chordOf = (e) => [e.ctrlKey && "Ctrl", e.altKey && "Alt", e.shiftKey && "Shift", e.code].filter(Boolean).join("+");
   const setOf = ({ ctrlKey: ctrl, altKey: alt, shiftKey: shift }) => KEYS[ctrl && !alt ? (shift ? "ctrlShift" : "ctrl") : alt && !ctrl && !shift ? "alt" : !ctrl && !alt ? (shift ? "shift" : "plain") : ""];
+  // What a usual shortcut does, whoever asks for it now.
+  const runOf = (id) => { if (id == "snap") return () => openPopup("snap"); const [code, ...how] = ACTS[id].split("+").reverse(); return setOf({ ctrlKey: how.includes("Ctrl"), altKey: how.includes("Alt"), shiftKey: how.includes("Shift") })[code]; };
   // Taken by Velm, by the engine (its own list of keys, extensions are there too), by every text field or by Windows.
-  function takenKey(e) {
-    if (setOf(e)?.[e.code] || /^(Ctrl\+(Key[ACVXYZ]|Insert|Digit\d)|Ctrl\+Shift\+Key[VZ]|Shift\+Insert|Alt\+F4)$/.test(chordOf(e))) return true;
+  function takenKey(e, id) {
+    const chord = chordOf(e), now = keysNow(), usual = Object.keys(ACTS).find((k) => ACTS[k] == chord);
+    if (/^(Ctrl\+(Key[ACVXYZ]|Insert|Digit\d)|Ctrl\+Shift\+Key[VZ]|Shift\+Insert|Alt\+F4)$/.test(chord) || Object.keys(now).some((k) => k != id && now[k] == chord)) return true;
+    if (usual) return false; // left by the one who had it
+    if (setOf(e)?.[e.code]) return true;
     return [...document.querySelectorAll("key")].some((k) => {
       const how = k.getAttribute("modifiers") || "", code = k.getAttribute("keycode"), key = k.getAttribute("key")?.toLowerCase();
       if (k.id == "key_screenshot" || k.getAttribute("disabled") == "true" || /accel|control/.test(how) != e.ctrlKey || how.includes("alt") != e.altKey || how.includes("shift") != e.shiftKey) return false;
       return code ? code == "VK_" + e.code.toUpperCase() : !!key && (key == e.key.toLowerCase() || "key" + key == e.code.toLowerCase());
     });
   }
-  let listening = false;
-  const heardKey = (how, name = "") => { listening = how != "done" && how != "off"; velm.emit("overlay", "heardKey", { how, name }); };
+  let listening = "";
+  const heardKey = (how, name = "") => { const id = listening; if (how == "done" || how == "off") listening = ""; if (id) velm.emit("overlay", "heardKey", { id, how, name }); };
   function hearKey(e) {
     if (e.code == "Tab") return heardKey("off"); // on to the next button, as always
     e.preventDefault();
@@ -1785,10 +1865,10 @@ Object.assign(velm, (() => {
     if (e.code == "Escape") return heardKey("off");
     const name = chordOf(e), plain = !e.ctrlKey && !e.altKey && !/^F\d+$/.test(e.code);
     if (plain || e.getModifierState("AltGraph")) return heardKey("plain");
-    if (e.metaKey || !/^(Key[A-Z]|Digit\d|F\d+|Backquote|Minus|Equal|Bracket(Left|Right)|Backslash|Semicolon|Quote|Comma|Period|Slash|Insert|Pause|ScrollLock)$/.test(e.code) || takenKey(e)) return heardKey("taken", name);
-    Services.prefs.setStringPref(SNAP, name);
-    heardKey("done", name);
+    if (e.metaKey || !CHORD.test(name) || takenKey(e, listening)) return heardKey("taken", name);
+    keepKey(listening, name);
     push();
+    heardKey("done", name);
   }
   const KEYS = {
     ctrl: {
@@ -1850,12 +1930,15 @@ Object.assign(velm, (() => {
   function onKey(event) {
     if (carrying && event.code == "Escape") { event.preventDefault(); event.stopImmediatePropagation(); velm.emit("island", "dropped"); return drop(false); }
     if (listening && popup?.kind == "library") return hearKey(event);
-    listening = false;
+    listening = "";
     if (event.defaultPrevented || event.isReplyEventFromRemoteContent || event.getModifierState("AltGraph") || event.metaKey || document.fullscreenElement) return;
     const { ctrlKey: ctrl, shiftKey: shift, altKey: alt, code } = event;
     let run = setOf(event)?.[code];
+    const chord = chordOf(event), now = keysNow(), mine = Object.keys(now).find((id) => now[id] == chord);
+    if (mine && mine != "snap") run = runOf(mine);
+    else if (run && Object.values(ACTS).includes(chord)) run = () => {}; // it was given another key, and the engine must not do its own instead
     // In the tools for developers F8 goes on from a stop.
-    if (chordOf(event) == snapKey() && !isStart(gBrowser.selectedTab) && !document.activeElement?.className.includes?.("devtools")) run = () => openPopup("snap");
+    if (mine == "snap" && !isStart(gBrowser.selectedTab) && !document.activeElement?.className.includes?.("devtools")) run = () => openPopup("snap");
     if (code == "Escape" && !ctrl && !alt) run = popup ? () => parts.overlay.win.velmEscape?.() || closePopup() : finding ? () => closeFind() : isChoosing(gBrowser.selectedTab) ? commands.unchoose : null;
     // On a new tab one can just start typing.
     if (!run && !popup && !naming && !finding && !ctrl && !alt && event.key.length == 1 && event.key != " " && isStart(gBrowser.selectedTab) && !panelOpen()) run = () => openPopup("palette", "", event.key);
@@ -2145,7 +2228,7 @@ Object.assign(velm, (() => {
       translate: translation(tab), phrase: phrase && { from: phrase.from, to: phrase.to, state: phrase.state, result: phrase.result },
       shield: get("shield"), spared: spared(), shieldReady: true, feedback: fixedPref("url") ? aboutHere() : "", shieldFailed: false, stopped: popup?.kind == "guard" ? (stopped = countStopped()) : stopped, site: popup?.kind == "guard" ? siteNow() : null, extensions: !!addons().length, addons: popup?.kind == "addons" ? addonsNow() : null,
       active: idOf(tab), panes: panesOf(tab).map(idOf), seam: seamNow(), choice: choosing() && all().filter((t) => canJoin(t) && !isStart(t)).sort((a, b) => b.lastAccessed - a.lastAccessed).map(idOf), canBack: gBrowser.canGoBack, canForward: gBrowser.canGoForward, popup: popup?.kind || null,
-      accentLight: secret ? "lavender" : get("accentLight"), accentDark: secret ? "lavender" : get("accentDark"), theme: theme(), engine: get("engine"), ask: !Services.prefs.getBoolPref(PLACE, true), keep: Services.prefs.getIntPref(KEEP, 3) == 3, folder, ownFolder: ownFolder(), snapKey: snapKey(), hints: get("hints"), dark: get("dark"), motion: get("motion"), pass: get("pass"), pet: get("pet"), petWear: get("petWear"), petAt: Services.prefs.getIntPref("velm.pet.place", -1), shelfOn: get("shelfOn"), passing: !!more(tab).passing, google: get("google"), ai: get("ai"), favourites: favourites(), quick: quick(), equal: equal(), deaf: popup?.kind == "equal" && equal().some(Boolean) && !!tab.soundPlaying && more(tab).equal === false, sets: { on: setNow(), back: !!before() }, wall: !!Services.prefs.getStringPref(WALL, ""),
+      accentLight: secret ? "lavender" : get("accentLight"), accentDark: secret ? "lavender" : get("accentDark"), theme: theme(), engine: get("engine"), ask: !Services.prefs.getBoolPref(PLACE, true), keep: Services.prefs.getIntPref(KEEP, 3) == 3, folder, ownFolder: ownFolder(), keys: keysNow(), usual: ACTS, mix: get("mix"), size: get("size"), themeFrom: hourOf("themeFrom"), themeTo: hourOf("themeTo"), hints: get("hints"), dark: get("dark"), motion: get("motion"), pass: get("pass"), pet: get("pet"), petWear: get("petWear"), petAt: Services.prefs.getIntPref("velm.pet.place", -1), shelfOn: get("shelfOn"), passing: !!more(tab).passing, google: get("google"), ai: get("ai"), favourites: favourites(), quick: quick(), equal: equal(), deaf: popup?.kind == "equal" && equal().some(Boolean) && !!tab.soundPlaying && more(tab).equal === false, sets: { on: setNow(), back: !!before() }, wall: !!Services.prefs.getStringPref(WALL, ""),
       isle: islandAt, corner: cornerOn, ownApps: ownApps().length, field: isStart(tab) ? field : null, compact: isCompact(), islandKey, starred: starred.has(url), trust: trust(tab), marks: marks.slice(0, 8).map((m) => ({ url: m.url, title: m.title, color: colors.get(hostOf(m.url)) || null })),
       downloads: { shown: loads.fresh, done: loads.done, progress: progress() }, tabs: all().map(describe), groups: groupsNow(), shelf: secret ? 0 : VelmLater.version,
     };
@@ -2189,7 +2272,7 @@ Object.assign(velm, (() => {
     const el = event.type == "mouseover" && event.target.closest?.("[data-tip]"), { screenX: x, screenY: y } = event;
     if (el?.dataset?.tip && !(el.classList.contains("open") && el.closest(".narrow aside"))) tipTimer = setTimeout(() => {
       if (!el.isConnected) return;
-      tip.setAttribute("label", el.dataset.tip);
+      tip.setAttribute("label", el.ownerDocument.defaultView.velmTip?.(el.dataset.tip) ?? el.dataset.tip);
       // At the bottom of the window it stands above, so as not to cover what it tells about.
       const low = window.mozInnerScreenY + window.innerHeight - y < 110, top = el.ownerDocument.defaultView.mozInnerScreenY + el.getBoundingClientRect().top;
       tip.openPopupAtScreen(x + 4, low ? top - 40 : y + 20, false);
@@ -2317,7 +2400,7 @@ Object.assign(velm, (() => {
       if (tab) translateItself(tab);
       push();
     }, true);
-    const prefs = { observe: (s, t, name) => { if (name == "velm.language") speak(); if (name == "velm.engine") sameEngine().catch(console.error); if (name == WALL) showWall(); if (name == FOLDER || name == KIND) readFolder().catch(console.error); push(); } }, watched = [FOLDER, KIND, "velm.", THEME, PLACE, SETTINGS.shield[0]];
+    const prefs = { observe: (s, t, name) => { if (name == "velm.language") speak(); if (name == "velm.engine") sameEngine().catch(console.error); if (name == WALL) showWall(); if (name == OWN_KEYS || name == SNAP) ownKeys = null; if (name == SETTINGS.size[0]) resize(); if (name.startsWith(BY_TIME.slice(0, -4))) themeByTime(); if (name == FOLDER || name == KIND) readFolder().catch(console.error); push(); } }, watched = [FOLDER, KIND, "velm.", THEME, PLACE, SETTINGS.shield[0]];
     for (const name of watched) Services.prefs.addObserver(name, prefs);
     const renewed = () => { tellNews(); push(); };
     Services.obs.addObserver(renewed, VelmUpdate.TOPIC);
@@ -2359,6 +2442,9 @@ Object.assign(velm, (() => {
     window.addEventListener("activate", () => { if (popup) push(); }); // back from the settings of Windows
     window.openLocation = editAddress; // other code of the browser asks for the address too
     soon();
+    resize();
+    themeByTime();
+    window.addEventListener("activate", themeByTime);
     shareEqual();
     delayedStartupPromise.then(letGo);
     delayedStartupPromise.then(() => Promise.all([readFolder(), watchDownloads(), sameEngine(), greet()])).catch(console.error);

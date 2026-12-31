@@ -57,6 +57,6 @@ const PREFS = {
   'devtools.toolbox.footer.height': 360, 'devtools.toolbox.tabsOrder': 'inspector,webconsole,jsdebugger,netmonitor,storage,styleeditor,performance,memory,accessibility,application,dom'
 };
 // Chosen by a person or kept by the engine for them. Of the names with "velm." only the addresses are not.
-const CHOSEN = ['privacy.trackingprotection.enabled', 'browser.startup.page', 'intl.locale.requested', 'devtools.toolbox.footer.height', 'devtools.toolbox.tabsOrder', 'devtools.selfxss.count'];
+const CHOSEN = ['ui.textScaleFactor', 'privacy.trackingprotection.enabled', 'browser.startup.page', 'intl.locale.requested', 'devtools.toolbox.footer.height', 'devtools.toolbox.tabsOrder', 'devtools.selfxss.count'];
 const FIXED = Object.keys(PREFS).filter((name) => (name.startsWith('velm.') ? /^velm\.(update\.(url|key)|feedback\.)/.test(name) : !CHOSEN.includes(name)));
 module.exports = { PREFS, FIXED };

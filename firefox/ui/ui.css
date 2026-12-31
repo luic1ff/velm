@@ -27,6 +27,10 @@ file, You can obtain one at http://mozilla.org/MPL/2.0/. */
   --warm:rgba(196,132,84,.16);--cool:rgba(40,110,132,.3);--glass:.6;--shade:rgba(0,0,0,.55);--rim:rgba(0,0,0,.4);--pick:rgba(255,255,255,.15);--lift:inset 0 0 0 1px rgba(255,255,255,.17)
 }
 .dot{--shown:oklch(from var(--dot) max(l,.68) c h)}}
+/* Two colours: the second one comes from the far corner. */
+@property --h2{syntax:"<number>";inherits:true;initial-value:192}
+.mixed .glass{background-image:linear-gradient(150deg,transparent 18%,hsla(var(--h2),calc(var(--s2)*1.15),calc(var(--l) - 5%),.94) 92%),radial-gradient(60% 75% at 96% 0,var(--warm),transparent)}
+@media (prefers-color-scheme:dark){.mixed .glass{background-image:linear-gradient(150deg,transparent 18%,hsla(var(--h2),calc(var(--s2)*.62),calc(var(--l) + 10%),.94) 92%),radial-gradient(60% 75% at 96% 0,var(--warm),transparent)}}
 /* A colour of one's own: the whole glass is made of it. "Under the site" keeps the usual dawn. */
 .own{--warm:hsla(calc(var(--h) + 16),calc(var(--s) * 1.5),86%,.6);--cool:hsla(calc(var(--h) - 14),var(--s),50%,.32)}
 @media (prefers-color-scheme:dark){.own{--l:14%;--gs:calc(var(--s) * .5);--warm:hsla(calc(var(--h) + 16),calc(var(--s) * .7),55%,.15);--cool:hsla(calc(var(--h) - 8),calc(var(--s) * .75),42%,.28)}}
@@ -621,6 +625,7 @@ body:not(.layout-none,.slim) .only-none,body:not(.slim) .only-slim{display:none}
 .guard #forget-site{font-weight:400;height:auto;min-height:38px;padding:6px 12px;text-align:left}
 .guard #forget-site.sure{background:#c42b1c;color:#fff}
 .addons{transform-origin:calc(100% - 91px) -26px;right:98px;top:50px;width:336px;padding:8px}
+.none-yet{margin:0;padding:10px 12px 8px;color:var(--quiet);font-size:13.500px}
 .addons hr{margin:6px 12px;border:0;border-top:1px solid var(--rule)}
 .addon{position:relative;border-radius:13px}
 .addon .run{display:flex;align-items:center;gap:12px;width:100%;min-height:58px;padding:8px 46px 8px 9px;border-radius:13px;text-align:left}
@@ -896,10 +901,10 @@ body.layout-none:not(.at-field) #results button{border-radius:14px}
 #settings{flex:1;min-height:0;display:flex;flex-direction:column;margin-top:6px}
 #settings[hidden]{display:none}
 .lines{flex:1;min-height:0;overflow-y:auto;scrollbar-width:none}
-.lines h3{display:none;margin:14px 13px 4px;font-size:13px;font-weight:500;color:var(--quiet)}
-.asked .lines h3{display:block;margin:0;padding:12px 13px 2px}
+.lines{position:relative}
+.lines h3{margin:0;padding:12px 13px 2px;font-size:13px;font-weight:500;color:var(--quiet)}
 /* The lines of a chapter are one block, parted by hair lines. */
-.lines section{margin:6px 0 12px;border-radius:14px;overflow:hidden;background:color-mix(in srgb,var(--raised) 60%,transparent);outline:1px solid var(--edge);outline-offset:-1px}
+.lines section{margin:6px 0 14px;border-radius:14px;overflow:hidden;background:color-mix(in srgb,var(--raised) 60%,transparent);outline:1px solid var(--edge);outline-offset:-1px}
 .lines section>:is(.line,.sets){border-bottom:1px solid var(--rule);border-radius:0}
 /* While a card grows, everything in it is drawn anew for each size, and inner shadows with round clips cost the most. The thin edges of the settings are outlines: cheap, so they are there from the start. As shadows which came in when the card stood, they had it all painted again for a quarter of a second: two frames of 50 to 70 ms. */
 .library:not(.rested) .tile{box-shadow:none}
@@ -1009,6 +1014,7 @@ body.layout-none:not(.at-field) #results button{border-radius:14px}
 .swatches button[aria-checked=true]{scale:1.08}
 .swatches button[aria-checked=true]{border-color:var(--ink)}
 .sw-mint{--sw:156 45%}.sw-sea{--sw:192 48%}.sw-sky{--sw:214 65%}.sw-lavender{--sw:262 58%}.sw-rose{--sw:342 62%}.sw-peach{--sw:20 72%}.sw-sand{--sw:42 62%}.sw-graphite{--sw:210 6%}
+.swatches .sw-none::before{background:linear-gradient(135deg,transparent 46%,var(--off) 46% 54%,transparent 54%);box-shadow:inset 0 0 0 1.5px var(--off)}
 .swatches .sw-auto::before{background:conic-gradient(hsl(20 72% 72%),hsl(42 62% 70%),hsl(156 45% 66%),hsl(214 65% 72%),hsl(262 58% 74%),hsl(342 62% 74%),hsl(20 72% 72%))}
 @media (prefers-color-scheme:dark){.swatches button::before{background:hsl(var(--sw) 48%)}.only-light{display:none}}
 @media (prefers-color-scheme:light){.only-dark{display:none}}
@@ -1194,15 +1200,27 @@ body.layout-none:not(.at-field) #results .drop{border-radius:14px}
 .single aside,.single .tabs-top,.single .new-top,.single header>.ic{display:none!important}
 .single .url :is(#guard,.mark){display:none}
 .plain{height:36px;padding:0 14px;background:var(--press)}
-#snap-key .links{align-items:center}
-#snap-key kbd{margin:0 6px;color:var(--ink);font-size:13.5px}
+.hours{display:flex;align-items:center;gap:8px}
+.hour{display:flex;align-items:center;gap:2px}
+.hour b{min-width:46px;text-align:center;font-weight:500;font-variant-numeric:tabular-nums}
+.hour .ic{width:30px;height:30px;color:var(--quiet)}
+.hour .ic:hover{color:var(--ink)}
 #folder>span:first-child{min-width:0}
-#folder small{overflow:hidden;white-space:nowrap;text-overflow:ellipsis;direction:rtl;text-align:left} /* the end of a long path tells more than its beginning */
+#folder small{overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
 .links{display:flex;gap:6px;flex:none}
 .keys h3{margin:18px 13px 4px;font-size:13px;font-weight:500;color:var(--quiet)}
 .keys h3:first-child{margin-top:8px}
-.keys div{display:flex;align-items:center;gap:5px;min-height:38px;padding:0 13px}
-.keys span{margin-right:auto}
+.keys>div{display:flex;align-items:center;gap:5px;min-height:40px;padding:0 13px;position:relative}
+.keys .what{flex:1;min-width:0}
+.keys .what small{display:block;font-size:13px;color:var(--quiet)}
+.keys div>button:first-child{flex:1;display:flex;align-items:center;gap:12px;min-height:40px;margin:0 -13px;padding:3px 13px;border-radius:11px;text-align:left;transition:background-color .15s}
+.keys div>button:first-child:hover{background:var(--hover)}
+.keys .hears,.keys .hears:hover{background:var(--mark)!important}
+.keys .hears .chord{opacity:.4}
+.keys .chord{display:flex;gap:5px;transition:opacity .2s}
+.keys .ic{order:-1;position:absolute;left:-26px;width:26px;height:26px;color:var(--quiet)}
+.keys:has(.ic:not([hidden])){margin-left:24px}
+#keys-usual{margin:14px 13px 6px}
 .keys kbd{margin:0;min-width:26px;padding:3px 8px;border-radius:7px;background:var(--press);color:var(--ink);text-align:center}
 .note{margin:12px 13px;max-width:62ch;line-height:1.5;user-select:text}
 .note~.plain{margin:6px 13px}

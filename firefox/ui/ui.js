@@ -92,6 +92,8 @@ new MutationObserver((list) => list.forEach((m) => { if (m.type === 'attributes'
 
 document.addEventListener('pointerover', (event) => { if (event.target.closest('.mic')) send('voiceSoon'); });
 document.addEventListener('click', (event) => {
+  const hour = event.target.closest('[data-hour]');
+  if (hour) send('set', { key: hour.dataset.hour, value: (state[hour.dataset.hour] + Number(hour.dataset.by) + 24) % 24 });
   const button = event.target.closest('[data-cmd]');
   if (button) send(button.dataset.cmd, button.dataset.value);
   const option = event.target.closest('[data-set]');
@@ -159,8 +161,14 @@ function drawReload(current) {
 }
 
 // A shortcut as it is kept ("Ctrl+Shift+KeyS") in the words on the keys.
-const SIGNS = { Backquote: '`', Minus: '−', Equal: '=', BracketLeft: '[', BracketRight: ']', Backslash: '\\', Semicolon: ';', Quote: "'", Comma: ',', Period: '.', Slash: '/', Insert: 'Ins', Pause: 'Pause', ScrollLock: 'ScrLk' };
+const SIGNS = { Backquote: '`', Minus: '−', Equal: '=', BracketLeft: '[', BracketRight: ']', Backslash: '\\', Semicolon: ';', Quote: "'", Comma: ',', Period: '.', Slash: '/', Insert: 'Ins', Pause: 'Pause', ScrollLock: 'ScrLk', Space: 'Пробел' };
 const keysOf = (chord) => chord.split('+').map((k) => SIGNS[k] || k.replace(/^(Key|Digit)/, ''));
+
+// The usual keys in the words under the cursor give way to one's own (asked by velm.js when the words are shown).
+window.velmTip = (text) => text.replace(/\(([^()]+)\)$/, (all, name) => {
+  const words = (chord) => keysOf(chord).map((k) => say(k)).join(' + '), id = Object.keys(state?.usual || {}).find((k) => words(state.usual[k]) === name);
+  return id ? '(' + words(state.keys[id]) + ')' : all;
+});
 
 // Buttons of one's own choice under the tabs.
 const QUICK = {
@@ -1435,27 +1443,6 @@ function drawPanes() {
 
 // ---- the shelf "Later" on the new tab: what is on it comes from velm.js, with the icons, only when it has changed
 let shelf = { items: [], total: 0 }, shelfAt = 0;
-let drawSnapKey = () => {};
-// The key of the snapshot: the window itself listens, it knows which ones are taken (velm.js).
-if (part === 'overlay') {
-  const own = $('#snap-own'), said = $('#snap-key small'), usual = 'Часть, видимое или вся страница';
-  const HEARD = { on: 'Нажмите новое сочетание. Esc отменяет.', plain: 'Этим печатают текст. Добавьте Ctrl или Alt.', taken: '{name} уже занято. Попробуйте другое.', done: 'Готово', off: usual };
-  let on = false, back = 0;
-  const draw = (how, name = '') => {
-    clearTimeout(back);
-    back = 0;
-    on = how !== 'done' && how !== 'off';
-    own.setAttribute('aria-pressed', on);
-    own.textContent = say(on ? 'Отмена' : 'Изменить');
-    said.textContent = say(HEARD[how], { name: keysOf(name).join(' + ') });
-    if (how === 'done') back = setTimeout(draw, 2500, 'off');
-  };
-  own.onclick = () => send('listenKey', !on);
-  own.onblur = () => { if (on) send('listenKey', false); };
-  $('#snap-usual').onclick = () => { send('snapKey'); own.focus(); };
-  window.velm.on('heardKey', ({ how, name }) => draw(how, name));
-  drawSnapKey = () => { if (!on && !back) draw('off'); };
-}
 window.velm.on('shelf', (next) => { shelf = next; if (state) drawShelf(); });
 const ago = (time) => {
   const min = Math.round((Date.now() - time) / 60000), as = (n, unit) => new Intl.RelativeTimeFormat(state.lang, { numeric: 'auto' }).format(-n, unit);
@@ -1631,6 +1618,9 @@ function tint(hex) {
   if (part === 'main') window.VelmPet.color(h, s);
   else if (part === 'overlay') window.VelmSettings.colour(h, s);
   document.documentElement.style.setProperty('--s', Math.round(Math.min(s, 0.55) * 100) + '%');
+  const second = ACCENTS[state?.mix]; // the glass flows into it
+  document.documentElement.classList.toggle('mixed', !!second);
+  if (second) { document.documentElement.style.setProperty('--h2', second[0]); document.documentElement.style.setProperty('--s2', second[1] * 100 + '%'); }
   if (part === 'main') send('tint', { h: hue, s: Math.round(Math.min(s, 0.55) * 100) + '%', own: !!own });
 }
 
@@ -1664,7 +1654,7 @@ if (part === 'main') {
 // ---- popups
 
 let popup = null;
-let drawServices = null, findTabs = () => {};
+let drawServices = null, findTabs = () => {}, drawChords = () => {};
 
 function drawOverlay(current) {
   document.querySelectorAll('[data-set]').forEach((b) => {
@@ -1676,13 +1666,13 @@ function drawOverlay(current) {
   document.querySelectorAll('.seg').forEach((s) => flow(s, $('[aria-checked=true]', s)));
   drawPicks();
   $('#wall-off').hidden = !state.wall;
-  $('#folder small').textContent = '\u2068' + state.folder + '\u2069';
+  $('#folder small').textContent = state.ownFolder ? state.folder.split('\\').findLast(Boolean) : say('Загрузки');
   $('#folder small').title = state.folder;
   $('#folder-off').hidden = !state.ownFolder;
-  $('#snap-button kbd').textContent = keysOf(state.snapKey).join(' ').replace('Shift', '⇧');
-  $('#snap-key kbd').textContent = keysOf(state.snapKey).join(' + ');
-  $('#snap-usual').hidden = state.snapKey === 'F8';
-  drawSnapKey();
+  for (const el of document.querySelectorAll('[data-key]')) el.textContent = keysOf(state.keys[el.dataset.key]).map((k) => say(k)).join(' ').replace('Shift', '⇧');
+  for (const el of document.querySelectorAll('[data-shows]')) el.textContent = new Date(2000, 0, 1, state[el.dataset.shows]).toLocaleTimeString(state.lang, { hour: '2-digit', minute: '2-digit' });
+  $('.only-time').hidden = state.theme !== 'time';
+  drawChords();
   $('.only-side').hidden = state.layout !== 'side';
   $('#language span').textContent = state.language === 'auto' ? say('Как в системе') : window.VelmLang.LANGUAGES[state.language];
   window.VelmSettings.draw();
@@ -1733,6 +1723,7 @@ const REACH = { on: 'Работает на этой странице', click: '�
 function drawAddons() {
   if (!state.addons) return; // the card keeps what was on it while it goes
   const box = $('#addon-list'), had = new Map([...box.children].map((el) => [el.dataset.id, el]));
+  $('.none-yet').hidden = state.addons.length > 0;
   const rows = state.addons.map((a) => {
     let el = had.get(a.id);
     if (!el) {
@@ -2320,8 +2311,8 @@ if (part === 'overlay') {
     [say('Новая вкладка'), 'new', undefined, 'plus'],
     ...(state.tabs.find((t) => t.id === state.active)?.url ? [[state.starred ? say('Убрать из закладок') : say('Добавить в закладки'), 'star', undefined, 'star']] : []),
     ...(state.tabs.some((t) => t.id === state.active && /^http/.test(t.url) && !t.pinned) && !state.private ? [[say('Отложить на потом'), 'later', undefined, 'later']] : []),
-    [say('Закладки'), 'popup', 'library:bookmarks', 'star'], ...(state.private ? [] : [[say('Потом'), 'popup', 'library:later', 'later']]), [say('История'), 'popup', 'library:history', 'clock'], [say('Загрузки'), 'popup', 'library:downloads', 'down'], [say('Пароли'), 'popup', 'library:passwords', 'key'], [say('Настройки'), 'popup', 'library:settings', 'gear'],
-    [say('Горячие клавиши'), 'popup', 'library:keys', 'gear'], [say('Экран приветствия'), 'popup', 'welcome', 'spark'], ...(state.feedback ? [[say('Оставить отзыв'), 'popup', 'feedback', 'talk']] : []),
+    [say('Закладки'), 'popup', 'library:bookmarks', 'ribbon'], ...(state.private ? [] : [[say('Потом'), 'popup', 'library:later', 'later']]), [say('История'), 'popup', 'library:history', 'clock'], [say('Загрузки'), 'popup', 'library:downloads', 'down'], [say('Пароли'), 'popup', 'library:passwords', 'key'], [say('Настройки'), 'popup', 'library:settings', 'gear'],
+    [say('Горячие клавиши'), 'popup', 'library:keys', 'board'], [say('Экран приветствия'), 'popup', 'welcome', 'spark'], ...(state.feedback ? [[say('Оставить отзыв'), 'popup', 'feedback', 'talk']] : []),
     [state.panes.length > 1 ? say('Убрать второй экран') : say('Два экрана'), 'split', undefined, 'split'], ...(state.panes.length > 1 && !state.choice ? [[say('Поменять экраны местами'), 'swap', undefined, 'split']] : []),
     [say('Приложения'), 'popup', 'apps', 'grid'],
     ...(state.tabs.find((t) => t.id === state.active)?.url ? [[say('Найти на странице'), 'openFind', undefined, 'lens'], [say('Снимок страницы'), 'popup', 'snap', 'crop']] : []),
@@ -2330,7 +2321,7 @@ if (part === 'overlay') {
     [say('Приватное окно'), 'private', undefined, 'veil'], [say('Расширения'), 'extensions', undefined, 'puzzle'], ...(state.private ? [] : [[say('Перенести из другого браузера'), 'popup', 'library:import', 'bring']]),
     [say('Усыпить остальные вкладки'), 'sleepOthers', undefined, 'moon'],
     [say('Вернуть закрытую вкладку'), 'reopen', undefined, 'back'],
-    darkMedia.matches ? [say('Светлая тема'), 'set', { key: 'theme', value: 'light' }, 'gear'] : [say('Тёмная тема'), 'set', { key: 'theme', value: 'dark' }, 'moon'],
+    darkMedia.matches ? [say('Светлая тема'), 'set', { key: 'theme', value: 'light' }, 'sun'] : [say('Тёмная тема'), 'set', { key: 'theme', value: 'dark' }, 'moon'],
     [state.dark ? say('Не затемнять сайты') : say('Затемнять сайты'), 'dark', undefined, 'moon'],
     [say('Свой фон'), 'wallpaper', undefined, 'plus'], ...(state.wall ? [[say('Убрать фон'), 'wallpaperOff', undefined, 'x']] : []),
     [say('Дополнительные настройки'), 'visit-settings', undefined, 'gear'], [say('Инструменты разработчика'), 'tools', undefined, 'code'],
@@ -2495,13 +2486,38 @@ if (part === 'overlay') {
 
   // Who gets what, and whose work Velm is made of.
   const paragraphs = (...texts) => texts.map((text) => { const p = document.createElement('p'); p.className = 'note'; p.textContent = say(text); return p; });
-  // The same as `shortcuts` in main.js.
+  // Those with a name of their own can be changed (ACTS in velm.js); the rest belong to the engine and to Windows.
   const KEYS = [
-    ['Поиск', ['Поиск и команды', 'Ctrl', 'K'], ['Адрес страницы', 'Ctrl', 'L'], ['Голосовой ввод', 'Ctrl', 'Shift', 'Пробел'], ['Найти на странице', 'Ctrl', 'F'], ['Следующее', 'F3'], ['Предыдущее', 'Shift', 'F3']],
-    ['Вкладки', ['Новая вкладка', 'Ctrl', 'T'], ['Закрыть вкладку', 'Ctrl', 'W'], ['Вернуть закрытую вкладку', 'Ctrl', 'Shift', 'T'], ['Следующая вкладка', 'Ctrl', 'Tab'], ['Предыдущая вкладка', 'Ctrl', 'Shift', 'Tab'], ['Вкладка по номеру', 'Ctrl', '1–9'], ['Приватное окно', 'Ctrl', 'Shift', 'N']],
-    ['Страница', ['Назад', 'Alt', '←'], ['Вперёд', 'Alt', '→'], ['Обновить', 'Ctrl', 'R'], ['Добавить в закладки', 'Ctrl', 'D'], ['Крупнее', 'Ctrl', '+'], ['Мельче', 'Ctrl', '−'], ['Обычный размер', 'Ctrl', '0'], ['Снимок страницы', 'F8'], ['Видео поверх окон', 'Ctrl', 'Shift', 'P']],
-    ['Окно', ['Без панелей', 'F10'], ['Свернуть или развернуть вкладки сбоку', 'Ctrl', 'F10'], ['Во весь экран', 'F11'], ['Два экрана', 'Ctrl', '\\'], ['Закладки', 'Ctrl', 'Shift', 'O'], ['История', 'Ctrl', 'H'], ['Загрузки', 'Ctrl', 'J'], ['Настройки', 'Ctrl', ','], ['Горячие клавиши', 'F1'], ['Инструменты разработчика', 'F12']]
+    ['Поиск', ['Поиск и команды', 'search'], ['Адрес страницы', 'address'], ['Голосовой ввод', 'voice'], ['Найти на странице', 'find'], ['Следующее', '', 'F3'], ['Предыдущее', '', 'Shift', 'F3']],
+    ['Вкладки', ['Новая вкладка', 'new'], ['Закрыть вкладку', 'close'], ['Вернуть закрытую вкладку', 'reopen'], ['Следующая вкладка', '', 'Ctrl', 'Tab'], ['Предыдущая вкладка', '', 'Ctrl', 'Shift', 'Tab'], ['Вкладка по номеру', '', 'Ctrl', '1–9'], ['Приватное окно', 'private']],
+    ['Страница', ['Назад', '', 'Alt', '←'], ['Вперёд', '', 'Alt', '→'], ['Обновить', 'reload'], ['Добавить в закладки', 'star'], ['Крупнее', '', 'Ctrl', '+'], ['Мельче', '', 'Ctrl', '−'], ['Обычный размер', '', 'Ctrl', '0'], ['Снимок страницы', 'snap'], ['Видео поверх окон', 'pip']],
+    ['Окно', ['Без панелей', 'panels'], ['Свернуть или развернуть вкладки сбоку', 'fold'], ['Во весь экран', '', 'F11'], ['Два экрана', 'split'], ['Закладки', 'bookmarks'], ['История', 'history'], ['Загрузки', 'downloads'], ['Настройки', 'settings'], ['Горячие клавиши', 'keys'], ['Инструменты разработчика', 'tools']]
   ];
+  // A press on a line, then the new keys. The window itself listens: it knows which ones are taken (velm.js).
+  const HEARD = { on: 'Нажмите новое сочетание. Esc отменяет.', plain: 'Этим печатают текст. Добавьте Ctrl или Alt.', taken: '{name} уже занято. Попробуйте другое.', done: 'Готово' };
+  let hearing = '';
+  function drawChord(el, how = 'off', name = '') {
+    const { id } = el.dataset, now = state.keys[id], own = now !== state.usual[id], on = how !== 'done' && how !== 'off', said = $('small', el);
+    el.classList.toggle('hears', on);
+    el.setAttribute('aria-pressed', String(on));
+    said.textContent = how === 'off' ? '' : say(HEARD[how], { name: keysOf(name).map((k) => say(k)).join(' + ') });
+    said.hidden = !said.textContent;
+    $('.chord', el).replaceChildren(...keysOf(now).map((k) => Object.assign(document.createElement('kbd'), { textContent: say(k) })));
+    const back = el.nextElementSibling;
+    back.hidden = !own;
+    back.dataset.tip = back.ariaLabel = say('Вернуть {name}', { name: keysOf(state.usual[id]).map((k) => say(k)).join(' + ') });
+  }
+  const stopHearing = () => { if (hearing) { hearing = ''; send('listenKey', ''); } };
+  window.velm.on('heardKey', ({ id, how, name }) => {
+    if (how === 'done' || how === 'off') hearing = '';
+    const el = $('.keys [data-id="' + id + '"]');
+    if (el) drawChord(el, how, name);
+  });
+  drawChords = () => {
+    document.querySelectorAll('.keys [data-id]').forEach((el) => { if (!el.classList.contains('hears')) drawChord(el, $('small', el).hidden ? 'off' : 'done'); });
+    const all = $('#keys-usual');
+    if (all) all.hidden = Object.keys(state.keys).every((id) => state.keys[id] === state.usual[id]);
+  };
   const ABOUT = {
     import: () => send('imports'),
     keys: () => {
@@ -2509,15 +2525,28 @@ if (part === 'overlay') {
       box.className = 'keys';
       for (const [title, ...rows] of KEYS) {
         box.append(Object.assign(document.createElement('h3'), { textContent: say(title) }));
-        for (const [name, ...keys] of rows) {
-          if (keys.includes('Пробел') && !state.voice) continue;
-          if (name === 'Снимок страницы') keys.splice(0, 1, ...keysOf(state.snapKey));
+        for (const [name, id, ...keys] of rows) {
+          if (id === 'voice' && !state.voice) continue;
           const line = document.createElement('div');
-          line.append(Object.assign(document.createElement('span'), { textContent: say(name) }), ...keys.map((k) => Object.assign(document.createElement('kbd'), { textContent: say(k) })));
+          if (id) {
+            const el = document.createElement('button'), back = document.createElement('button');
+            html(el, '<span class="what"><span></span><small role="status"></small></span><span class="chord"></span>');
+            html(back, '<svg><use href="#back"/></svg>');
+            $('.what span', el).textContent = say(name);
+            el.dataset.id = id;
+            back.className = 'ic';
+            el.onclick = () => { const on = hearing !== id; hearing = on ? id : ''; send('listenKey', hearing); };
+            el.onblur = () => { if (hearing === id) stopHearing(); };
+            back.onclick = () => { send('usualKey', id); el.focus(); };
+            line.append(el, back);
+            drawChord(el);
+          } else line.append(Object.assign(document.createElement('span'), { className: 'what', textContent: say(name) }), ...keys.map((k) => Object.assign(document.createElement('kbd'), { textContent: say(k) })));
           box.append(line);
         }
       }
-      list.replaceChildren(box);
+      const all = Object.assign(document.createElement('button'), { id: 'keys-usual', className: 'plain', textContent: say('Вернуть обычные клавиши'), hidden: Object.keys(state.keys).every((id) => state.keys[id] === state.usual[id]) });
+      all.onclick = () => send('usualKey', '');
+      list.replaceChildren(...paragraphs('Нажмите на строку, а затем новое сочетание клавиш.'), box, all);
     },
     privacy: () => {
       const wipeSites = document.createElement('button');
@@ -2629,7 +2658,7 @@ if (part === 'overlay') {
     invite();
     list.hidden = name === 'settings';
     $('#settings').hidden = name !== 'settings';
-    if (name === 'settings') { window.VelmSettings.show(chapter); window.VelmSettings.draw(); }
+    if (name === 'settings') { window.VelmSettings.show(chapter || (inside ? undefined : 'general'), '', !inside); window.VelmSettings.draw(); }
     $('.library footer').hidden = !['history', 'bookmarks', 'downloads', 'passwords'].includes(name);
     wipe.hidden = name !== 'history' && name !== 'downloads';
     $('#open-folder').hidden = name !== 'downloads';
@@ -2676,12 +2705,13 @@ if (part === 'overlay') {
     }));
     return box;
   }
+  const openedAt = (time) => { const day = dayName(time); return day === say('Сегодня') ? say('открывали сегодня') : day === say('Вчера') ? say('открывали вчера') : say('открывали {day}', { day }); };
   window.velm.on('imports', (browsers) => {
     const greeting = popup?.kind === 'welcome', box = greeting ? $('#welcome-marks') : list;
     if (!greeting && section !== 'import') return;
     if (!browsers.length) return box.replaceChildren(...paragraphs('Других браузеров не нашлось.'));
-    box.replaceChildren(...(greeting ? [] : paragraphs('Velm скопирует выбранное к себе. В другом браузере ничего не изменится.')), kindChips(browsers), ...browsers.map(({ name, count }, at) => {
-      const el = row(name, counted(count)), go = $('.go', el), act = Object.assign(document.createElement('span'), { className: 'bring', textContent: say('Перенести') });
+    box.replaceChildren(...(greeting ? [] : paragraphs('Velm скопирует выбранное к себе. В другом браузере ничего не изменится.')), kindChips(browsers), ...browsers.map(({ name, count, person, number: no, opened }, at) => {
+      const el = row([name, person || (no && say('профиль {n}', { n: no })), no && opened && openedAt(opened)].filter(Boolean).join(', '), counted(count)), go = $('.go', el), act = Object.assign(document.createElement('span'), { className: 'bring', textContent: say('Перенести') });
       el.dataset.at = at;
       el.classList.add('source');
       go.append(act);
@@ -2713,7 +2743,7 @@ if (part === 'overlay') {
       const p = document.createElement('p');
       p.className = 'empty';
       html(p, '<svg aria-hidden="true"><use/></svg><span></span>');
-      $('use', p).setAttribute('href', '#' + (next.q ? 'lens' : { bookmarks: 'star', later: 'later', history: 'clock', downloads: 'down', passwords: 'key' }[section]));
+      $('use', p).setAttribute('href', '#' + (next.q ? 'lens' : { bookmarks: 'ribbon', later: 'later', history: 'clock', downloads: 'down', passwords: 'key' }[section]));
       p.lastChild.textContent = next.q ? say('Ничего не нашлось.') : say(EMPTY[section]);
       list.replaceChildren(p);
     } else if (section === 'downloads') drawDownloads(next.items);

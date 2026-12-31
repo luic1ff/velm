@@ -215,6 +215,16 @@
       el.animate([{ transform: `translate(${x}px,${y}px)`, opacity: 1 }, { transform: `translate(${x + dx * .9}px,${y + dy * .9}px)`, opacity: 1, offset: .45, easing: 'ease-in' }, { transform: `translate(${x + dx}px,${y + dy + 16}px) scale(.4)`, opacity: 0 }], { duration: 1700, easing: 'cubic-bezier(.1,.7,.3,1)', fill: 'both' }).onfinish = () => el.remove();
     }
   }
+  // Taken into the hand or thrown, he is all that moves: what flew around him (snow, notes, hearts, fireworks) and what came to visit goes out at once instead of travelling after him.
+  function hush() {
+    for (const el of [...bits.children, ...root.querySelector('.pet-sky svg').children]) {
+      if (el.going) continue;
+      el.going = true;
+      el.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 140, easing: 'ease-out', fill: 'both' }).onfinish = () => el.remove();
+    }
+    put('star', 'd', '');
+    for (const k of ['wing', 'file', 'ball', 'splat', 'spark']) if (P[k].x > 0) { P[k].to = 0; P[k].v = Math.min(P[k].v, -14 * P[k].x); }
+  }
   const splash = (n) => { for (let i = 0; i < n; i++) bit('drop', P.swing.x + (way > 0 ? -14 : 86) + (i - n / 2) * 1.5, 64, (i - (n - 1) / 2) * 5, 2, 520); };
 
   // ---- scenes. A new one breaks off the one before; the springs carry over, so nothing jumps.
@@ -470,7 +480,7 @@
   function awaitYear() {
     const now = today();
     if (bell || now.getMonth() !== 11 || now.getDate() !== 31) return;
-    bell = setTimeout(() => { bell = 0; if (!isNew()) return awaitYear(); if (seen() && !held) act(async (wait) => { if (mood === 'sleep') await getUp(wait); await VISIT.cheer(wait); }, true); }, new Date(now.getFullYear() + 1, 0, 1) - now + 60);
+    bell = setTimeout(() => { bell = 0; if (!isNew()) return awaitYear(); if (seen() && !held && !flying) act(async (wait) => { if (mood === 'sleep') await getUp(wait); await VISIT.cheer(wait); }, true); }, new Date(now.getFullYear() + 1, 0, 1) - now + 60);
   }
   // What next. No timer at all while nobody could see it.
   const seen = () => root?.isConnected && !still.matches && !ducked && !covered && root.offsetWidth > 330 && window.parent.document.hasFocus(); // narrower than that ui.css hides him
@@ -503,7 +513,10 @@
 
   const yawn = async (wait) => { go({ oh: 1, lid: .35, sq: .07, la: -12, lb: 12 }); await wait(900); go({ oh: 0, lid: 0, sq: -.04 }); await wait(350); go({ lid: .6 }); await wait(400); };
   const getUp = async (wait) => { mood = 'sit'; pose({ oh: .4 }); kick({ y: 120, la: -200, lb: 200 }); await wait(420); go({ oh: 0 }); blink(); await wait(260); go({ ex: -2.4 }); await wait(280); go({ ex: 2.4 }); await wait(300); go({ ex: 0 }); };
+  let after = 0;
   function change(next) {
+    clearTimeout(after);
+    if (held || flying) { after = setTimeout(change, 500, next); return; } // a song or tiredness waits until he is home
     const from = mood;
     since = Date.now();
     if (next === from) return;
@@ -593,6 +606,7 @@
     scene++;
     clearTimeout(timer);
     drive = null;
+    hush();
     if (mood === 'sleep') mood = 'sit';
     root.classList.add('held');
     go({ ...HOME, y: P.y.x, phones: POSE[mood].phones || 0, oh: .7, ax: 14, ay: 36, bx: 58, by: 36 });
@@ -657,7 +671,7 @@
   function pat() {
     if (ducked || still.matches || Date.now() - dropped < 300) return;
     if (mood === 'sleep') return change('sit');
-    if (flying) return bit('heart', 55, 18, 4, -13); // glad, but he flies on
+    if (flying) return; // on his way nothing but the way
     pats = Date.now() - patted < 1100 ? pats + 1 : 1;
     patted = Date.now();
     if (pats === 4) {
@@ -672,19 +686,18 @@
     act(async (wait) => { go({ joy: 1, la: -17, lb: 17, sq: -.13 }); bit('heart', 55, 18, 4, -13); await wait(110); go({ sq: .05 }); kick({ y: 172 }); await wait(330); go({ sq: 0 }); kick({ sq: -1.2 }); await wait(650); pose(); }, true);
   }
   function stroke(event) {
-    if (ducked || held || mood === 'sleep' || still.matches) return;
+    if (ducked || held || flying || mood === 'sleep' || still.matches) return;
     const now = Date.now(), side = event.movementX > 0 ? 4 : -4;
     strokes = now - stroked < 260 ? strokes + Math.abs(event.movementX) : 0;
     stroked = now;
     if (strokes < 130) return;
     strokes = -400;
-    if (flying) return bit('heart', 52, 18, 5, -13);
     act(async (wait) => { go({ joy: 1, sq: -.05, la: -20, lb: 20, rot: side }); bit('heart', 52, 18, 5, -13); await wait(1300); pose(); });
   }
   document.addEventListener('mousemove', (event) => {
     const rested = Date.now() - moved > DEEP;
     moved = Date.now();
-    if (held) return;
+    if (held || flying) return;
     if (!root?.isConnected || ducked || covered || mood === 'sleep' || still.matches) return rested && later();
     const r = root.getBoundingClientRect(), x = event.clientX - (r.right - 100 + P.px.x), y = event.clientY - (r.bottom - 20), far = Math.hypot(x, y) || 1;
     if (far > (mood === 'sit' || mood === 'music' ? 420 : 150)) return;

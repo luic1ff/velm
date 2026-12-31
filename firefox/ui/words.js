@@ -308,6 +308,33 @@ Velm скопирует сохранённый пароль|Velm скопіює 
 Разгруппировать|Розгрупувати|Ungroup|Gruppierung aufheben|Desagrupar|Dissocier|Rozgrupuj
 Закрыть группу|Закрити групу|Close group|Gruppe schließen|Cerrar grupo|Fermer le groupe|Zamknij grupę
 Вкладок: {n}|Вкладок: {n}|Tabs: {n}|Tabs: {n}|Pestañas: {n}|Onglets : {n}|Karty: {n}
+Где вкладки|Де вкладки|Where the tabs are|Wo die Tabs sind|Dónde están las pestañas|Où sont les onglets|Gdzie są karty
+Разрешения сайтов, прокси, сертификаты|Дозволи сайтів, проксі, сертифікати|Site permissions, proxy, certificates|Website-Berechtigungen, Proxy, Zertifikate|Permisos de sitios, proxy, certificados|Autorisations des sites, proxy, certificats|Uprawnienia stron, proxy, certyfikaty
+профиль {n}|профіль {n}|profile {n}|Profil {n}|perfil {n}|profil {n}|profil {n}
+открывали сегодня|відкривали сьогодні|opened today|heute geöffnet|abierto hoy|ouvert aujourd’hui|otwierany dzisiaj
+открывали вчера|відкривали вчора|opened yesterday|gestern geöffnet|abierto ayer|ouvert hier|otwierany wczoraj
+открывали {day}|відкривали {day}|opened {day}|geöffnet: {day}|abierto: {day}|ouvert : {day}|otwierany: {day}
+Расширения добавляют в Velm новые кнопки и умения. Пока здесь пусто.|Розширення додають у Velm нові кнопки та вміння. Поки тут порожньо.|Extensions add new buttons and abilities to Velm. There are none yet.|Erweiterungen geben Velm neue Knöpfe und Fähigkeiten. Noch gibt es keine.|Las extensiones añaden botones y funciones a Velm. Aún no hay ninguna.|Les extensions ajoutent des boutons et des fonctions à Velm. Il n’y en a pas encore.|Rozszerzenia dodają do Velm nowe przyciski i funkcje. Na razie nie ma żadnych.
+Общие|Загальні|General|Allgemein|General|Général|Ogólne
+Любую можно заменить своей|Будь-яку можна замінити своєю|Any of them can be changed|Jede lässt sich ändern|Puedes cambiar cualquiera|Chacun peut être modifié|Każdy można zmienić
+Размер Velm|Розмір Velm|Size of Velm|Größe von Velm|Tamaño de Velm|Taille de Velm|Rozmiar Velm
+Вкладки, меню и карточки. Сайты остаются прежними|Вкладки, меню та картки. Сайти залишаються як були|Tabs, menus and cards. Sites stay as they are|Tabs, Menüs und Karten. Websites bleiben unverändert|Pestañas, menús y tarjetas. Los sitios no cambian|Onglets, menus et cartes. Les sites ne changent pas|Karty, menu i panele. Strony zostają bez zmian
+Обычный|Звичайний|Usual|Normal|Normal|Normale|Zwykły
+Крупный|Великий|Large|Groß|Grande|Grande|Duży
+По времени|За часом|By time|Nach Uhrzeit|Por hora|Selon l’heure|Według godziny
+Тёмная тема по часам|Темна тема за годинами|Dark theme by the clock|Dunkles Design nach Uhrzeit|Tema oscuro por horas|Thème sombre selon l’heure|Ciemny motyw według godzin
+с|з|from|von|de|de|od
+до|до|to|bis|a|à|do
+Начало|Початок|Start|Beginn|Inicio|Début|Początek
+Конец|Кінець|End|Ende|Fin|Fin|Koniec
+Раньше|Раніше|Earlier|Früher|Antes|Plus tôt|Wcześniej
+Позже|Пізніше|Later|Später|Después|Plus tard|Później
+Второй цвет|Другий колір|Second colour|Zweite Farbe|Segundo color|Seconde couleur|Drugi kolor
+Окно переливается из одного цвета в другой|Вікно переливається з одного кольору в інший|The window flows from one colour into the other|Das Fenster geht von einer Farbe in die andere über|La ventana pasa de un color al otro|La fenêtre passe d’une couleur à l’autre|Okno przechodzi z jednego koloru w drugi
+Без второго цвета|Без другого кольору|No second colour|Keine zweite Farbe|Sin segundo color|Sans seconde couleur|Bez drugiego koloru
+Нажмите на строку, а затем новое сочетание клавиш.|Натисніть на рядок, а потім нове сполучення клавіш.|Press a line, then the new keys.|Klicken Sie auf eine Zeile und drücken Sie dann die neuen Tasten.|Pulsa una línea y luego las teclas nuevas.|Cliquez sur une ligne, puis appuyez sur les nouvelles touches.|Kliknij wiersz, a potem naciśnij nowy skrót.
+Вернуть обычные клавиши|Повернути звичайні клавіші|Restore the usual keys|Übliche Tasten wiederherstellen|Restaurar las teclas habituales|Rétablir les touches habituelles|Przywróć zwykłe klawisze
+Вернуть {name}|Повернути {name}|Back to {name}|Zurück zu {name}|Volver a {name}|Revenir à {name}|Wróć do {name}
 `.trim().split("\n")) {
   const row = line.split("|");
   VelmLang.words.set(row[0], row);
