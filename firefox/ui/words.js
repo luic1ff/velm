@@ -493,6 +493,12 @@ Velm скопирует номер карты|Velm скопіює номер к�
 Усыпить группу|Приспати групу|Put the group to sleep|Gruppe schlafen legen|Dormir el grupo|Mettre le groupe en veille|Uśpij grupę|Adoarme grupul
 Скопировать ссылки группы|Скопіювати посилання групи|Copy the group’s links|Links der Gruppe kopieren|Copiar los enlaces del grupo|Copier les liens du groupe|Kopiuj linki grupy|Copiază linkurile grupului
 Ссылки скопированы|Посилання скопійовано|Links copied|Links kopiert|Enlaces copiados|Liens copiés|Skopiowano linki|Linkuri copiate
+«Потом» с напоминанием|«Потім» із нагадуванням|Later, with a reminder|„Später“ mit Erinnerung|«Luego» con aviso|« Plus tard » avec rappel|„Później” z przypomnieniem|„Mai târziu” cu reamintire
+Отложите сайт до вечера, завтра или выходных|Відкладіть сайт до вечора, завтра чи вихідних|Put a site off until evening, tomorrow or the weekend|Eine Seite bis zum Abend, morgen oder zum Wochenende aufheben|Deja un sitio para la tarde, mañana o el fin de semana|Gardez un site pour ce soir, demain ou le week-end|Odłóż stronę do wieczora, jutra lub weekendu|Amână un site până diseară, mâine sau în weekend
+Вкладки по группам|Вкладки за групами|Tabs in groups|Tabs in Gruppen|Pestañas en grupos|Onglets en groupes|Karty w grupach|File în grupuri
+«Разложить» соберёт вместе вкладки одного сайта|«Розкласти» збере разом вкладки одного сайту|“Sort out” gathers the tabs of one site|„Sortieren“ sammelt die Tabs einer Seite|«Ordenar» reúne las pestañas de un mismo sitio|« Ranger » réunit les onglets d’un même site|„Uporządkuj” zbierze karty jednej strony|„Sortează” adună filele aceluiași site
+Можно вернуть|Можна повернути|You can undo it|Lässt sich zurückholen|Se puede deshacer|On peut annuler|Można cofnąć|Se poate anula
+Закрытую группу и сайт, убранный с полки|Закриту групу та сайт, прибраний з полиці|A closed group and a site taken off the shelf|Eine geschlossene Gruppe und eine entfernte Seite|Un grupo cerrado y un sitio quitado de la lista|Un groupe fermé et un site retiré de la liste|Zamkniętą grupę i stronę usuniętą z półki|Un grup închis și un site eliminat de pe raft
 `.trim().split("\n")) {
   const row = line.split("|");
   VelmLang.words.set(row[0], row);
