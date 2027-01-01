@@ -194,8 +194,20 @@ aside .tab,aside .group{scroll-margin:34px 0}
 [data-tone]{--tone:#8f76e0}[data-tone=green]{--tone:#3fa877}[data-tone=orange]{--tone:#e08a3c}[data-tone=pink]{--tone:#dc6c9c}[data-tone=blue]{--tone:#4a8fdc}[data-tone=red]{--tone:#d9605a}[data-tone=yellow]{--tone:#c9a02e}[data-tone=cyan]{--tone:#35a5b5}[data-tone=gray]{--tone:#7f8c94}
 .group{position:relative;z-index:1;display:flex;align-items:center;flex:none;height:34px;border-radius:11px;color:color-mix(in srgb,var(--tone) 62%,var(--ink));transition:scale .3s var(--spring),background-color .2s}
 .group:hover{background-color:color-mix(in srgb,var(--tone) 12%,transparent)}
-.group.folded{background-color:color-mix(in srgb,var(--tone) 15%,transparent)}
-.group.folded:hover{background-color:color-mix(in srgb,var(--tone) 22%,transparent)}
+/* A group lies on a ground of its colour (pockets in ui.js). */
+.tabs-side,.tabs-top{isolation:isolate}
+.pocket{position:absolute;left:0;top:0;z-index:-1;border-radius:13px;background:color-mix(in srgb,var(--tone) 15%,transparent);pointer-events:none;transition:background-color .25s}
+.carrying .pocket:not(.held){transition:translate .32s var(--settle),width .32s var(--settle),height .32s var(--settle)}
+.group .faces{display:none;flex:none;gap:4px;margin-left:auto}
+.group.folded .faces{display:flex}
+.group.folded .turn{margin-left:0}
+.group.folded.unnamed .name{display:none}
+.group.folded.unnamed .faces{margin-left:0}
+.group.folded.unnamed .turn{margin-left:auto}
+.group small:empty{display:none}
+.faces>i{display:grid;place-items:center;width:18px;height:18px;border-radius:6px}
+.faces .pic{width:16px;height:16px}
+.faces>.loud{box-shadow:0 0 0 2px var(--tone)}
 .group .tone{width:34px;height:34px;flex:none;display:grid;place-items:center;border-radius:11px}
 .group .tone i{width:10px;height:10px;border-radius:50%;background:var(--tone);transition:scale .3s var(--spring),background-color .25s}
 .group .tone:hover i{scale:1.35}
@@ -210,13 +222,12 @@ aside .tab,aside .group{scroll-margin:34px 0}
 .group.landing,.tab.along{z-index:3}
 .tab.along{background-color:var(--card)}
 .carrying .group:not(.held){transition:translate .32s var(--settle),background-color .15s}
-.tab.in::before{content:"";position:absolute;background:var(--tone);border-radius:2px;pointer-events:none;opacity:.75}
-.tabs-side .tab.in{margin-left:16px}
-.tabs-side .tab.in::before{left:-9px;top:-1px;bottom:-1px;width:2px}
-.tabs-top .tab.in::before{left:12px;right:12px;bottom:0;height:2px}
-.tabs-top .group{max-width:190px}
+.tabs-side .tab.in{margin-inline:4px}
+.tabs-side .tab.last-in{margin-bottom:6px}
+.tabs-top .tab.last-in{margin-right:7px}
+.tabs-top .group{max-width:190px;margin-left:4px}
+.tabs-top .group.folded{max-width:260px}
 .tabs-top .group.naming{width:190px}
-.tab.held::before{opacity:0}
 :is(.tab,.group).target{background-color:color-mix(in srgb,var(--accent) 16%,transparent)!important;box-shadow:inset 0 0 0 2px var(--accent);scale:1.03}
 .group.target{background-color:color-mix(in srgb,var(--tone) 26%,transparent)!important;box-shadow:inset 0 0 0 2px var(--tone)}
 .tab.held.joining,.tab.held.joining:active{scale:.94;opacity:.86}
@@ -227,16 +238,33 @@ aside .tab,aside .group{scroll-margin:34px 0}
 .tab .aside:hover{opacity:1!important;background:var(--hover)}
 .tab.puts:hover .name{mask:linear-gradient(-90deg,transparent 22px,#000 44px)}
 .carrying .aside,.narrow aside .tab .aside{display:none!important}
-.narrow aside .tab.in{margin-left:0}
-.narrow aside .tab.in::before{left:-6px;top:5px;bottom:5px;width:3px}
-.narrow aside .group{height:28px;justify-content:center;background-color:color-mix(in srgb,var(--tone) 15%,transparent)}
-.narrow aside .group :is(.name,.turn),.narrow aside .group .tone{display:none}
+.narrow aside .tab.in{margin-inline:0}
+.narrow aside .group{height:28px;justify-content:center}
+.narrow aside .group.loud .open::before{box-shadow:0 0 0 2.5px var(--card),0 0 0 4.5px var(--tone)}
+.narrow aside .group :is(.name,.turn,.faces),.narrow aside .group .tone{display:none}
 .narrow aside .group .open{padding:0;justify-content:center}
 .narrow aside .group .open::before{content:"";width:8px;height:8px;border-radius:50%;background:var(--tone)}
 .narrow aside .group .open{gap:4px}
 .pic.flying{position:fixed;z-index:50;pointer-events:none}
 .new-side{height:40px;flex:none;display:flex;align-items:center;gap:8px;padding:0 9px;border-radius:11px;color:var(--quiet)}
 .new-side svg{width:14px;height:14px}
+/* "New" and "Sort out" go along with the tabs as one. */
+.under{flex:none;display:flex;flex-direction:column}
+.sort-side{height:36px;display:flex;align-items:center;gap:8px;padding:0 9px 0 11px;border-radius:11px;color:var(--quiet);overflow:hidden;white-space:nowrap;transition:scale .3s var(--spring),background-color .15s}
+.sort-side[hidden]{display:none}
+.sort-side:hover{background-color:var(--hover);color:var(--ink)}
+.sort-side:active{scale:.97}
+.sort-side svg{flex:none;width:18px;height:18px}
+.narrow aside .sort-side span{opacity:0}
+/* The name and the colour of a group. */
+.tint{width:252px;padding:10px;left:50%;bottom:78px;translate:-50% 0;transform-origin:50% calc(100% + 30px)}
+.tint.beside{left:var(--x);top:var(--y);bottom:auto;translate:none}
+.isle-up .tint:not(.beside){top:70px;bottom:auto}
+.tint input{display:block;width:100%;height:36px;padding:0 11px;border:0;border-radius:10px;background:var(--field);color:var(--ink);font:600 14px/36px inherit;font-family:inherit;outline:none;box-shadow:inset 0 0 0 1.5px var(--tone)}
+.tint>div{display:flex;justify-content:space-between;padding:11px 3px 3px}
+.tint button{width:22px;height:22px;border-radius:50%;background:var(--tone);transition:scale .3s var(--spring),box-shadow .2s}
+.tint button:hover{scale:1.15;rotate:.03deg}
+.tint button[aria-checked=true]{box-shadow:0 0 0 2.5px var(--sheet),0 0 0 4.5px var(--tone)}
 /* The edge of the panel, and the panel as a strip of icons. */
 .edge{position:absolute;z-index:3;top:0;bottom:0;right:-9px;width:10px;display:grid;place-items:center;cursor:ew-resize;touch-action:none;-moz-window-dragging:no-drag}
 .edge::after{content:"";width:3px;height:52px;border-radius:2px;background:var(--ink);opacity:0;scale:1 .5;transition:opacity .2s,scale .3s var(--spring)}
@@ -334,13 +362,26 @@ body.wall .choice>button{background-color:var(--plate)}
 .marks:empty{display:none}
 /* The shelf hangs under the bookmarks and takes no height: whatever is on it, the search stays where it was. */
 .shelf{width:100%;max-width:540px;height:0;margin:var(--sink,16px) 0 calc(-1*var(--sink,16px))}
-.shelf>div>button{display:flex;align-items:center;gap:7px;height:30px;padding:0 10px 0 8px;margin-bottom:6px;border-radius:10px;color:var(--quiet)}
+.shelf>div>button{display:flex;margin-inline:auto;align-items:center;gap:7px;height:30px;padding:0 10px 0 8px;margin-bottom:6px;border-radius:10px;color:var(--quiet)}
 .shelf>div>button:hover{background:var(--hover);color:var(--ink)}
 .shelf>div>button svg{width:16px;height:16px}
 .shelf b{font-weight:600;font-size:14px}
 .shelf small{font-size:12.5px;color:var(--quiet)}
-.puts-on{position:relative;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
-.put{position:relative;height:58px;border-radius:15px;background:var(--field);border:1px solid var(--edge);transition:scale .3s var(--spring),background-color .15s,rotate 0s .3s}
+/* All the cards stand in one place; where each is seen is said by its transform alone: --n in the stack, --d and --r out of it. */
+.puts-on{position:relative;height:124px;pointer-events:none}
+.puts-on.open{pointer-events:auto}
+.put{position:absolute;left:calc((100% + 8px)/3);top:0;width:calc((100% - 16px)/3);z-index:calc(9 - var(--n));transform:translate(0,calc(min(var(--n),3)*7px)) scale(calc(1 - min(var(--n),3)*.06));transform-origin:50% 100%;height:58px;border-radius:15px;background:var(--field);border:1px solid var(--edge);transition:transform .46s var(--spring),opacity .22s,scale .3s var(--spring),background-color .15s,rotate 0s .3s}
+.put:first-child,.open .put{pointer-events:auto}
+/* In the stack nothing shines through: the cards lie on a solid sheet. */
+.puts-on:not(.open) .put{background:linear-gradient(var(--field) 0 0),var(--card)}
+.puts-on:not(.open) .put:nth-child(2){background:color-mix(in srgb,var(--card) 93%,var(--ink))}
+.puts-on:not(.open) .put:nth-child(3){background:color-mix(in srgb,var(--card) 86%,var(--ink))}
+.puts-on:not(.open) .put:nth-child(n+4){opacity:0}
+.puts-on:not(.open) .put:not(:first-child)>*{opacity:0}
+.put>.take{transition:opacity .2s}
+.open .put{transform:translate(calc(var(--d)*(100% + 8px)),calc(var(--r)*66px))}
+.put.held{z-index:20;cursor:grabbing;box-shadow:var(--lift),0 4px 14px color-mix(in srgb,var(--shade) 50%,transparent)}
+.put.due small{color:var(--accent);font-weight:600}
 .put:hover{background-color:color-mix(in srgb,var(--field) 94%,var(--ink));scale:1.02}
 .put:active{scale:.98;rotate:.03deg}
 .put .take{display:grid;grid-template-columns:18px 1fr;align-content:center;gap:1px 11px;width:100%;height:100%;padding:0 14px;text-align:left}

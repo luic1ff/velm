@@ -6,6 +6,7 @@ const { spawnSync, execFileSync } = require('child_process'), fs = require('fs')
 const { Remote, sleep } = require('./remote.js');
 const [setup, site] = process.argv.slice(2).map((p) => path.resolve(p)), port = 3700 + Math.floor(Math.random() * 900), env = { ...process.env, MOZ_REMOTE_ALLOW_SYSTEM_ACCESS: '1' };
 const root = fs.mkdtempSync(path.join(require('os').tmpdir(), 'velm update ')), list = fs.readFileSync(path.join(site, 'velm.list')), told = JSON.parse(list.subarray(list.indexOf(10) + 1)), wrong = [];
+process.on('exit', (code) => { if (code || wrong.length) return console.log('осталась папка', root); try { fs.rmSync(root, { recursive: true, force: true, maxRetries: 5, retryDelay: 400 }); } catch { console.log('осталась папка', root); } }); // The folder is large (up to 800 MB): kept only when something went wrong
 let bad = '', files = 0, sent = 0, pid = 0;
 const server = http.createServer((ask, answer) => {
   const name = path.basename(ask.url), file = path.join(site, name);

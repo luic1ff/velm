@@ -466,6 +466,33 @@ Velm скопирует номер карты|Velm скопіює номер к�
 Закрепить можно не больше трёх|Закріпити можна не більше трьох|You can pin up to three|Höchstens drei lassen sich anheften|Se pueden fijar hasta tres|Trois au maximum|Można przypiąć najwyżej trzy|Se pot fixa cel mult trei
 Потяните точку|Потягніть точку|Drag the dot|Punkt ziehen|Arrastra el punto|Glissez le point|Przeciągnij punkt|Trage punctul
 Любой цвет|Будь-який колір|Any colour|Beliebige Farbe|Cualquier color|N’importe quelle couleur|Dowolny kolor|Orice culoare
+Имя и цвет|Ім’я та колір|Name and colour|Name und Farbe|Nombre y color|Nom et couleur|Nazwa i kolor|Nume și culoare
+Цвет группы|Колір групи|Group colour|Farbe der Gruppe|Color del grupo|Couleur du groupe|Kolor grupy|Culoarea grupului
+Красный|Червоний|Red|Rot|Rojo|Rouge|Czerwony|Roșu
+Оранжевый|Помаранчевий|Orange|Orange|Naranja|Orange|Pomarańczowy|Portocaliu
+Жёлтый|Жовтий|Yellow|Gelb|Amarillo|Jaune|Żółty|Galben
+Зелёный|Зелений|Green|Grün|Verde|Vert|Zielony|Verde
+Бирюзовый|Бірюзовий|Turquoise|Türkis|Turquesa|Turquoise|Turkusowy|Turcoaz
+Синий|Синій|Blue|Blau|Azul|Bleu|Niebieski|Albastru
+Фиолетовый|Фіолетовий|Purple|Violett|Morado|Violet|Fioletowy|Violet
+Розовый|Рожевий|Pink|Rosa|Rosa|Rose|Różowy|Roz
+Пора открыть: {n}|Час відкрити: {n}|Time to open: {n}|Jetzt öffnen: {n}|Hora de abrir: {n}|À ouvrir maintenant : {n}|Czas otworzyć: {n}|E timpul să deschideți: {n}
+Пора: {name}|Час: {name}|It’s time: {name}|Es ist Zeit: {name}|Es la hora: {name}|C’est l’heure : {name}|Już czas: {name}|E timpul: {name}
+Пора|Час настав|It’s time|Es ist Zeit|Es la hora|C’est l’heure|Już czas|E timpul
+Напомню: {when}|Нагадаю: {when}|Will remind: {when}|Erinnerung: {when}|Te avisaré: {when}|Rappel : {when}|Przypomnę: {when}|Reamintire: {when}
+Просто потом|Просто потім|Just later|Einfach später|Solo para luego|Juste plus tard|Po prostu później|Doar mai târziu
+Завтра утром|Завтра вранці|Tomorrow morning|Morgen früh|Mañana por la mañana|Demain matin|Jutro rano|Mâine dimineață
+В выходные|На вихідних|At the weekend|Am Wochenende|El fin de semana|Ce week-end|W weekend|În weekend
+Без напоминания|Без нагадування|No reminder|Keine Erinnerung|Sin aviso|Sans rappel|Bez przypomnienia|Fără reamintire
+Убрано с полки|Прибрано з полиці|Removed from the shelf|Aus der Ablage entfernt|Quitado de la lista|Retiré de la liste|Usunięto z półki|Eliminat de pe raft
+Группа закрыта|Групу закрито|Group closed|Gruppe geschlossen|Grupo cerrado|Groupe fermé|Grupa zamknięta|Grup închis
+Разложено по группам: {n}|Розкладено по групах: {n}|Sorted into groups: {n}|In Gruppen sortiert: {n}|Ordenado en grupos: {n}|Rangé en groupes : {n}|Ułożono w grupy: {n}|Sortat în grupuri: {n}
+Разложить|Розкласти|Sort out|Sortieren|Ordenar|Ranger|Uporządkuj|Sortează
+Разложить по сайтам|Розкласти за сайтами|Group by site|Nach Seiten gruppieren|Agrupar por sitio|Grouper par site|Pogrupuj według stron|Grupează după site
+Собрать вкладки одного сайта в группы|Зібрати вкладки одного сайту в групи|Put the tabs of one site into groups|Tabs einer Seite in Gruppen sammeln|Reunir en grupos las pestañas de un mismo sitio|Réunir les onglets d’un même site en groupes|Zbierz karty jednej strony w grupy|Adună filele aceluiași site în grupuri
+Усыпить группу|Приспати групу|Put the group to sleep|Gruppe schlafen legen|Dormir el grupo|Mettre le groupe en veille|Uśpij grupę|Adoarme grupul
+Скопировать ссылки группы|Скопіювати посилання групи|Copy the group’s links|Links der Gruppe kopieren|Copiar los enlaces del grupo|Copier les liens du groupe|Kopiuj linki grupy|Copiază linkurile grupului
+Ссылки скопированы|Посилання скопійовано|Links copied|Links kopiert|Enlaces copiados|Liens copiés|Skopiowano linki|Linkuri copiate
 `.trim().split("\n")) {
   const row = line.split("|");
   VelmLang.words.set(row[0], row);

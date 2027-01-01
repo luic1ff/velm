@@ -5,6 +5,7 @@
 const { execFileSync, spawn, spawnSync } = require('child_process'), fs = require('fs'), path = require('path');
 const { Remote, sleep } = require('./remote.js');
 const [before, ...later] = process.argv.slice(2), root = fs.mkdtempSync(path.join(require('os').tmpdir(), 'velm upgrade ')), shots = path.join(__dirname, 'shots'), wrong = [], looks = [], port = 3700 + Math.floor(Math.random() * 900);
+process.on('exit', (code) => { if (code || wrong.length) return console.log('осталась папка', root); try { fs.rmSync(root, { recursive: true, force: true, maxRetries: 5, retryDelay: 400 }); } catch { console.log('осталась папка', root); } }); // The folder is large (up to 800 MB): kept only when something went wrong
 const install = (setup, ...more) => spawnSync(path.resolve(setup), ['/S', '/N', ...more, '/D=' + root]).status;
 const env = { ...process.env, MOZ_REMOTE_ALLOW_SYSTEM_ACCESS: '1' };
 async function use(label, shot, whole, { leave, back, run } = {}) {

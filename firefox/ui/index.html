@@ -33,6 +33,7 @@ file, You can obtain one at http://mozilla.org/MPL/2.0/. -->
   <symbol id="moon" viewBox="0 0 18 18"><path d="M15 11A6.5 6.5 0 0 1 7 3a6.5 6.5 0 1 0 8 8Z"/></symbol>
   <symbol id="more" viewBox="0 0 18 18"><path d="M4 9h.01M9 9h.01M14 9h.01" stroke-width="2.4"/></symbol>
   <symbol id="star" viewBox="0 0 18 18"><path d="m9 2.5 2 4.2 4.6.6-3.4 3.2.9 4.6L9 12.8l-4.1 2.3.9-4.6L2.400 7.300 7 6.700Z"/></symbol>
+  <symbol id="sort" viewBox="0 0 18 18"><rect x="2.500" y="3" width="13" height="5" rx="2"/><rect x="2.500" y="10.500" width="8" height="5" rx="2"/></symbol>
   <symbol id="later" viewBox="0 0 18 18"><path d="M15.300 8.200A6.500 6.500 0 1 0 9.800 15.400M9 5.500V9l2 1.200M13.500 11.500v4.500M11.250 13.750h4.500"/></symbol>
   <symbol id="clock" viewBox="0 0 18 18"><circle cx="9" cy="9" r="6.500"/><path d="M9 5.500V9l2.500 1.500"/></symbol>
   <symbol id="down" viewBox="0 0 18 18"><path d="M9 3v8.500M5.500 8 9 11.500 12.500 8M3.500 15h11"/></symbol>
@@ -120,7 +121,7 @@ file, You can obtain one at http://mozilla.org/MPL/2.0/. -->
     <div class="body">
       <aside>
         <nav class="tabs-side" aria-label="Вкладки"></nav>
-        <button class="new-side" data-cmd="new" title="Ctrl + T"><svg><use href="#plus"/></svg><span>Новая</span></button>
+        <div class="under"><button class="new-side" data-cmd="new" title="Ctrl + T"><svg><use href="#plus"/></svg><span>Новая</span></button><button class="sort-side" title="Собрать вкладки одного сайта в группы" hidden><svg><use href="#sort"/></svg><span>Разложить</span></button></div>
         <button class="below" hidden><span></span><svg><use href="#dn"/></svg></button>
         <nav class="quick quick-side" aria-label="Быстрые кнопки"></nav>
         <div class="edge" title="Потяните, чтобы изменить ширину. Двойной щелчок свернёт или развернёт вкладки (Ctrl + F10)."></div>
@@ -408,6 +409,8 @@ file, You can obtain one at http://mozilla.org/MPL/2.0/. -->
     <hr>
     <div class="feet"><button data-cmd="addonsPage"><svg><use href="#gear"/></svg><span>Все расширения</span></button><button data-cmd="moreAddons"><svg><use href="#plus"/></svg><span>Найти новые</span></button></div>
   </div>
+
+  <div class="card tint" role="dialog" aria-label="Имя и цвет" hidden><input type="text" maxlength="60" spellcheck="false" placeholder="Название группы" aria-label="Название группы"><div role="radiogroup" aria-label="Цвет группы"></div></div>
 
   <div class="card equal" role="dialog" aria-label="Эквалайзер" hidden>
     <header><span>Эквалайзер</span><small>Потяните точку</small><button id="flat">Сбросить</button></header>

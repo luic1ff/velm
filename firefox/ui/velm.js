@@ -511,7 +511,7 @@ Object.assign(velm, (() => {
   }
 
   // ---- groups of tabs. The engine has them and keeps them with the session, all that is seen of them is ours.
-  const TONES = ["purple", "green", "orange", "pink", "blue"];
+  const TONES = ["purple", "green", "orange", "pink", "blue", "red", "yellow", "cyan"];
   const groupOf = (id) => gBrowser.tabGroups.find((g) => g.id == id && g.tabs.length);
   const groupsNow = () => gBrowser.tabGroups.map((g) => ({ id: g.id, name: g.label || "", color: g.color, folded: !!g.collapsed, count: g.tabs.filter((t) => !t.closing && !isChoosing(t)).length })).filter((g) => g.count);
   const whole = (tab) => tab.splitview || tab; // a pair goes everywhere together
@@ -607,6 +607,64 @@ Object.assign(velm, (() => {
     for (let i = at + 1; i < list.length; i++) gBrowser.moveTabAfter(list[i], list[i - 1]);
   }
 
+  // Where the head of a group is seen, for the small card with its name and colour.
+  function headAt(id) {
+    const part = popup?.kind == "tabs" ? parts.overlay : parts.main, el = [...(part.win?.document.querySelectorAll(".group") || [])].find((e) => e.dataset.group == id && e.offsetWidth);
+    if (!el) return null;
+    const r = el.getBoundingClientRect(), a = part.el.getBoundingClientRect(), o = parts.overlay.el.getBoundingClientRect();
+    return { x: a.x + r.x - o.x, y: a.y + r.bottom - o.y, up: a.y + r.y - o.y };
+  }
+  function openTint(id) {
+    if (!groupOf(id)) return;
+    const at = headAt(id);
+    popup = null;
+    openPopup("tint", id, "", at);
+  }
+  async function closeGroup(group) {
+    const { id, tabs } = group, list = all(), front = gBrowser.selectedTab, prev = list[list.indexOf(tabs[0]) - 1], next = list[list.indexOf(tabs.at(-1)) + 1];
+    const items = tabs.filter((t) => /^https?:/.test(urlOf(t))).map((t) => ({ url: urlOf(t), title: t.label })), { label: title, color: tone } = group;
+    const spare = list.every((t) => tabs.includes(t) || isChoosing(t)) && openTab(); // the window stays
+    await gBrowser.removeTabGroup(group, { animate: false });
+    if (groupOf(id)) return; // a page asked not to be closed
+    tellUndo("Группа закрыта", () => {
+      let back = null;
+      try { back = lazy.SessionStore.undoCloseTabGroup(window, id, window); } catch (e) { console.warn("velm: group", e.message); }
+      back ||= items.length ? bringTabs(items, { tone, title })[0].group : null;
+      if (!back) return;
+      if (prev?.isConnected && !prev.closing) gBrowser.moveTabAfter(back, prev.group || whole(prev)); else if (next?.isConnected && !next.closing) gBrowser.moveTabBefore(back, next.group || whole(next));
+      gBrowser.selectedTab = front.isConnected && !front.closing ? front : back.tabs[0];
+      if (spare?.isConnected && isStart(spare)) gBrowser.removeTab(spare, { animate: false });
+    });
+  }
+
+  // ---- the tabs of one site into one group, all sites at once. Pairs, pinned tabs and those already in a group stay where they are.
+  const MANY = 5;
+  function piles() {
+    const sites = new Map();
+    for (const t of all()) if (!t.group && !t.splitview && canGroup(t) && /^https?:/.test(urlOf(t))) { const host = showHost(urlOf(t)); if (sites.has(host)) sites.get(host).push(t); else sites.set(host, [t]); }
+    const loose = [...sites.values()].reduce((n, l) => n + l.length, 0);
+    return loose < MANY ? [] : [...sites].filter(([, l]) => l.length > 1);
+  }
+  // names: how the sites are called, the interface knows the well-known ones
+  function sortTabs(names = {}) {
+    const list = piles(), was = [...new Set(all().map(whole))], moved = new Set(list.flatMap(([, l]) => l));
+    if (!list.length) return;
+    dropPicked();
+    for (const [host, tabs] of list) {
+      const name = String(names[host] || host).slice(0, 60), same = gBrowser.tabGroups.find((g) => g.label == name);
+      if (same) for (const t of tabs) gBrowser.moveTabToExistingGroup(t, same); else gBrowser.addTabGroup(tabs, { color: freeTone(), label: name, insertBefore: tabs[0] });
+    }
+    pushNow();
+    tellUndo("Разложено по группам: {n}", () => {
+      // From the left to the right: each one goes behind the one that was before it.
+      was.forEach((it, i) => {
+        if (!moved.has(it) || !it.isConnected || it.closing) return;
+        const prev = was.slice(0, i).findLast((t) => t.isConnected && !t.closing), first = all().find((t) => t != it);
+        if (prev) gBrowser.moveTabAfter(it, prev.group || prev); else if (first) gBrowser.moveTabBefore(it, first.group || whole(first));
+      });
+    }, { n: list.length });
+  }
+
   // ---- the same site under another name. A login of Velm is a container of the engine; those of the engine itself are never shown.
   const LOGINS = "velm.logins";
   const loginIds = () => Services.prefs.getStringPref(LOGINS, "").split(",").map(Number).filter((n) => n > 0);
@@ -672,6 +730,38 @@ Object.assign(velm, (() => {
     putClock = setTimeout(function gone() { if (parts.island.win.document.querySelector("[data-kind=later]:hover")) { putClock = setTimeout(gone, 1000); return; } putAway = null; push(); }, it.many || it.group ? 8000 : 5000);
     push();
   }
+  // Something was done that can be taken back: what, and how.
+  let undoing = null, undoClock = 0;
+  function tellUndo(text, back, more = {}) {
+    clearTimeout(undoClock);
+    undoing = { id: Date.now(), text, back, more };
+    undoClock = setTimeout(function gone() { if (parts.island.win.document.querySelector("[data-kind=undo]:hover")) { undoClock = setTimeout(gone, 1000); return; } undoing = null; push(); }, 8000);
+    push();
+  }
+  // ---- when to remind
+  const clockOf = (time, day) => new Date(time).toLocaleString(VelmLang.current, { hour: "numeric", minute: "2-digit", ...(day && { weekday: "short" }) });
+  function whens() {
+    const now = new Date(), at = (days, hour) => { const d = new Date(now); d.setDate(d.getDate() + days); d.setHours(hour, 0, 0, 0); return d.getTime(); }, day = now.getDay();
+    return [
+      ...(now.getHours() < 18 ? [[say("Сегодня вечером"), at(0, 19), clockOf(at(0, 19))]] : []),
+      [say("Завтра утром"), at(1, 9), clockOf(at(1, 9), true)],
+      ...(day == 5 ? [] : [[say("В выходные"), at((6 - day) || 7, 10), clockOf(at((6 - day) || 7, 10), true)]]), // on Friday it is the same morning
+    ];
+  }
+  const whenLines = (run) => whens().map(([text, time, more]) => [text, () => run(time), true, more]);
+  // The time has come: one window says so, and waits while the person is somewhere else.
+  let rung = null, rungClock = 0;
+  const frontVelm = () => window.BrowserWindowTracker.orderedWindows.find((w) => w.velm && !w.velm.single && !w.PrivateBrowsingUtils.isWindowPrivate(w));
+  function laterDue() {
+    if (secret || velm.single || (frontVelm() || window) != window) return;
+    const list = VelmLater.takeRipe();
+    if (!list.length) return;
+    clearTimeout(rungClock);
+    rung = { id: Date.now(), items: [...(rung?.items || []), ...list] };
+    rungClock = setTimeout(function gone() { if (Services.focus.activeWindow != window || parts.island.win?.document.querySelector("[data-kind=due]:hover")) { rungClock = setTimeout(gone, 5000); return; } rung = null; push(); }, 30000);
+    push();
+  }
+  function unring(url) { if (!rung) return; rung.items = rung.items.filter((i) => i.url != url); if (!rung.items.length) { clearTimeout(rungClock); rung = null; } }
   async function putMany(tabs) {
     const items = tabs.filter(canPut).map((t) => ({ url: urlOf(t), title: t.label }));
     if (!items.length) return;
@@ -704,11 +794,13 @@ Object.assign(velm, (() => {
     const group = gBrowser.addTabGroup(mate ? [first, whole(tab)] : [first], { color, label: "", insertBefore: mate || !tab.group ? first : tab.group.nextElementSibling });
     if (group) askName(group.id);
   }
+  const links = (group) => group.tabs.map(urlOf).filter((url) => /^https?:/.test(url));
   function openGroupMenu(group, x, y) {
     openMenu([
-      [say("Переименовать"), () => askName(group.id), true],
-      [say("Сменить цвет"), () => commands.toneGroup(group.id), true],
+      [say("Имя и цвет"), () => openTint(group.id), true],
       [say(group.collapsed ? "Развернуть группу" : "Свернуть группу"), () => commands.foldGroup(group.id), true],
+      [say("Усыпить группу"), () => sleepMany(group.tabs).catch(console.error), group.tabs.some((t) => t.linkedPanel && !busy(t))],
+      [say("Скопировать ссылки группы"), () => { velm.copy(links(group).join("\n")); tellSaid("Ссылки скопированы", String(links(group).length)); }, !!links(group).length],
       null,
       [say("Разгруппировать"), () => { for (const it of new Set(group.tabs.map(whole)))  gBrowser.moveTabBefore(it, group); pushNow(); }, true],
       ...(secret || velm.single ? [] : [[say("Убрать группу на полку"), () => putGroup(group).catch(console.error), group.tabs.some((t) => /^https?:/.test(urlOf(t)))]]),
@@ -738,7 +830,7 @@ Object.assign(velm, (() => {
     velm.emit("main", "shelf", { items, total: VelmLater.list.length });
   }
 
-  // The menu of a tab or of an extension, drawn by the engine like the menu of a page. Lines: [text, what to do, whether it can be done], null is a rule.
+  // The menu of a tab or of an extension, drawn by the engine like the menu of a page. Lines: [text, what to do, whether it can be done, a quiet word at the right], null is a rule.
   let ownMenu = null;
   // ---- a site as a window of its own: no tabs and no buttons, its own icon on the taskbar. The tab itself moves, so nothing on the page is lost.
   function openApart(tab) {
@@ -786,9 +878,10 @@ Object.assign(velm, (() => {
     }
     const draw = (rows) => rows.map((line) => {
       if (!line) return document.createXULElement("menuseparator");
-      const [text, run, able] = line, item = document.createXULElement(Array.isArray(run) ? "menu" : "menuitem");
+      const [text, run, able, more] = line, item = document.createXULElement(Array.isArray(run) ? "menu" : "menuitem");
       item.setAttribute("label", text);
       item.toggleAttribute("disabled", !able);
+      if (more) item.setAttribute("acceltext", more);
       if (Array.isArray(run)) { const inside = document.createXULElement("menupopup"); inside.append(...draw(run)); item.append(inside); return item; }
       item.addEventListener("command", () => { if (valid()) run(); });
       return item;
@@ -828,6 +921,7 @@ Object.assign(velm, (() => {
       [say("Закрыть вкладку"), () => shut(tab), true],
       [say("Закрыть остальные"), () => { if (!tab.selected) gBrowser.selectedTab = tab; gBrowser.removeTabs(others, { animate: false }); }, !!others.length],
       null,
+      ...(piles().length ? [[say("Разложить по сайтам"), () => velm.emit("main", "sort"), true]] : []),
       [say("Вернуть закрытую вкладку"), () => commands.reopen(), true],
       [say("Настройки вкладок"), () => openPopup("library", "settings/tabs"), true],
     ];
@@ -910,8 +1004,9 @@ Object.assign(velm, (() => {
 
   // Whom "put the others to sleep" leaves alone. By themselves tabs fall asleep in VelmRest.
   const busy = (tab) => tab.selected || tab.splitview?.hasActiveTab || tab.pinned || tab.soundPlaying || more(tab).sound || tab.hasAttribute("sharing") || tab.hasAttribute("busy") || isStart(tab);
-  async function sleepOthers() {
-    await Promise.all(all().filter((tab) => tab.linkedPanel && !busy(tab)).map(async (tab) => {
+  const sleepOthers = () => sleepMany(all());
+  async function sleepMany(tabs) {
+    await Promise.all(tabs.filter((tab) => tab.linkedPanel && !busy(tab)).map(async (tab) => {
       await gBrowser.prepareDiscardBrowser(tab); // what was typed there is written down first
       // Not by force: a page where something would be lost stays awake.
       if (tab.isConnected && !tab.closing && tab.linkedPanel && !busy(tab)) gBrowser.discardBrowser(tab, { renderDiscarded: true, skipOnClose: true });
@@ -1180,8 +1275,10 @@ Object.assign(velm, (() => {
     if (said) list.push({ kind: "said", id: said.id, title: said.text, more: said.more });
     if (floating) list.push({ kind: "float", id: floating.id });
     if (marked) list.push({ kind: "mark", id: marked.id, title: marked.title, on: marked.on });
+    if (undoing) list.push({ kind: "undo", id: undoing.id, title: undoing.text, more: undoing.more });
+    if (rung) list.push({ kind: "due", id: rung.id, title: rung.items[0].title || (rung.items[0].tabs ? "" : showHost(rung.items[0].url)), count: rung.items.length });
     if (tidying) list.push({ kind: "tidy", id: tidying.id, title: String(tidying.list.length) });
-    if (putAway) list.push({ kind: "later", id: putAway.id, title: putAway.title, many: !!putAway.many, group: !!putAway.group });
+    if (putAway) list.push({ kind: "later", id: putAway.id, title: putAway.title, many: !!putAway.many, group: !!putAway.group, when: putAway.due ? clockOf(putAway.due, putAway.due - Date.now() > 12 * 36e5) : "" });
     if (shot) list.push({ kind: "shot", id: shot.id, state: shot.state, pic: shot.pic });
     // How large the page is, for a moment after it was changed.
     if (zoomed && zoomed.tab == gBrowser.selectedTab) list.push({ kind: "zoom", id: 1, percent: zoomed.percent, least: zoomed.percent <= Math.round(ZoomManager.MIN * 100), most: zoomed.percent >= Math.round(ZoomManager.MAX * 100) });
@@ -1342,6 +1439,14 @@ Object.assign(velm, (() => {
       if (act == "back" && it?.many) { VelmLater.remove(...it.many.map((i) => i.url)); bringTabs(it.many); pushNow(); }
       else if (act == "back" && it) commands.takeLater({ url: it.url, fresh: true }); else push();
       if (act == "open") openPopup("library", "later");
+    },
+    undo: ({ act }) => { const it = undoing; clearTimeout(undoClock); undoing = null; if (act == "back" && it) it.back(); pushNow(); },
+    due: ({ act }) => {
+      const it = rung;
+      clearTimeout(rungClock);
+      rung = null;
+      if (act == "open" && it?.items.length == 1) commands.takeLater({ url: it.items[0].url, fresh: true }); else if (act == "open") openPopup("library", "later");
+      push();
     },
     shot: ({ act }) => {
       if (act == "save") saveShot().catch(console.error);
@@ -1706,7 +1811,7 @@ Object.assign(velm, (() => {
     section = name;
     q = String(q).trim().toLowerCase().slice(0, 200);
     if (name == "history") await readPast();
-    const items = name == "history" ? search(past, q, q ? 300 : 1000).map(colored) : name == "bookmarks" ? (q ? search(marks, q, 300).map(colored) : markTree()) : name == "later" ? (secret ? [] : search(VelmLater.list, q, 300).map(colored)) : name == "downloads" ? loads.list.slice(0, 200).map(entry) : name == "passwords" ? await passwords(q) : name == "addresses" || name == "cards" ? await forms(name, q) : [];
+    const items = name == "history" ? search(past, q, q ? 300 : 1000).map(colored) : name == "bookmarks" ? (q ? search(marks, q, 300).map(colored) : markTree()) : name == "later" ? (secret ? [] : search(VelmLater.list.toSorted((a, b) => b.time - a.time), q, 300).map(colored)) : name == "downloads" ? loads.list.slice(0, 200).map(entry) : name == "passwords" ? await passwords(q) : name == "addresses" || name == "cards" ? await forms(name, q) : [];
     if (name == "downloads" && !going().length) { loads.fresh = false; push(); }
     if (items.some((i) => i.url)) await faces(items.filter((i) => i.url));
     velm.emit("overlay", "library", { section: name, q, items });
@@ -1790,7 +1895,7 @@ Object.assign(velm, (() => {
       const open = new Set(all().map(urlOf)), seen = new Set();
       const items = [...search(marks, q, 4).map((i) => ({ ...i, kind: "star" })), ...search(past, q, 40).map((i) => ({ ...i, kind: "clock" }))]
         .filter((i) => !open.has(i.url) && !seen.has(i.url) && seen.add(i.url)).slice(0, q ? 4 : 6);
-      velm.emit("overlay", "found", { text, site, closed: closedTabs(), items: items.map(({ url, title, kind }) => ({ url, title: title || showHost(url), host: showHost(url), kind })) });
+      velm.emit("overlay", "found", { text, site, closed: closedTabs(), later: secret || !q ? [] : search(VelmLater.list, q, 3).map(colored), items: items.map(({ url, title, kind }) => ({ url, title: title || showHost(url), host: showHost(url), kind })) });
     },
     field: (rect) => { field = rect; push(); },
     library: showLibrary,
@@ -1801,18 +1906,28 @@ Object.assign(velm, (() => {
       focusPage();
     },
     // A site goes to the shelf and its tab closes; from the shelf it comes back as a tab.
-    later: async (id) => {
+    later: async (what) => {
+      const { id, due } = typeof what == "object" && what ? what : { id: what };
       const tab = id ? tabOf(id) : gBrowser.selectedTab;
       if (!tab || !canPut(tab)) return;
-      const it = { id: Date.now(), url: urlOf(tab), title: tab.label };
+      const it = { id: Date.now(), url: urlOf(tab), title: tab.label, due };
       await VelmLater.add(it);
       if (!tab.isConnected || tab.closing) return;
+      velm.emit("main", "flies", idOf(tab));
       if (all().filter((t) => !t.closing && !isChoosing(t)).length < 2) openTab(); // the window stays
       shut(tab);
       tellPut(it);
     },
+    // The clock on a tab: now, or at a time.
+    laterAsk: ({ id, x, y }) => { const tab = tabOf(id); if (tab && canPut(tab)) openMenu([[say("Просто потом"), () => commands.later(id), true], null, ...whenLines((due) => commands.later({ id, due }))], x, y, () => tab.isConnected && !tab.closing); },
+    laterMenu: ({ url, x, y }) => {
+      const it = VelmLater.list.find((i) => i.url == url);
+      if (it) openMenu([...whenLines((due) => VelmLater.remind(url, due)), ...(it.due ? [[say("Без напоминания"), () => VelmLater.remind(url, 0), true]] : []), null, [say("Убрать с полки"), () => commands.dropLater(url), true]], x, y);
+    },
+    swapLater: ({ a, b }) => VelmLater.swap(a, b),
     chooseTab,
     takeLater: ({ url, fresh }) => {
+      unring(url);
       const group = VelmLater.list.find((i) => i.url == url && i.tabs);
       if (group) {
         const front = gBrowser.selectedTab, empty = isStart(front) && !front.splitview && !front.pinned && !front.group;
@@ -1830,12 +1945,14 @@ Object.assign(velm, (() => {
       if (!fresh && isStart(gBrowser.selectedTab)) load(gBrowser.selectedBrowser, url); else openTab(url);
       focusPage();
     },
-    dropLater: (url) => VelmLater.remove(url),
+    dropLater: async (url) => { const gone = await VelmLater.remove(url); unring(url); if (gone.length) tellUndo("Убрано с полки", () => VelmLater.putBack(gone)); },
     shelf: () => sendShelf().catch(console.error),
     joinTabs: ({ id, mate }) => { const tab = tabOf(id), rest = tab ? withPicked(tab) : []; groupTabs(tab, tabOf(mate)); if (rest.length > 1 && tab.group) { groupMany(rest.filter((t) => t != tab), tab.group); dropPicked(); } },
     joinGroup: ({ id, group }) => { const tab = tabOf(id), to = groupOf(group); if (canGroup(tab) && to && tab.group != to) { groupMany(withPicked(tab), to); dropPicked(); } },
     foldGroup: (id) => { const group = groupOf(id); if (group) { group.collapsed = !group.collapsed; pushNow(); } },
-    toneGroup: (id) => { const group = groupOf(id); if (group) { group.color = TONES[(TONES.indexOf(group.color) + 1) % TONES.length]; pushNow(); } },
+    tintGroup: openTint,
+    toneGroup: ({ id, tone }) => { const group = groupOf(id); if (group && TONES.includes(tone)) { group.color = tone; pushNow(); } },
+    sortTabs,
     nameGroup: ({ group: id, name }) => {
       naming = false;
       const group = groupOf(id);
@@ -1843,13 +1960,7 @@ Object.assign(velm, (() => {
       if (!popup) focusPage();
       pushNow();
     },
-    closeGroup: (id) => {
-      const group = groupOf(id);
-      if (!group) return;
-      const { tabs } = group;
-      if (all().every((t) => tabs.includes(t))) openTab(); // the window stays
-      gBrowser.removeTabs(tabs, { animate: false });
-    },
+    closeGroup: async (id) => { const group = groupOf(id); if (group) await closeGroup(group); },
     groupMenu: ({ id, x, y }) => { const group = groupOf(id); if (group) openGroupMenu(group, x, y); },
     "visit-settings": () => commands.visit({ url: "about:preferences#privacy", fresh: true }),
     addApp: async (text) => {
@@ -2316,7 +2427,7 @@ Object.assign(velm, (() => {
   // The keys of Velm. Any of them can be changed: "F8", "Ctrl+Alt+KeyS". The one of the snapshot is kept under its first name.
   const SNAP = "velm.snap.key", OWN_KEYS = "velm.keys", CHORD = /^(Ctrl\+)?(Alt\+)?(Shift\+)?(Key[A-Z]|Digit\d|F\d+|Backquote|Minus|Equal|Bracket(Left|Right)|Backslash|Semicolon|Quote|Comma|Period|Slash|Space|Insert|Pause|ScrollLock)$/;
   const ACTS = {
-    search: "Ctrl+KeyK", address: "Ctrl+KeyL", voice: "Ctrl+Shift+Space", find: "Ctrl+KeyF", new: "Ctrl+KeyT", close: "Ctrl+KeyW", reopen: "Ctrl+Shift+KeyT", private: "Ctrl+Shift+KeyN", reload: "Ctrl+KeyR", star: "Ctrl+KeyD", snap: "F8", pip: "Ctrl+Shift+KeyP",
+    search: "Ctrl+KeyK", address: "Ctrl+KeyL", voice: "Ctrl+Shift+Space", find: "Ctrl+KeyF", new: "Ctrl+KeyT", close: "Ctrl+KeyW", reopen: "Ctrl+Shift+KeyT", private: "Ctrl+Shift+KeyN", reload: "Ctrl+KeyR", star: "Ctrl+KeyD", later: "Ctrl+Shift+KeyD", snap: "F8", pip: "Ctrl+Shift+KeyP",
     panels: "F10", fold: "Ctrl+F10", split: "Ctrl+Backslash", bookmarks: "Ctrl+Shift+KeyO", history: "Ctrl+KeyH", downloads: "Ctrl+KeyJ", settings: "Ctrl+Comma", keys: "F1", tools: "F12",
   };
   let ownKeys = null; // read once, and again when it changes
@@ -2375,7 +2486,7 @@ Object.assign(velm, (() => {
       Backslash: () => commands.split(), KeyF: openFind, KeyG: () => { if (finding) seek({ text: finding.text }); else openFind(); }, KeyD: commands.star, KeyH: () => openPopup("library", "history"), KeyJ: () => openPopup("library", "downloads"), Comma: () => openPopup("library", "settings"),
       KeyK: () => openPopup("palette"), KeyL: editAddress, KeyT: commands.new, KeyW: () => { const empty = choosing(); if (empty) part(empty, true); else shut(gBrowser.selectedTab); }, Tab: () => commands.step(1), KeyR: () => gBrowser.selectedBrowser.reload(),
     },
-    ctrlShift: { Space: commands.voice, KeyO: () => openPopup("library", "bookmarks"), KeyN: commands.private, KeyP: commands.pip, KeyG: () => { if (finding) seek({ text: finding.text, by: -1 }); }, KeyT: commands.reopen, Tab: () => commands.step(-1) },
+    ctrlShift: { Space: commands.voice, KeyD: () => commands.later(), KeyO: () => openPopup("library", "bookmarks"), KeyN: commands.private, KeyP: commands.pip, KeyG: () => { if (finding) seek({ text: finding.text, by: -1 }); }, KeyT: commands.reopen, Tab: () => commands.step(-1) },
     alt: { KeyD: editAddress },
     plain: { F1: () => { popup = null; openPopup("library", "keys"); }, F3: () => { if (finding) seek({ text: finding.text }); else openFind(); }, F6: editAddress, F10: togglePanels, F12: tools },
     shift: { F3: () => { if (finding) seek({ text: finding.text, by: -1 }); else openFind(); } },
@@ -2471,7 +2582,7 @@ Object.assign(velm, (() => {
   function forgetClosed(from) {
     const S = lazy.SessionStore;
     try {
-      for (const w of Services.wm.getEnumerator("navigator:browser")) { if (w.closed) continue; const list = S.getClosedTabDataForWindow(w); for (let i = list.length - 1; i >= 0; i--) if (list[i].closedAt >= from) S.forgetClosedTab(w, i); }
+      for (const w of Services.wm.getEnumerator("navigator:browser")) { if (w.closed) continue; for (const g of S.getClosedTabGroups({ sourceWindow: w, closedTabsFromAllWindows: false, closedTabsFromClosedWindows: false })) if (g.closedAt >= from) S.forgetClosedTabGroup(w, g.id); for (const t of S.getClosedTabDataForWindow(w)) if (t.closedAt >= from) S.forgetClosedTabById(t.closedId, w); }
       const shut = S.getClosedWindowData(); for (let i = shut.length - 1; i >= 0; i--) if (shut[i].closedAt >= from) S.forgetClosedWindow(i);
     } catch (e) { console.error("velm: closed tabs", e?.message); }
   }
@@ -2739,7 +2850,7 @@ Object.assign(velm, (() => {
       active: idOf(tab), panes: panesOf(tab).map(idOf), seam: seamNow(), choice: choosing() && all().filter((t) => canJoin(t) && !isStart(t)).sort((a, b) => b.lastAccessed - a.lastAccessed).map(idOf), canBack: gBrowser.canGoBack, canForward: gBrowser.canGoForward, popup: popup?.kind || null,
       accentLight: secret ? "lavender" : get("accentLight"), accentDark: secret ? "lavender" : get("accentDark"), theme: theme(), engine: get("engine"), ownEngine: VelmAddress.own, ask: !Services.prefs.getBoolPref(PLACE, true), keep: Services.prefs.getIntPref(KEEP, 3) == 3, folder, ownFolder: ownFolder(), keys: keysNow(), usual: ACTS, size: get("size"), themeFrom: hourOf("themeFrom"), themeTo: hourOf("themeTo"), hints: get("hints"), dark: get("dark"), motion: get("motion"), pass: get("pass"), pet: get("pet"), petWear: get("petWear"), petAt: Services.prefs.getIntPref("velm.pet.place", -1), shelfOn: get("shelfOn"), saver: get("saver"), thrifty, passing: !!more(tab).passing, google: get("google"), ai: get("ai"), favourites: favourites(), quick: quick(), equal: equal(), deaf: popup?.kind == "equal" && equal().some(Boolean) && !!tab.soundPlaying && more(tab).equal === false, sets: { on: setNow(), back: !!before() }, wall: !!Services.prefs.getStringPref(WALL, ""),
       isle: islandAt, corner: cornerOn, ownApps: ownApps().length, field: isStart(tab) ? field : null, compact: isCompact(), islandKey, starred: starred.has(url), trust: trust(tab), marks: marks.slice(0, 8).map((m) => ({ url: m.url, title: m.title, color: colors.get(hostOf(m.url)) || null })),
-      downloads: { shown: loads.fresh, done: loads.done, progress: progress() }, tabs: all().map(describe), groups: groupsNow(), shelf: secret ? 0 : VelmLater.version,
+      downloads: { shown: loads.fresh, done: loads.done, progress: progress() }, tabs: all().map(describe), groups: groupsNow(), sorts: piles().length, shelf: secret ? 0 : VelmLater.version,
     };
     const text = JSON.stringify(state);
     for (const [name, it] of Object.entries(parts)) {
@@ -2947,7 +3058,7 @@ Object.assign(velm, (() => {
       Services.obs.removeObserver(renewed, VelmUpdate.TOPIC);
       Services.obs.removeObserver(renewed, VelmVoice.TOPIC);
       Services.obs.removeObserver(keysChanged, "passwordmgr-storage-changed");
-      if (!secret) Services.obs.removeObserver(laterChanged, VelmLater.TOPIC);
+      if (!secret) { Services.obs.removeObserver(laterChanged, VelmLater.TOPIC); Services.obs.removeObserver(laterDue, VelmLater.DUE); }
       VelmVoice.stop();
       lazy.PlacesUtils.observers.removeListener(PLACES, soon);
       timer.on = false;
@@ -2967,7 +3078,7 @@ Object.assign(velm, (() => {
       if (seen?.localName == "menuseparator") seen.toggleAttribute("velm-gone", true);
     });
     Object.defineProperty(window, "SelectTranslationsPanel", { value: forPhrase, configurable: true });
-    if (!secret) { Services.obs.addObserver(laterChanged, VelmLater.TOPIC); VelmLater.load(); }
+    if (!secret) { Services.obs.addObserver(laterChanged, VelmLater.TOPIC); Services.obs.addObserver(laterDue, VelmLater.DUE); VelmLater.load().then(laterDue); }
     // Bars come and go with scrolling, a click or a key (a player opens with the first song).
     for (const name of ["wheel", "mouseup", "keyup", "resize"]) window.addEventListener(name, () => { if (islandWanted()) barsSoon(name == "wheel" ? 200 : 350); }, { passive: true, capture: true });
     window.addEventListener("activate", () => { if (popup) push(); }); // back from the settings of Windows

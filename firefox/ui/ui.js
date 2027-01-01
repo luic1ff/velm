@@ -438,10 +438,22 @@ const DRIPS = {
   said: { html: '<span class="sign"><svg><use href="#done"/></svg></span><span class="text"></span>', draw: (el, item) => { $('.text', el).textContent = say(item.title) + (item.more ? ': ' + item.more : ''); } },
   later: { html: '<span class="sign"><svg><use href="#later"/></svg></span><button class="text" data-act="open"></button><button class="go" data-act="back"></button>', draw: (el, item) => {
     const name = item.group ? item.title || say('Группа') : item.title;
-    $('.text', el).textContent = item.many ? say('Отложено вкладок: {n}', { n: item.title }) : item.group ? say('Группа на полке') : say('Отложено на потом');
+    $('.text', el).textContent = item.many ? say('Отложено вкладок: {n}', { n: item.title }) : item.group ? say('Группа на полке') : item.when ? say('Напомню: {when}', { when: item.when }) : say('Отложено на потом');
     label($('.text', el), name);
     $('.go', el).textContent = say(item.group ? 'Открыть' : 'Вернуть');
     label($('.go', el), say('Вернуть') + ': ' + item.title);
+  } },
+  undo: { html: '<span class="sign"><svg><use href="#done"/></svg></span><span class="text"></span><button class="go" data-act="back"></button>', draw: (el, item) => {
+    $('.text', el).textContent = say(item.title, item.more);
+    $('.go', el).textContent = say('Вернуть');
+    label($('.go', el), say('Вернуть как было'));
+  } },
+  due: { html: '<span class="sign"><svg><use href="#later"/></svg></span><button class="text" data-act="open"></button><button class="go" data-act="open"></button>' + button('hide', 'x'), draw: (el, item) => {
+    const many = item.count > 1;
+    $('.text', el).textContent = many ? say('Пора открыть: {n}', { n: item.count }) : say('Пора: {name}', { name: item.title || say('Группа') });
+    label($('.text', el), $('.text', el).textContent);
+    $('.go', el).textContent = say(many ? 'Показать' : 'Открыть');
+    label($('[data-act=hide]', el), say('Скрыть'));
   } },
   tidy: { html: '<span class="sign"><svg><use href="#later"/></svg></span><span class="text"></span><button class="go" data-act="yes"></button>' + button('hide', 'x'), draw: (el, item) => {
     $('.text', el).textContent = say('Две недели не открывали вкладок: {n}', { n: item.title });
@@ -568,7 +580,7 @@ function drawLive() {
       el = document.createElement('div');
       el.className = 'drip';
       el.dataset.kind = item.kind;
-      el.classList.toggle('whole', ['update', 'shot', 'float', 'tidy', 'later', 'mark', 'zoom', 'said'].includes(item.kind));
+      el.classList.toggle('whole', ['update', 'shot', 'float', 'tidy', 'later', 'undo', 'due', 'mark', 'zoom', 'said'].includes(item.kind));
       html(el, DRIPS[item.kind].html);
       el.onclick = (event) => { const act = event.target.closest('[data-act]')?.dataset.act; if (act) send('live', { kind: item.kind, id: el.item.id, act }); };
       el.ondragstart = (event) => window.velm.drag(event, el.item.id);
@@ -958,7 +970,7 @@ function carry(list, top) {
       list.settling = setTimeout(() => { list.classList.remove('settling'); h.mine.els.forEach((el) => el.classList.remove('landing')); }, 480);
       return seen;
     };
-    const home = () => { if (list.rest === rest) shift(rest(), [...h.all, tail]); };
+    const home = () => { if (list.rest === rest) { shift(rest(), [...h.all, tail]); pockets(list); } };
     list.rest = rest;
     list.gone = gone ? h.el : null;
     h.el.addEventListener('click', (e) => e.stopPropagation(), { capture: true, once: true });
@@ -999,6 +1011,7 @@ function carry(list, top) {
       if (over) h.waits = setTimeout(() => { if (held === h) aim(h, over); }, 140);
     }
     put(tail, h.away ? -step : 0);
+    pockets(list, 'carry');
     // Outside the list the tab hangs on the cursor.
     if (h.away || h.ghost) send('ghost', h.away ? { title: $('.name', h.el).textContent, color: h.el.style.getPropertyValue('--dot'), x: event.screenX, y: event.screenY } : null);
     h.ghost = h.away;
@@ -1062,25 +1075,72 @@ const inList = (list) => [...list.children].filter((el) => el.dataset.id || el.d
 function groupHead(g) {
   const el = document.createElement('div');
   el.dataset.group = g.id;
-  html(el, '<button class="tone"><i></i></button><button class="open"><span class="name"></span><small></small><svg class="turn"><use href="#dn"/></svg></button>');
+  html(el, '<button class="tone"><i></i></button><button class="open"><span class="name"></span><span class="faces"></span><small></small><svg class="turn"><use href="#dn"/></svg></button>');
   $('.open', el).onclick = () => send('foldGroup', g.id);
-  $('.tone', el).onclick = () => send(document.body.classList.contains('narrow') && part === 'main' ? 'foldGroup' : 'toneGroup', g.id);
+  $('.tone', el).onclick = () => send(document.body.classList.contains('narrow') && part === 'main' ? 'foldGroup' : 'tintGroup', g.id);
+  el.onauxclick = (event) => { if (event.button === 1) send('closeGroup', g.id); };
   el.oncontextmenu = (event) => { event.preventDefault(); send('groupMenu', { id: g.id, x: event.screenX, y: event.screenY }); };
   return el;
 }
 function drawHead(el, g) {
-  const look = [g.name, g.color, g.folded, g.count, state.lang].join('|');
+  // Folded, it shows whose tabs are inside: first the one that sounds, then the others, one of each site.
+  const mine = g.folded ? state.tabs.filter((t) => t.group === g.id && !t.choosing).sort((a, b) => !!b.sound - !!a.sound) : [], hosts = new Set();
+  const shown = mine.filter((t) => !hosts.has(t.host) && hosts.add(t.host)).slice(0, el.closest('aside') && state.side.width < 230 ? 2 : 4);
+  const look = [g.name, g.color, g.folded, g.count, state.lang, document.body.classList.contains('narrow'), ...shown.map((t) => [t.id, t.icon, t.host, t.color, t.sound])].join('|');
   el.folded = g.folded;
   if (el.look === look) return;
   el.look = look;
-  el.className = ['group', ...['held', 'landing', 'target', 'naming'].filter((c) => el.classList.contains(c)), g.folded && 'folded', !g.name && 'unnamed'].filter(Boolean).join(' ');
+  el.className = ['group', ...['held', 'landing', 'target', 'naming'].filter((c) => el.classList.contains(c)), g.folded && 'folded', shown.some((t) => t.sound) && 'loud', !g.name && 'unnamed'].filter(Boolean).join(' ');
   el.dataset.tone = g.color;
   $('.name', el).textContent = g.name || say('Группа');
-  $('small', el).textContent = g.count;
-  label($('.tone', el), say('Сменить цвет'));
-  label($('.open', el), (g.name || say('Группа')) + ': ' + say(g.folded ? 'Развернуть группу' : 'Свернуть группу'));
+  $('small', el).textContent = g.folded && !document.body.classList.contains('narrow') ? (g.count > shown.length ? '+' + (g.count - shown.length) : '') : g.count;
+  $('.faces', el).replaceChildren(...shown.map((t) => {
+    const face = document.createElement('i');
+    html(face, '<span class="pic"><i class="dot"></i><b aria-hidden="true"></b><img alt=""></span>');
+    face.className = t.sound ? 'loud' : '';
+    face.style.setProperty('--dot', colorOf(t) || '#5b7a86');
+    drawPic(face, t);
+    return face;
+  }));
+  label($('.tone', el), say('Имя и цвет'));
+  label($('.open', el), (g.name || say('Группа')) + ', ' + say('Вкладок: {n}', { n: g.count }) + ': ' + say(g.folded ? 'Развернуть группу' : 'Свернуть группу'));
   $('.open', el).setAttribute('aria-expanded', String(!g.folded));
 }
+// The common ground of a group: one piece under its head and all its tabs. It grows and moves with them.
+function pockets(list, how) {
+  if (!list.offsetWidth) return; // not seen: nothing to measure
+  const own = (list.pockets ||= new Map()), top = list.classList.contains('tabs-top'), thin = !top && !!list.closest('aside') && document.body.classList.contains('narrow'), runs = new Map();
+  for (const el of inList(list)) { const id = el.dataset.group || el.dataset.in; if (!id) continue; const run = runs.get(id) || []; run.push(el); runs.set(id, run); }
+  const by = (el) => { const [x, y] = el.style.translate.split(' '); return how === 'carry' ? [parseFloat(x) || 0, parseFloat(y) || 0] : [0, 0]; };
+  for (const [id, all] of runs) {
+    let pocket = own.get(id);
+    // A tab in the hand is not there any more, a whole group in the hand takes its ground along.
+    const els = how === 'carry' && !all[0].classList.contains('held') ? all.filter((el) => !el.classList.contains('held')) : all, a = els[0], z = els.at(-1), [ax, ay] = by(a), [zx, zy] = by(z), more = a === z ? 0 : thin ? 3 : 4;
+    const to = top ? { x: a.offsetLeft + ax, y: a.offsetTop - 3, w: z.offsetLeft + zx + z.offsetWidth + more - a.offsetLeft - ax, h: a.offsetHeight + 6 }
+      : { x: a.offsetLeft - (thin ? 3 : 0), y: a.offsetTop + ay - (thin ? 3 : 0), w: a.offsetWidth + (thin ? 6 : 0), h: z.offsetTop + zy + z.offsetHeight + more - a.offsetTop - ay + (thin ? 3 : 0) };
+    const fresh = !pocket;
+    if (fresh) { pocket = Object.assign(document.createElement('i'), { className: 'pocket' }); own.set(id, pocket); }
+    if (pocket.parentNode !== list) list.append(pocket);
+    pocket.dataset.tone = all[0].dataset.tone;
+    pocket.classList.toggle('held', all[0].classList.contains('held'));
+    const { at } = pocket;
+    if (at && ['x', 'y', 'w', 'h'].every((k) => Math.abs(at[k] - to[k]) < .5)) continue;
+    const seen = at && !how && getComputedStyle(pocket), from = seen && { translate: seen.translate === 'none' ? '0px 0px' : seen.translate, width: seen.width, height: seen.height };
+    pocket.going?.cancel();
+    pocket.at = to;
+    const goal = { translate: to.x + 'px ' + to.y + 'px', width: Math.max(0, to.w) + 'px', height: Math.max(0, to.h) + 'px' };
+    Object.assign(pocket.style, goal);
+    if (how) continue;
+    if (fresh) { if (how !== 'still' && !list.newly) move(pocket, [{ opacity: 0 }, { opacity: 1 }], { duration: 260, easing: 'ease-out' }); } else pocket.going = move(pocket, [from, goal], { duration: 420, easing: spring() });
+  }
+  for (const [id, pocket] of own) if (!runs.has(id)) {
+    own.delete(id);
+    const gone = move(pocket, [{ opacity: 1 }, { opacity: 0 }], { duration: 180, easing: 'ease-out', fill: 'forwards' });
+    if (gone) gone.onfinish = () => pocket.remove(); else pocket.remove();
+  }
+}
+const sortNow = () => send('sortTabs', Object.fromEntries(state.tabs.map((t) => [t.host, window.VelmSites?.find((s) => s.host === t.host.replace(/^([a-z]{2}|m)\./, ''))?.name]).filter(([, name]) => name).map(([host, name]) => [host, say(name)])));
+window.velm.on('sort', () => sortNow());
 window.velm.on('naming', (id) => {
   const el = [...document.querySelectorAll('.group')].find((x) => x.dataset.group === id && x.offsetWidth), g = state.groups.find((x) => x.id === id);
   if (!el || !g || el.classList.contains('naming')) return send('nameGroup', { group: id });
@@ -1116,13 +1176,15 @@ function tuck(el, at, head) {
 function fly(el) {
   const to = part === 'main' && [...document.querySelectorAll('.pane.start .shelf')].find((x) => x.offsetWidth), pic = $('.pic', el);
   if (!to || still.matches || !pic) return;
-  const a = pic.getBoundingClientRect(), b = to.getBoundingClientRect(), it = pic.cloneNode(true), x = b.x + 26 - a.x, y = b.y + 58 - a.y;
+  const a = pic.getBoundingClientRect(), b = to.getBoundingClientRect(), it = pic.cloneNode(true), x = b.x + b.width / 2 - 70 - a.x, y = b.y + 58 - a.y;
   it.classList.add('flying');
   Object.assign(it.style, { left: a.x + 'px', top: a.y + 'px' });
   it.style.setProperty('--dot', el.style.getPropertyValue('--dot'));
   document.body.append(it);
   move(it, [{ translate: '0 0', scale: 1 }, { translate: x * .5 + 'px ' + (y * .5 - 46) + 'px', scale: 1.5, offset: .5 }, { translate: x + 'px ' + y + 'px', scale: 1 }], { duration: 520, easing: 'cubic-bezier(.4,.1,.3,1)', fill: 'forwards' }).onfinish = () => it.remove();
 }
+
+window.velm.on('flies', (id) => { const el = [...document.querySelectorAll('.tab[data-id="' + id + '"]')].find((x) => x.offsetWidth); if (el) fly(el); });
 
 function drawTabs(list, top = false) {
   // What stands in the list: the head of a group, then its tabs. Of a folded group only the head, and the tab in front if it is there.
@@ -1157,6 +1219,7 @@ function drawTabs(list, top = false) {
       known.delete(key);
       if (list.children[i] !== el) list.insertBefore(el, list.children[i] || null);
       if (el.look && el.folded !== g.folded) turned.add(g.id);
+      el.dataset.tone = g.color;
       return drawHead(el, g);
     }
     if (!el) {
@@ -1166,7 +1229,7 @@ function drawTabs(list, top = false) {
       if (top) $('.mark', el).onclick = () => send('star');
       $('.open', el).onclick = (event) => (event.ctrlKey || event.shiftKey ? send('chooseTab', { id: t.id, range: event.shiftKey }) : top && state.active === t.id && !state.tabs.some((x) => x.picked) ? send('address') : send('pick', t.id));
       $('.shut', el).onclick = () => send('close', t.id);
-      $('.aside', el).onclick = () => { fly(el); send('later', t.id); };
+      $('.aside', el).onclick = () => { const r = $('.aside', el).getBoundingClientRect(); send('laterAsk', { id: t.id, x: window.mozInnerScreenX + r.left, y: window.mozInnerScreenY + r.bottom + 4 }); };
       el.onauxclick = (event) => { if (event.button === 1) send('close', t.id); };
       el.oncontextmenu = (event) => { event.preventDefault(); send('tabMenu', { id: t.id, x: event.screenX, y: event.screenY }); };
     }
@@ -1200,6 +1263,9 @@ function drawTabs(list, top = false) {
     delete el.dataset.group;
     if (turned.has(el.dataset.in) && before?.has(el)) tuck(el, before.get(el), head); else burst(el, before?.get(el));
   });
+  // The ground of a group needs a little room after its last tab.
+  const now = tabs();
+  now.forEach((el, i) => el.classList.toggle('last-in', !!el.dataset.in && now[i + 1]?.dataset.in !== el.dataset.in));
   // Only now all the tabs have their widths.
   if (front) {
     if (top) list.show?.(front, !!list.dataset.on); else front.scrollIntoView({ block: 'nearest' });
@@ -1212,7 +1278,11 @@ function drawTabs(list, top = false) {
     shift(before, [...tabs(), tail]);
   }
   flow(list, tabs().find((el) => Number(el.dataset.id) === state.active));
+  list.newly = anew;
+  pockets(list, anew ? 'still' : undefined);
   list.ends?.();
+  const sort = list.closest('aside') && $('.sort-side', list.parentNode);
+  if (sort) { sort.onclick ||= sortNow; sort.hidden = !state.sorts; }
 }
 
 // At the side: what is above and below melts at the edge, and how many are below is said beside "New".
@@ -1494,6 +1564,49 @@ const ago = (time) => {
   const min = Math.round((Date.now() - time) / 60000), as = (n, unit) => new Intl.RelativeTimeFormat(state.lang, { numeric: 'auto' }).format(-n, unit);
   return min < 1 ? say('только что') : min < 60 ? as(min, 'minute') : min < 1440 ? as(Math.round(min / 60), 'hour') : as(Math.round(min / 1440), 'day');
 };
+// One in front of another under the search; under the cursor they come out of the stack. The front one stays where it is, so that it can be pressed at once.
+const SLOTS = [[0, 0], [1, 0], [-1, 0]], UNDER = { 1: [0], 2: [-.5, .5], 3: [-1, 0, 1] };
+const slotOf = (i, n) => SLOTS[i] || [UNDER[n - 3][i - 3], 1];
+const atTime = (time) => new Date(time).toLocaleString(state.lang, { hour: 'numeric', minute: '2-digit', ...(time - Date.now() > 12 * 36e5 && { weekday: 'short' }) });
+function stack(cards) {
+  if (cards.ready) return;
+  cards.ready = true;
+  let clock = 0, hand = null;
+  const open = (on, ms) => { clearTimeout(clock); clock = setTimeout(() => cards.classList.toggle('open', on || !!hand || !!cards.querySelector(':focus-visible')), ms); };
+  cards.onpointerenter = () => open(true, 40);
+  cards.onpointerleave = () => open(false, 240);
+  cards.addEventListener('focusin', () => { if (cards.querySelector(':focus-visible')) open(true, 0); });
+  cards.addEventListener('focusout', () => open(cards.matches(':hover'), 60));
+  const end = (event) => {
+    const h = hand;
+    hand = null;
+    if (!h?.on) return;
+    const { el } = h, r = el.getBoundingClientRect(), near = [...cards.children].filter((x) => x !== el && x.dataset.key !== '+' && !x.inert && x.offsetWidth).find((x) => { const b = x.getBoundingClientRect(); return Math.abs(b.x - r.x) < b.width * .5 && Math.abs(b.y - r.y) < b.height * .6; });
+    const from = el.style.translate;
+    el.style.translate = '';
+    el.classList.remove('held');
+    move(el, [{ translate: from }, { translate: '0 0' }], { duration: 420, easing: spring() });
+    if (event.type === 'pointerup') {
+      const stop = (e) => { e.stopPropagation(); e.preventDefault(); };
+      el.addEventListener('click', stop, { capture: true });
+      setTimeout(() => el.removeEventListener('click', stop, { capture: true }), 60);
+      if (near) send('swapLater', { a: el.dataset.key, b: near.dataset.key });
+    }
+    open(cards.matches(':hover'), 240);
+  };
+  cards.addEventListener('pointerdown', (event) => { const el = event.target.closest('.put'); if (!event.button && el && el.dataset.key !== '+' && cards.classList.contains('open') && !event.target.closest('.shut')) hand = { el, x: event.clientX, y: event.clientY }; });
+  cards.addEventListener('pointermove', (event) => {
+    const h = hand;
+    if (!h) return;
+    if (!(event.buttons & 1)) return end(event);
+    const x = event.clientX - h.x, y = event.clientY - h.y;
+    if (!h.on) { if (Math.hypot(x, y) < 6) return; h.on = true; h.el.classList.add('held'); try { h.el.setPointerCapture(event.pointerId); } catch { /* the button is already up */ } }
+    h.el.style.translate = x + 'px ' + y + 'px';
+  });
+  cards.addEventListener('pointerup', end);
+  cards.addEventListener('pointercancel', end);
+  addEventListener('keydown', (event) => { if (event.key === 'Escape' && hand?.on) end(event); }, true);
+}
 function drawShelf() {
   const box = document.querySelector('.pane.start:not(.choosing) .shelf');
   if (!box) return;
@@ -1501,7 +1614,8 @@ function drawShelf() {
   const shown = shelf.total > 6 ? shelf.items.slice(0, 5) : shelf.items, cards = $('.puts-on', box), key = JSON.stringify([shown, shelf.total, state.lang]);
   document.body.classList.toggle('no-shelf', !state.shelfOn);
   if (state.private || cards.key === key) return;
-  const anew = cards.key === undefined, before = anew || !cards.offsetWidth ? null : places(cards.children), known = new Map([...cards.children].filter((el) => !el.inert).map((el) => [el.dataset.key, el]));
+  stack(cards);
+  const seen = cards.key !== undefined && !!cards.offsetWidth, known = new Map([...cards.children].filter((el) => !el.inert).map((el) => [el.dataset.key, el]));
   cards.key = key;
   box.hidden = !shelf.total;
   $('small', box).textContent = shelf.total;
@@ -1519,9 +1633,11 @@ function drawShelf() {
       $('.take', el).onclick = (event) => send('takeLater', { url: item.url, fresh: event.ctrlKey });
       $('.take', el).onauxclick = (event) => { if (event.button === 1) send('takeLater', { url: item.url, fresh: true }); };
       $('.shut', el).onclick = () => send('dropLater', item.url);
+      el.oncontextmenu = (event) => { event.preventDefault(); send('laterMenu', { url: item.url, x: event.screenX, y: event.screenY }); };
     }
     $('.name', el).textContent = item.title || (item.group ? say('Группа') : item.host);
-    $('small', el).textContent = item.group ? say('Вкладок: {n}', { n: item.count }) : ago(item.time);
+    $('small', el).textContent = item.told ? say('Пора') : item.due ? say('Напомню: {when}', { when: atTime(item.due) }) : item.group ? say('Вкладок: {n}', { n: item.count }) : ago(item.time);
+    el.classList.toggle('due', !!item.told);
     label($('.shut', el), say('Убрать с полки'));
     return el;
   });
@@ -1532,9 +1648,18 @@ function drawShelf() {
     more.textContent = say('Ещё {n}', { n: shelf.total - shown.length });
     now.push(more);
   }
-  known.forEach((el) => (before ? burst(el, before.get(el)) : el.remove()));
-  now.forEach((el, i) => { if (cards.children[i] !== el) cards.insertBefore(el, cards.children[i] || null); });
-  if (before) shift(before, now);
+  known.forEach((el) => {
+    el.inert = true;
+    const gone = seen && move(el, [{ opacity: 1, scale: 1 }, { opacity: 0, scale: .8 }], { duration: 200, easing: 'ease-out', fill: 'forwards' });
+    if (gone) gone.onfinish = () => el.remove(); else el.remove();
+  });
+  cards.classList.toggle('single', now.length === 1);
+  now.forEach((el, i) => {
+    const fresh = !el.parentNode, [d, row] = slotOf(i, now.length);
+    if (cards.children[i] !== el) cards.insertBefore(el, cards.children[i] || null);
+    for (const [name, value] of [['--n', i], ['--d', d], ['--r', row]]) el.style.setProperty(name, value);
+    if (fresh && seen) move(el, [{ opacity: 0, scale: .8 }, { opacity: 1, scale: 1 }], { duration: 420, easing: spring() });
+  });
 }
 
 // The search opens exactly where the field of the new tab is.
@@ -1600,6 +1725,7 @@ if (part === 'main') {
     if (on && !list.ends) return;
     if (on && list.matches('aside *')) on.scrollIntoView({ block: 'nearest' });
     if (list.drop) { list.drop.at = null; flow(list, on); }
+    if (!list.classList.contains('carrying')) pockets(list, 'still');
   }));
   document.fonts.addEventListener('loadingdone', tellField);
 }
@@ -2082,7 +2208,7 @@ if (part === 'overlay') {
   let typed = '';      // what the person typed, without the part Velm added
   let untouched = true; // the field shows the current address, nothing typed yet
   let rows = [], chosen = -1;
-  let found = [], hints = [], closed = [], site = null; // answers that come a moment later
+  let found = [], hints = [], closed = [], shelved = [], site = null; // answers that come a moment later
   let erasing = false, spoken = false;
   const mic = $('.palette .mic');
   mic.onmousedown = (event) => event.preventDefault(); // the cursor stays in the field
@@ -2322,6 +2448,32 @@ if (part === 'overlay') {
     markFlip(at);
   });
   window.velm.on('look', ({ id, src }) => { const img = $('[data-id="' + id + '"] .page', recent); if (!img || !src || img.src === src) return; const was = img.src; img.src = src; if (!was) move(img, [{ opacity: 0 }, { opacity: 1 }], { duration: 200 }); });
+  // ---- the name and the colour of a group, in a small card under its dot
+  const TONES = [['red', 'Красный'], ['orange', 'Оранжевый'], ['yellow', 'Жёлтый'], ['green', 'Зелёный'], ['cyan', 'Бирюзовый'], ['blue', 'Синий'], ['purple', 'Фиолетовый'], ['pink', 'Розовый']];
+  const tintName = $('.tint input'), tones = $('.tint [role=radiogroup]');
+  tones.append(...TONES.map(([tone], i) => {
+    const b = document.createElement('button');
+    b.dataset.tone = tone;
+    b.setAttribute('role', 'radio');
+    b.onclick = () => { drawTones(tone); send('toneGroup', { id: popup?.text, tone }); };
+    b.onkeydown = (event) => { const by = { ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1 }[event.key]; if (!by) return; event.preventDefault(); const to = tones.children[(i + by + TONES.length) % TONES.length]; to.focus(); to.click(); };
+    return b;
+  }));
+  function drawTones(now) { TONES.forEach(([tone, name], i) => { const b = tones.children[i]; b.setAttribute('aria-checked', String(tone === now)); b.tabIndex = tone === now ? 0 : -1; label(b, say(name)); }); $('.tint').dataset.tone = now; }
+  tintName.oninput = () => send('nameGroup', { group: popup?.text, name: tintName.value });
+  tintName.onkeydown = (event) => { if (event.key === 'Enter' && !event.isComposing) send('closePopup'); };
+  function openTint(at) {
+    const g = state.groups.find((x) => x.id === at.text), card = $('.tint'), to = at.at;
+    if (!g) return;
+    tintName.value = g.name;
+    drawTones(g.color);
+    card.classList.toggle('beside', !!to);
+    if (!to) return;
+    const left = Math.max(8, Math.min(to.x, innerWidth - 260)), up = to.y + 116 > innerHeight;
+    card.style.setProperty('--x', left + 'px');
+    card.style.setProperty('--y', (up ? to.up - 110 : to.y + 6) + 'px');
+    at.origin = to.x - left + 17 + 'px ' + (up ? 'calc(100% + 12px)' : '-12px');
+  }
   const tabFind = $('#tab-find'), hits = $('.hits');
   let hit = 0;
   function openTabFind() { tabFind.value = ''; tabFind.parentNode.hidden = state.tabs.length <= 8; findTabs(); }
@@ -2368,6 +2520,7 @@ if (part === 'overlay') {
       // Beside the text, with room for the list of languages.
       if (at) for (const [name, value] of [['--x', Math.max(8, Math.min(at.x, innerWidth - 328))], ['--y', Math.max(8, Math.min(at.y + 8, innerHeight - 470))]]) card.style.setProperty(name, value + 'px');
     }
+    if (popup?.kind === 'tint') openTint(popup);
     if (popup?.kind === 'guard') {
       const card = $('.guard'), { under } = popup, left = Math.max(12, Math.min(innerWidth - 300, (under || 0) - 144));
       card.classList.toggle('under', !!under);
@@ -2395,7 +2548,7 @@ if (part === 'overlay') {
         if (!comes) continue;
         // From its button, see buttonOf in velm.js, wherever the island is. One called back keeps the point it was leaving to.
         const stands = !was && popup.from && card.matches('.menu, .guard, .addons, .translate:not(.beside), .tabs, .apps, .equal') && card.getBoundingClientRect();
-        if (!was) card.style.transformOrigin = stands ? `calc(50% + ${popup.from.x - stands.x - stands.width / 2}px) ${state.isle.up ? popup.from.y - stands.y + 'px' : `calc(100% + ${popup.from.y - stands.bottom}px)`}` : (card.classList.contains('guard') && popup.origin) || '';
+        if (!was) card.style.transformOrigin = stands ? `calc(50% + ${popup.from.x - stands.x - stands.width / 2}px) ${state.isle.up ? popup.from.y - stands.y + 'px' : `calc(100% + ${popup.from.y - stands.bottom}px)`}` : (card.matches('.guard, .tint') && popup.origin) || '';
         card.classList.remove('rested');
         if (inField) { $('#results', card).style.opacity = ''; openField(card); }
         else { if (card.classList.contains('palette')) { cancelAnimationFrame(tall.run); Object.assign(tall, { run: 0, now: 0, speed: 0, goal: 0, done: null }); card.style.height = ''; } pour(card); }
@@ -2408,14 +2561,16 @@ if (part === 'overlay') {
     document.querySelectorAll('.seg').forEach((s) => flow(s, $('[aria-checked=true]', s)));
     if (popup?.kind !== 'library') keys.hide(); // an open password does not stay in a closed card
     if (popup?.kind === 'library') openSection(popup.text || 'bookmarks');
+    if (popup?.kind === 'tabs') pockets($('.tabs .tabs-side'), 'still'); // only now the card has its size
     if (popup?.kind === 'tabs' && !tabFind.parentNode.hidden) tabFind.focus();
+    if (popup?.kind === 'tint') { tintName.focus(); tintName.select(); }
     if (popup?.kind === 'feedback') openFeedback();
     if (popup?.kind === 'welcome') { $('#welcome-marks').replaceChildren(); toStep(0, 0); }
     if (popup?.kind !== 'palette') return;
     input.value = popup.text;
     typed = '';
     untouched = true;
-    found = hints = closed = [];
+    found = hints = closed = shelved = [];
     site = null;
     erasing = false;
     input.focus();
@@ -2473,6 +2628,7 @@ if (part === 'overlay') {
     else if (lately && back.length) rows = [...back, { name: text, icon: 'lens', group: 'find', does: 'Найти', run: () => send('go', text) }];
     else {
       const target = window.VelmAddress.parseAddress(text);
+      const put = shelved.map((s) => ({ name: s.title || (s.group ? say('Группа') : s.host), more: s.group ? say('Вкладок: {n}', { n: s.count }) : s.host, icon: 'later', group: 'shelf', does: 'Открыть', run: () => send('takeLater', { url: s.url }) }));
       const go = target.kind === 'url' ? { name: text, icon: 'go', group: 'site', does: 'Открыть', run: () => send('go', text) }
         : { name: text, icon: 'lens', group: 'find', does: 'Найти', run: () => send('go', text) };
       const starts = (r) => q.length > 2 && r.name.toLowerCase().startsWith(q);
@@ -2491,7 +2647,7 @@ if (part === 'overlay') {
       const answer = sum ? [{ name: sum.text, icon: 'sum', group: 'answer', does: 'Копировать', run: () => send('copyAnswer', sum.copy) }] : [];
       if (sum?.first) top.unshift(...answer.splice(0));
       const words = hints.filter((h) => h.toLowerCase() !== q).map((h) => ({ name: h, icon: 'lens', group: answer.length ? 'more' : 'find', does: 'Найти', run: () => send('go', h) }));
-      rows = [...top, go, ...answer, ...[...sites, ...tabs, ...back.filter((r) => q.length > 1 && r.words.includes(q)).slice(0, 2), ...pages, ...words, ...orders].filter((r) => !top.includes(r) && !(r.first))].slice(0, 12);
+      rows = [...top, go, ...answer, ...[...sites, ...tabs, ...back.filter((r) => q.length > 1 && r.words.includes(q)).slice(0, 2), ...put, ...pages.filter((p) => !shelved.some((s) => s.url === p.url)), ...words, ...orders].filter((r) => !top.includes(r) && !(r.first))].slice(0, 12);
     }
     // What is alike stands together; the first row stays first, for it is what Enter does.
     const order = [...new Set(rows.map((r) => r.group))];
@@ -2501,7 +2657,7 @@ if (part === 'overlay') {
     draw();
   }
 
-  const GROUPS = { more: 'Похожие запросы', inside: 'Сразу на сайте', answer: 'Ответ', closed: 'Недавно закрытые', open: 'Уже открыто', site: 'Сайты', known: 'Закладки и история', order: 'Команды', timer: 'Таймер' };
+  const GROUPS = { more: 'Похожие запросы', inside: 'Сразу на сайте', answer: 'Ответ', closed: 'Недавно закрытые', open: 'Уже открыто', shelf: 'Потом', site: 'Сайты', known: 'Закладки и история', order: 'Команды', timer: 'Таймер' };
   const headOf = (group) => (group === 'find' ? say('Найти в {name}', { name: window.VelmAddress.ENGINES[state.engine].name }) : say(GROUPS[group]));
 
   function draw() {
@@ -2543,6 +2699,7 @@ if (part === 'overlay') {
     if (!asked(next.text)) return;
     found = next.items;
     closed = next.closed;
+    shelved = next.later;
     // A visited site is completed right in the field; deleting letters must not bring it back.
     const q = typed.toLowerCase();
     site = next.site && window.VelmAddress.parseAddress(typed || 'x').kind === 'search' ? next.site : null;
@@ -2616,7 +2773,7 @@ if (part === 'overlay') {
   // Those with a name of their own can be changed (ACTS in velm.js); the rest belong to the engine and to Windows.
   const KEYS = [
     ['Поиск', ['Поиск и команды', 'search'], ['Адрес страницы', 'address'], ['Голосовой ввод', 'voice'], ['Найти на странице', 'find'], ['Следующее', '', 'F3'], ['Предыдущее', '', 'Shift', 'F3']],
-    ['Вкладки', ['Новая вкладка', 'new'], ['Закрыть вкладку', 'close'], ['Вернуть закрытую вкладку', 'reopen'], ['Недавние вкладки', '', 'Ctrl', 'Tab'], ['Следующая вкладка', '', 'Ctrl', 'PageDown'], ['Предыдущая вкладка', '', 'Ctrl', 'PageUp'], ['Вкладка по номеру', '', 'Ctrl', '1–9'], ['Приватное окно', 'private']],
+    ['Вкладки', ['Новая вкладка', 'new'], ['Закрыть вкладку', 'close'], ['Вернуть закрытую вкладку', 'reopen'], ['Отложить на потом', 'later'], ['Недавние вкладки', '', 'Ctrl', 'Tab'], ['Следующая вкладка', '', 'Ctrl', 'PageDown'], ['Предыдущая вкладка', '', 'Ctrl', 'PageUp'], ['Вкладка по номеру', '', 'Ctrl', '1–9'], ['Приватное окно', 'private']],
     ['Страница', ['Назад', '', 'Alt', '←'], ['Вперёд', '', 'Alt', '→'], ['Обновить', 'reload'], ['Добавить в закладки', 'star'], ['Крупнее', '', 'Ctrl', '+'], ['Мельче', '', 'Ctrl', '−'], ['Обычный размер', '', 'Ctrl', '0'], ['Снимок страницы', 'snap'], ['Видео поверх окон', 'pip']],
     ['Окно', ['Без панелей', 'panels'], ['Свернуть или развернуть вкладки сбоку', 'fold'], ['Во весь экран', '', 'F11'], ['Два экрана', 'split'], ['Закладки', 'bookmarks'], ['История', 'history'], ['Загрузки', 'downloads'], ['Настройки', 'settings'], ['Горячие клавиши', 'keys'], ['Инструменты разработчика', 'tools']]
   ];
