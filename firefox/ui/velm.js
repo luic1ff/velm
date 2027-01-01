@@ -62,8 +62,11 @@ if (document.documentElement.getAttribute("windowtype") == "navigator:browser") 
   }
   // The engine makes its list of languages before it can see the translations put beside it (languages.ps1), so they are added here, once.
   {
-    const known = L10nRegistry.getInstance(), languages = ["ru", "uk", "de", "es-ES", "fr", "pl", "ro"];
-    if (!known.hasSource("velm-toolkit")) {
+    const known = L10nRegistry.getInstance(), own = ["ru", "uk", "de", "es-ES", "fr", "pl", "ro"];
+    // Only what the engine does not see itself: the packed program knows them already, and with two sources for one language a missing string makes the engine try every mixture of their files,
+    // 2 to the power of their number. In Ukrainian that took all the memory of the computer right after the start (01.01.2027).
+    const languages = own.filter((l) => !known.getAvailableLocales().includes(l));
+    if (languages.length && !known.hasSource("velm-toolkit")) {
       known.registerSources([
         new L10nFileSource("velm-toolkit", "app", languages, "resource://gre/localization/{locale}/"),
         new L10nFileSource("velm-browser", "app", languages, "resource://app/localization/{locale}/"),
