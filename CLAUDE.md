@@ -214,6 +214,15 @@ Velm — собственный браузер. Сначала Windows, позж
     node firefox/look.js C:\mozilla-source\velm плавность    отдельно от остального, иначе цифры врут
     node firefox/check.js C:\mozilla-source\velm             настоящие сайты
 
+Тесты отдельных функций (`firefox/tests`, на `node:test`, без библиотек), секунды вместо минут:
+
+    node --test firefox/tests/search.test.js                 адрес, поиск, счёт, единицы, переводы; без окна
+    node --test firefox/tests/parts.test.js                  полка, пароли, карты, копия, убранные плашки
+    node --test firefox/tests/commands.test.js               команды оболочки, в том числе про то, чего уже нет
+    node --test firefox/tests/all.test.js                    нет ли команды без проверки (как собрать списки, написано в файле)
+
+Двум последним перед `all` нужна сборка: папка в `VELM`, окно за экраном (`hidden.ps1`), профиль свой и временный. Новая команда в `commands` — сразу тест: иначе `all.test.js` не пройдёт. Буфер обмена, вопрос Windows и обновление в них подменены.
+
 Чтобы окна не появлялись на экране и не мешали (автор просил): `powershell -ExecutionPolicy Bypass -File firefox\hidden.ps1 node firefox\look.js …` — отдельный рабочий стол Windows, который не показывается. Плавность и съёмку экрана так не мерить.
 
 Настоящую мышь за экраном заменяют сообщения окну, но нажатую кнопку движок спрашивает у Windows: её ставит `SetKeyboardState` после `AttachThreadInput`. Два окна проверок на одном скрытом столе закрывают друг друга, и закрытое не рисуется: выключать `widget.windows.window_occlusion_tracking.enabled`.

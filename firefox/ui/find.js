@@ -16,7 +16,7 @@
     const name = String(it?.name || '').trim().slice(0, 40), url = String(it?.url || '').trim().slice(0, 1000), word = String(it?.word || '').trim().toLowerCase().slice(0, 12);
     let at = null;
     try { at = new URL(url.replaceAll('%s', 'x')); } catch { /* not an address */ }
-    return at && /^https?:$/.test(at.protocol) && !at.username && !at.password && !at.host.includes('%') && url.includes('%s') && !/\s/.test(word) ? { name: name || at.host.replace(/^www\./, ''), url, word } : null;
+    return at && /^https?:$/.test(at.protocol) && !at.username && !at.password && new URL(url.replaceAll('%s', 'y')).host === at.host && url.includes('%s') && !/\s/.test(word) ? { name: name || at.host.replace(/^www\./, ''), url, word } : null;
   };
   const fill = (search, text) => (search.includes('%s') ? search.replaceAll('%s', () => encodeURIComponent(text)) : search + encodeURIComponent(text));
   A.searchUrl = (engine, text) => fill((E[engine] || E.google).search, text);

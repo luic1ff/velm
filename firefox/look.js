@@ -67,6 +67,8 @@ const site = http.createServer((ask, reply) => {
     // Scripts of pages go to the tab in front.
     const page = async (code) => { for (const handle of await velm.send('WebDriver:GetWindowHandles')) { await velm.send('WebDriver:SwitchToWindow', { handle, focus: false }); if (await velm.run('return document.visibilityState === "visible" && location.protocol.startsWith("http")')) return velm.run(code); } throw new Error('нет страницы'); };
     await run(`await until(() => ['main', 'overlay', 'island', 'corner'].every((p) => velm.parts[p]?.ready && $(p, 'button')), 'части окна'); await wait(1200);`);
+    // COVER=file: which commands of the browser were really called by the steps (firefox/tests/all.test.js reads it).
+    if (process.env.COVER) await run(`const all = velm.commands; window.velmCalled = new Set(); for (const k of Object.keys(all)) { const was = all[k]; all[k] = (...a) => { window.velmCalled.add(k); return was(...a); }; }`);
 
     await step('окно своё, панелей Firefox не видно', async () => {
       const r = await run(`const seen = ['nav-bar', 'TabsToolbar', 'urlbar', 'sidebar-container', 'PanelUI-menu-button'].filter((id) => document.getElementById(id)?.checkVisibility({ visibilityProperty: true }));
@@ -1178,6 +1180,7 @@ const site = http.createServer((ask, reply) => {
       const list = await velm.chrome(`const own = Cc['@mozilla.org/consoleAPI-storage;1'].getService(Ci.nsIConsoleAPIStorage).getEvents().map((e) => e.wrappedJSObject || e).filter((e) => e.level === 'error' && /^velm/.test(String(e.arguments?.[0]))).map((e) => [...e.arguments].map(String).join(' ').slice(0, 220)); return own.concat(Services.console.getMessageArray().filter((m) => !(m instanceof Ci.nsIScriptError && m.flags & Ci.nsIScriptError.warningFlag)).filter((m) => /content\\/velm|velm[:.-]/.test(m instanceof Ci.nsIScriptError ? m.sourceName + m.errorMessage : m.message || '')).map((m) => (m.errorMessage || m.message).slice(0, 220) + ' ' + (m.sourceName || '') + ':' + (m.lineNumber || '')))`);
       assert.deepEqual([...new Set(list)], []);
     });
+    if (process.env.COVER) fs.writeFileSync(process.env.COVER, (await run('return [...window.velmCalled].sort()')).join('\n'));
     await velm.send('Marionette:Quit', { flags: ['eForceQuit'] }).catch(() => {});
   } catch (error) { failed++; console.log(error); }
   await Promise.race([new Promise((done) => child.on('exit', done)), sleep(8000)]);

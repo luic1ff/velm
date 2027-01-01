@@ -38,7 +38,7 @@ export const VelmForms = {
     const it = {}, text = (k) => String(fields[k] ?? "").trim().slice(0, 500), box = await store(kind);
     if (kind == "cards") {
       const number = text("cc-number").replace(/[\s-]/g, ""), date = text("date").match(/^(\d{1,2})\s*[/.\- ]\s*(\d{2}|\d{4})$/);
-      if ((number || !id) && !lazy.CreditCard.isValidNumber(number)) return "number";
+      if (number ? !lazy.CreditCard.isValidNumber(number) : !id) return "number"; // the engine takes an empty number for a right one
       if (!date || +date[1] < 1 || +date[1] > 12) return "date";
       Object.assign(it, { "cc-name": text("cc-name"), "cc-exp-month": +date[1], "cc-exp-year": date[2].length == 2 ? 2000 + +date[2] : +date[2] });
       if (number) it["cc-number"] = number;

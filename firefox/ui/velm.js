@@ -686,7 +686,7 @@ Object.assign(velm, (() => {
     const it = { url: "group:" + Date.now().toString(36), title: group.label || "", tone: group.color, tabs: items.map((t) => ({ url: urlOf(t), title: t.label })) };
     await VelmLater.add(it);
     if (!group.isConnected) return;
-    closeMany(tabs);
+    closeMany(tabs.filter((t) => t.isConnected && !t.closing && (items.includes(t) || isStart(t)))); // what cannot lie on the shelf, a file or a page of Velm, stays open
     tellPut({ id: Date.now(), url: it.url, group: true, title: it.title });
   }
   // Only the first page is loaded, the rest when they are opened.
@@ -2092,7 +2092,7 @@ Object.assign(velm, (() => {
       await lazy.SiteDataManager.remove(base);
       browser.reload();
     },
-    licence: (name) => commands.visit({ url: name == "engine" ? "about:license" : velm.BASE + "licenses.txt", fresh: true }),
+    licence: (name) => { closePopup(); openTab(name == "engine" ? "about:license" : velm.BASE + "licenses.txt"); focusPage(); }, // visit takes no pages of Velm itself
     download: ({ id, act }) => actOnLoad(Number(id), act),
     step: (by) => gBrowser.tabContainer.advanceSelectedTab(by > 0 ? 1 : -1, true),
     carry, drop,

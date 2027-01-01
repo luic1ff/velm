@@ -43,7 +43,7 @@ export const VelmLater = {
   // One or several at once, the first of them on top.
   async add(...items) {
     await this.load();
-    const now = Date.now(), fresh = items.map((i) => clean({ ...i, time: now })).filter(Boolean), urls = new Set(fresh.map((i) => i.url));
+    const now = Date.now(), urls = new Set(), fresh = items.map((i) => clean({ ...i, time: now })).filter((i) => i && !urls.has(i.url) && urls.add(i.url));
     list = [...fresh, ...list.filter((i) => !urls.has(i.url))].slice(0, MOST);
     this.save();
   },
